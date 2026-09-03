@@ -1,0 +1,29 @@
+# Throwaway Postgres for the DB-backed test suite.
+#
+# Standalone from docker-compose.yaml so it never touches dev data:
+# different container name, host port (5433) and an in-memory tmpfs data dir.
+#
+#   docker compose -f docker-compose.test.yaml up -d
+#   make test
+#   docker compose -f docker-compose.test.yaml down
+#
+# Connection settings live in .env.test (loaded by tests/conftest.py).
+services:
+  db-test:
+    image: postgres:17.4
+    container_name: ctenex_db_test
+    environment:
+      POSTGRES_DB: ctenex_test
+      POSTGRES_USER: ctenex
+      POSTGRES_PASSWORD: ctenex
+    ports:
+      - "5433:5432"
+    # Ephemeral storage: the test DB is recreated on every run, so persistence
+    # only slows things down.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ctenex -d ctenex_test"]
+      interval: 1s
+      timeout: 5s
+      retries: 30

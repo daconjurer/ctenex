@@ -11,3 +11,18 @@ just coverage
 ```
 
 > Note: you can run all checks with `just check`
+
+### DB-backed tests
+
+The matching engine and order book tests run against a real Postgres. Start a
+throwaway instance (isolated from the dev database - separate container, host
+port `5433`, in-memory storage) before running the suite:
+
+```
+just test-db-up     # docker compose -f docker-compose.test.yaml up -d --wait
+just test
+just test-db-down   # tear it down
+```
+
+Connection settings live in `.env.test`, loaded by `conftest.py`. Each test
+creates and drops the schema, so no seeding step is needed.
