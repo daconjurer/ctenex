@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e
 echo "Installing project..."
-poetry install -v
+uv sync --all-groups
 echo "Running checks..."
-poetry run ./scripts/check.sh
+uv run ./scripts/check.sh

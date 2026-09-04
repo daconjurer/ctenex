@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 echo "Installing project..."
-poetry install -v
+uv sync --all-groups
 echo "Running tests..."
 make test
 echo "Tests completed successfully"

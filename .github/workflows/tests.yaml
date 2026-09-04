@@ -37,7 +37,8 @@ jobs:
 
       - name: Run the tests
         run: |
-          curl -sSL https://install.python-poetry.org | python3 -
-          poetry install
-          poetry run coverage run -m pytest tests --full-trace
-          poetry run coverage report -m
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --all-groups
+          uv run coverage run -m pytest tests --full-trace
+          uv run coverage report -m

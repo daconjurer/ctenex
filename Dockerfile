@@ -12,16 +12,19 @@ FROM --platform=$TARGETPLATFORM python:${PYTHON_VERSION}-slim as python-base
 # Builder stage
 FROM python-base as builder
 
-ARG POETRY_VERSION=2.0.1
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
 WORKDIR /app
 
-COPY pyproject.toml poetry.lock ./
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_LINK_MODE=copy
+
+COPY pyproject.toml uv.lock ./
 COPY ctenex ./ctenex
-RUN pip install poetry==${POETRY_VERSION} && \
-    touch README.md && \
-    poetry config virtualenvs.in-project true && \
-    poetry install --without dev
+COPY README.md ./
+# Matches the previous `poetry install --without dev`: every dependency
+# group except dev (dev tooling has no place in the runtime image).
+RUN uv sync --frozen --all-groups --no-group dev
 
 ENV PATH="/app/.venv/bin:$PATH"
 

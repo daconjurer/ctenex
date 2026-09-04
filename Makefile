@@ -8,22 +8,22 @@ DIFF_LINT_FLAG = $(if $(DIFF),--diff,--fix)
 DIFF_FORMAT_FLAG = $(if $(DIFF),--diff,)
 
 lint:
-	poetry run ruff check $(DIFF_LINT_FLAG) $(DIRS) && poetry run ruff check --select I $(DIFF_LINT_FLAG) $(DIRS)
+	uv run ruff check $(DIFF_LINT_FLAG) $(DIRS) && uv run ruff check --select I $(DIFF_LINT_FLAG) $(DIRS)
 
 format:
-	poetry run ruff format $(DIFF_FORMAT_FLAG) $(DIRS)
+	uv run ruff format $(DIFF_FORMAT_FLAG) $(DIRS)
 
 type-check:
-	poetry run pyright $(DIRS)
+	uv run pyright $(DIRS)
 
 test:
-	poetry run coverage run -m pytest tests --full-trace
+	uv run coverage run -m pytest tests --full-trace
 
 coverage:
-	poetry run coverage report -m
+	uv run coverage report -m
 
 coverage-html:
-	poetry run coverage html
+	uv run coverage html
 
 # Convenience target to run all checks
 check: lint format type-check test coverage coverage-html
