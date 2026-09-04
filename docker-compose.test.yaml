@@ -3,11 +3,24 @@
 # Standalone from docker-compose.yaml so it never touches dev data:
 # different container name, host port (5433) and an in-memory tmpfs data dir.
 #
-#   docker compose -f docker-compose.test.yaml up -d
-#   make test
-#   docker compose -f docker-compose.test.yaml down
+#   just test-db-up
+#   just test
+#   just test-db-down
 #
-# Connection settings live in .env.test (loaded by tests/conftest.py).
+# Connection settings live in .env.test (loaded by conftest.py) for local,
+# non-containerized runs, where localhost:5433 (the published port below)
+# reaches this container directly.
+#
+# CI runs this same file, but the test job itself runs inside a container
+# (ghcr.io/daconjurer/python-for-ci), so this Postgres comes up as a sibling
+# container via the mounted Docker socket, not something the job's own
+# localhost can see. The `default` network is named explicitly so the CI
+# workflow can join it and address this service by name (db-test:5432)
+# instead - see .github/workflows/tests.yaml.
+networks:
+  default:
+    name: ctenex-test
+
 services:
   db-test:
     image: postgres:17.4
