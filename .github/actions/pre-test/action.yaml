@@ -2,5 +2,5 @@ name: "pre-test"
 description: "Lint and format"
 runs:
   using: "docker"
-  image: "dockerpaps/python-for-ci:3.12.9-latest"
+  image: "ghcr.io/daconjurer/python-for-ci:3.12-latest@sha256:2a04a001124ac837eae623a1911c9e78f4e580ad01ced116c06098d1d66863d7"
   entrypoint: ".github/actions/pre-test/run.sh"
