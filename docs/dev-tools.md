@@ -1,13 +1,13 @@
 ## Dev tools
 
-You can run the linting, formatting, tests and static analysis with `make`:
+You can run the linting, formatting, tests and static analysis with `just`:
 
 ```
-make lint
-make format
-make type-check
-make test
-make coverage
+just lint
+just format
+just type-check
+just test
+just coverage
 ```
 
-> Note: you can run all checks with `make check`
+> Note: you can run all checks with `just check`

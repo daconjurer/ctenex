@@ -1,0 +1,31 @@
+dirs := "ctenex/ tests/"
+
+# Lint. Pass diff=1 to check without fixing (CI mode).
+lint diff="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    flag={{ if diff != "" { "--diff" } else { "--fix" } }}
+    uv run ruff check $flag {{ dirs }}
+    uv run ruff check --select I $flag {{ dirs }}
+
+# Format. Pass diff=1 to check without writing (CI mode).
+format diff="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    flag={{ if diff != "" { "--diff" } else { "" } }}
+    uv run ruff format $flag {{ dirs }}
+
+type-check:
+    uv run pyright {{ dirs }}
+
+test:
+    uv run coverage run -m pytest tests --full-trace
+
+coverage:
+    uv run coverage report -m
+
+coverage-html:
+    uv run coverage html
+
+# Run all checks
+check: lint format type-check test coverage coverage-html

@@ -2,15 +2,6 @@ name: tests
 
 on:
   workflow_call:
-    secrets:
-      POSTGRES_DB:
-        required: true
-      POSTGRES_USER:
-        required: true
-      POSTGRES_PASSWORD:
-        required: true
-      POSTGRES_HOST:
-        required: true
 
 jobs:
   functional-tests:
@@ -18,17 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     environment: demo
     env:
-      DB_NAME: ${{ secrets.POSTGRES_DB }}
-      DB_USER: ${{ secrets.POSTGRES_USER }}
-      DB_PASS: ${{ secrets.POSTGRES_PASSWORD }}
-      DB_HOST: ${{ secrets.POSTGRES_HOST }}
+      # Ephemeral credentials for the disposable Postgres service container below,
+      # scoped to this job only. Not sensitive, so no need to route them through
+      # repo/environment secrets (which are unset here and made this job fail).
+      DB_NAME: ctenex
+      DB_USER: ctenex
+      DB_PASS: ctenex
+      DB_HOST: localhost
     services:
       db:
         image: postgres:latest
         env:
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ctenex
+          POSTGRES_USER: ctenex
+          POSTGRES_PASSWORD: ctenex
         ports:
           - 5432:5432
     steps:
