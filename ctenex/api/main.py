@@ -30,7 +30,19 @@ stateless_app = create_app(
     routers=[status_router, stateless_exchange_router],
 )
 stateless_app_url = f"{base_url}{stateless_app_path[1:]}"
-app.mount(stateless_app_path, stateless_app)
+
+if settings.enable_stateless_api:
+    logger.warning(
+        "Stateless (Postgres-backed) API is ENABLED. It has known matching "
+        "correctness bugs (planning/technical-correctness-fixes) and must not "
+        "be relied on until Phase 1 lands."
+    )
+    app.mount(stateless_app_path, stateless_app)
+else:
+    logger.info(
+        "Stateless (Postgres-backed) API is disabled "
+        "(set ENABLE_STATELESS_API=true to mount it)."
+    )
 
 
 app.openapi_tags = [

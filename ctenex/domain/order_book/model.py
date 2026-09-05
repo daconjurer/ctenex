@@ -7,10 +7,18 @@ from ctenex.core.db.async_session import AsyncSessionStream, get_async_session
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import SortOptions, SortParams
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import Order, OrderSide, OrderType, ProcessedOrderStatus
+from ctenex.domain.entities import (
+    OpenOrderStatus,
+    Order,
+    OrderSide,
+    OrderType,
+    ProcessedOrderStatus,
+)
 from ctenex.domain.order_book.order.model import Order as OrderSchema
 from ctenex.domain.order_book.order.reader import OrderFilter, orders_reader
 from ctenex.domain.order_book.order.writer import orders_writer
+
+_LIVE_STATUSES = (OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED)
 
 
 class OrderSortOptions(SortOptions):
@@ -101,12 +109,18 @@ class OrderBook:
         self,
         contract_id: ContractCode,
     ) -> Decimal | None:
-        """Get the best ask price from the order book."""
+        """Get the best ask price from the order book.
+
+        The best ask is the *lowest* live sell price. Filled, cancelled and
+        soft-deleted orders are excluded.
+        """
         async with self.db() as session:
             best_ask = await session.execute(
-                select(func.max(Order.price)).where(
+                select(func.min(Order.price)).where(
                     Order.contract_id == contract_id,
                     Order.side == OrderSide.SELL,
+                    Order.status.in_(_LIVE_STATUSES),
+                    Order.is_deleted.is_(False),
                 )
             )
             return best_ask.scalar_one_or_none()
@@ -115,12 +129,18 @@ class OrderBook:
         self,
         contract_id: ContractCode,
     ) -> Decimal | None:
-        """Get the best bid price from the order book."""
+        """Get the best bid price from the order book.
+
+        The best bid is the *highest* live buy price. Filled, cancelled and
+        soft-deleted orders are excluded.
+        """
         async with self.db() as session:
             best_bid = await session.execute(
-                select(func.min(Order.price)).where(
+                select(func.max(Order.price)).where(
                     Order.contract_id == contract_id,
                     Order.side == OrderSide.BUY,
+                    Order.status.in_(_LIVE_STATUSES),
+                    Order.is_deleted.is_(False),
                 )
             )
             return best_bid.scalar_one_or_none()

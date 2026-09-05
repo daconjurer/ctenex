@@ -27,5 +27,20 @@ coverage:
 coverage-html:
     uv run coverage html
 
+# Throwaway Postgres for the DB-backed test suite (see docker-compose.test.yaml).
+test-db-up:
+    docker compose -f docker-compose.test.yaml up -d --wait
+
+test-db-down:
+    docker compose -f docker-compose.test.yaml down -v
+
+# Run the DB-backed test suite against a throwaway Postgres, start to finish.
+test-db:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just test-db-up
+    trap 'just test-db-down' EXIT
+    just test
+
 # Run all checks
 check: lint format type-check test coverage coverage-html

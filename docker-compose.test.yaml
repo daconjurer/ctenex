@@ -1,0 +1,42 @@
+# Throwaway Postgres for the DB-backed test suite.
+#
+# Standalone from docker-compose.yaml so it never touches dev data:
+# different container name, host port (5433) and an in-memory tmpfs data dir.
+#
+#   just test-db-up
+#   just test
+#   just test-db-down
+#
+# Connection settings are set in conftest.py for local, non-containerized
+# runs, where localhost:5433 (the published port below) reaches this
+# container directly.
+#
+# CI runs this same file, but the test job itself runs inside a container
+# (ghcr.io/daconjurer/python-for-ci), so this Postgres comes up as a sibling
+# container via the mounted Docker socket, not something the job's own
+# localhost can see. The `default` network is named explicitly so the CI
+# workflow can join it and address this service by name (db-test:5432)
+# instead - see .github/workflows/tests.yaml.
+networks:
+  default:
+    name: ctenex-test
+
+services:
+  db-test:
+    image: postgres:17.4
+    container_name: ctenex_db_test
+    environment:
+      POSTGRES_DB: ctenex_test
+      POSTGRES_USER: ctenex
+      POSTGRES_PASSWORD: ctenex
+    ports:
+      - "5433:5432"
+    # Ephemeral storage: the test DB is recreated on every run, so persistence
+    # only slows things down.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ctenex -d ctenex_test"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
