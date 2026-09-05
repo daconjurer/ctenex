@@ -18,6 +18,12 @@ format diff="":
 type-check:
     uv run pyright {{ dirs }}
 
+# Static checks in CI mode (no autofix): lint, format, type-check.
+static:
+    just lint diff=1
+    just format diff=1
+    just type-check
+
 test:
     uv run coverage run -m pytest tests --full-trace
 
@@ -41,6 +47,7 @@ test-db:
     just test-db-up
     trap 'just test-db-down' EXIT
     just test
+    just coverage
 
 # Run all checks
 check: lint format type-check test coverage coverage-html
