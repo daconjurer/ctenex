@@ -10,7 +10,8 @@ just test
 just coverage
 ```
 
-> Note: you can run all checks with `just check`
+> Note: `just check` runs everything; `just static` runs just the read-only
+> checks (lint, format, type-check) that CI and the no-mistakes gate use.
 
 ### DB-backed tests
 
@@ -24,8 +25,8 @@ just test
 just test-db-down   # tear it down
 ```
 
-> Note: `just test-db` runs all three in sequence, tearing the database down
-> even if the tests fail.
+> Note: `just test-db` runs the whole sequence (start, test, coverage,
+> teardown), tearing the database down even if the tests fail.
 
 Connection settings are set directly in `conftest.py`, isolated to the test
 run - no env file involved. Each test creates and drops the schema, so no

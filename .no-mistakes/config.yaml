@@ -1,0 +1,22 @@
+# no-mistakes repo configuration
+#
+# Wires the local validation pipeline to the same just recipes CI runs, so the
+# no-mistakes gate and GitHub CI can't drift apart.
+#
+# For these commands to be honoured, this file must be on the default branch
+# (main). `allow_repo_commands` additionally lets a feature branch's own edits
+# to these commands take effect in that branch's run, instead of always using
+# main's version.
+allow_repo_commands: true
+
+commands:
+  # Static checks (ruff lint, ruff format check, pyright), same as
+  # .github/actions/pre-test.
+  lint: just static
+
+  # Full pytest suite + coverage against a throwaway Postgres, same as
+  # .github/workflows/tests.yaml.
+  test: just test-db
+
+# Keep GitHub CI in the loop after the branch is pushed and the PR opened.
+no_ci: false
