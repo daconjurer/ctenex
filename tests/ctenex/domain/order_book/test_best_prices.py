@@ -1,4 +1,4 @@
-"""Regression tests for BUG-1: inverted best bid/ask in the DB-backed book.
+"""Regression tests fo bid/ask in the DB-backed book.
 
 `get_best_ask_price` must return the *lowest* live sell price and
 `get_best_bid_price` the *highest* live buy price, ignoring orders that are
