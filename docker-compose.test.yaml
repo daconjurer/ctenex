@@ -7,9 +7,9 @@
 #   just test
 #   just test-db-down
 #
-# Connection settings live in .env.test (loaded by conftest.py) for local,
-# non-containerized runs, where localhost:5433 (the published port below)
-# reaches this container directly.
+# Connection settings are set in conftest.py for local, non-containerized
+# runs, where localhost:5433 (the published port below) reaches this
+# container directly.
 #
 # CI runs this same file, but the test job itself runs inside a container
 # (ghcr.io/daconjurer/python-for-ci), so this Postgres comes up as a sibling

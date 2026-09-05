@@ -24,5 +24,9 @@ just test
 just test-db-down   # tear it down
 ```
 
-Connection settings live in `.env.test`, loaded by `conftest.py`. Each test
-creates and drops the schema, so no seeding step is needed.
+> Note: `just test-db` runs all three in sequence, tearing the database down
+> even if the tests fail.
+
+Connection settings are set directly in `conftest.py`, isolated to the test
+run - no env file involved. Each test creates and drops the schema, so no
+seeding step is needed.

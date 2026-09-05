@@ -1,30 +1,26 @@
 """Pytest bootstrap.
 
-Loads `.env.test` into the process environment before any `ctenex` module is
-imported, so the DB-backed test suite talks to the throwaway Postgres from
-`docker-compose.test.yaml` instead of a developer's `.env` database.
+Sets the test-only DB connection before any `ctenex` module is imported, so
+the DB-backed test suite talks to the throwaway Postgres from
+`docker-compose.test.yaml` instead of a developer's own `.env` database.
 
-Environment variables already set by the caller win, so CI can override the
-connection string without editing the file.
+Environment variables already set by the caller win (`os.environ.setdefault`),
+so CI can override the connection without touching this file.
 """
 
-from pathlib import Path
+import os
 
-_ENV_TEST = Path(__file__).parent / ".env.test"
-
-
-def _load_env_test() -> None:
-    import os
-
-    if not _ENV_TEST.is_file():
-        return
-
-    for raw_line in _ENV_TEST.read_text().splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip())
+from pydantic import BaseModel
 
 
-_load_env_test()
+class TestDbEnv(BaseModel):
+    DB_USER: str = "ctenex"
+    DB_PASS: str = "ctenex"
+    DB_NAME: str = "ctenex_test"
+    DB_HOST: str = "localhost"
+    DB_URI: str = "postgresql+asyncpg://ctenex:ctenex@localhost:5433/ctenex_test"
+    ENVIRONMENT: str = "test"
+
+
+for _key, _value in TestDbEnv().model_dump().items():
+    os.environ.setdefault(_key, _value)

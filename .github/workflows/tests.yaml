@@ -10,17 +10,8 @@ jobs:
     environment: demo
     container:
       image: ghcr.io/daconjurer/python-for-ci:3.12-latest@sha256:2a04a001124ac837eae623a1911c9e78f4e580ad01ced116c06098d1d66863d7
-      # The image ships uv, just and the Docker CLI/compose plugin; mount the
-      # host's Docker socket so `just test-db-up` (docker compose) can manage
-      # a sibling Postgres container from inside this one.
       options: -v /var/run/docker.sock:/var/run/docker.sock
     env:
-      # This job runs inside a container, so the Postgres started below (a
-      # sibling container, not something nested inside this one) isn't
-      # reachable via localhost - after joining its network (see below),
-      # address it by service name/internal port instead. This overrides
-      # .env.test's localhost:5433, which is only correct for local,
-      # non-containerized runs.
       DB_URI: postgresql+asyncpg://ctenex:ctenex@db-test:5432/ctenex_test
     steps:
       - name: Checkout code
