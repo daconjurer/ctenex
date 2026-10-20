@@ -1,5 +1,4 @@
 from typing import Type
-from uuid import UUID
 
 from loguru import logger
 
@@ -29,8 +28,8 @@ class MatchingEngine:
         """Stop the matching engine and clear all order books."""
         self.order_books.clear()
 
-    def add_order(self, order: Order) -> UUID:
-        """Add an order to the book and return any trades that result."""
+    def add_order(self, order: Order) -> tuple[Order, list[Trade]]:
+        """Add an order to the book and return the order plus any trades."""
         logger.debug(f"Adding order: {order}")
 
         if order.remaining_quantity is None:
@@ -49,7 +48,7 @@ class MatchingEngine:
 
         self.trades.extend(trades)
 
-        return order.id
+        return order, trades
 
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
         return self.order_books[contract_id].get_orders()

@@ -6,7 +6,6 @@ from ctenex.api.middlewares.filter_sort import parse_sorting
 from ctenex.core.db.async_session import AsyncSessionStream, db
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import SortParams
-from ctenex.domain.entities import OpenOrderStatus
 from ctenex.domain.matching_engine.model import matching_engine
 from ctenex.domain.order_book.contract.reader import contracts_reader
 from ctenex.domain.order_book.contract.schemas import ContractGetResponse
@@ -18,6 +17,7 @@ from ctenex.domain.order_book.order.schemas import (
     OrderAddResponse,
     OrderGetResponse,
 )
+from ctenex.domain.order_book.trade.schemas import TradeResponse
 
 router = APIRouter(tags=["exchange"])
 
@@ -28,11 +28,13 @@ async def place_order(
 ) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
-    order_id = await matching_engine.add_order(order)
+    placed_order, trades = await matching_engine.add_order(order)
     return OrderAddResponse(
         **body.model_dump(),
-        id=order_id,
-        status=OpenOrderStatus.OPEN,
+        id=placed_order.id,
+        status=placed_order.status,
+        remaining_quantity=placed_order.remaining_quantity,
+        trades=[TradeResponse(**trade.model_dump()) for trade in trades],
     )
 
 

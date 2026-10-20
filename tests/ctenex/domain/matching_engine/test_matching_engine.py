@@ -44,10 +44,10 @@ class TestMatchingEngine:
         ...
 
         # Test
-        order_id = await self.matching_engine.add_order(limit_buy_order)
+        placed_order, _ = await self.matching_engine.add_order(limit_buy_order)
 
         # Validation
-        assert limit_buy_order.id == order_id
+        assert limit_buy_order.id == placed_order.id
         assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert limit_buy_order.remaining_quantity == limit_buy_order.quantity
         assert limit_buy_order in await self.matching_engine.get_orders(
@@ -66,10 +66,10 @@ class TestMatchingEngine:
         ...
 
         # Test
-        order_id = await self.matching_engine.add_order(limit_sell_order)
+        placed_order, _ = await self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
         assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert limit_sell_order.remaining_quantity == limit_sell_order.quantity
         assert limit_sell_order in await self.matching_engine.get_orders(
@@ -90,10 +90,10 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        order_id = await self.matching_engine.add_order(limit_sell_order)
+        placed_order, _ = await self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
 
         filled_sell_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -123,12 +123,12 @@ class TestMatchingEngine:
 
         # Test
         await self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        order_id = await self.matching_engine.add_order(
+        placed_order, _ = await self.matching_engine.add_order(
             limit_sell_order
         )  # Quantity: 5.0
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
 
         filled_sell_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -168,12 +168,12 @@ class TestMatchingEngine:
 
         # Test
         await self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        order_id = await self.matching_engine.add_order(
+        placed_order, _ = await self.matching_engine.add_order(
             second_limit_sell_order
         )  # Quantity: 15.0
 
         # Validation
-        assert second_limit_sell_order.id == order_id
+        assert second_limit_sell_order.id == placed_order.id
 
         filled_sell_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -211,10 +211,10 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_sell_order)
 
         # Test
-        order_id = await self.matching_engine.add_order(market_buy_order)
+        placed_order, _ = await self.matching_engine.add_order(market_buy_order)
 
         # Validation
-        assert market_buy_order.id == order_id
+        assert market_buy_order.id == placed_order.id
 
         filled_buy_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -253,10 +253,10 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        order_id = await self.matching_engine.add_order(market_sell_order)
+        placed_order, _ = await self.matching_engine.add_order(market_sell_order)
 
         # Validation
-        assert market_sell_order.id == order_id
+        assert market_sell_order.id == placed_order.id
 
         filled_sell_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -297,10 +297,10 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(second_limit_sell_order)
 
         # Test
-        order_id = await self.matching_engine.add_order(second_market_buy_order)
+        placed_order, _ = await self.matching_engine.add_order(second_market_buy_order)
 
         # Validation
-        assert second_market_buy_order.id == order_id
+        assert second_market_buy_order.id == placed_order.id
 
         # Full fill of buy order
         filled_buy_order = await self.matching_engine.get_order(
@@ -368,10 +368,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = await self.matching_engine.add_order(buy_order)
+        placed_order, _ = await self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == order_id
+        assert buy_order.id == placed_order.id
 
         filled_buy_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
@@ -404,7 +404,6 @@ class TestMatchingEngine:
 
         # Test
         trades = await self.matching_engine.get_trades_by_order(
-            ContractCode.UK_BL_MAR_25,
             limit_buy_order.id,
         )
 
@@ -445,7 +444,6 @@ class TestMatchingEngine:
 
         # Validation
         trades = await self.matching_engine.get_trades_by_order(
-            ContractCode.UK_BL_MAR_25,
             buy_order.id,
         )
         assert len(trades) == 1
@@ -483,7 +481,6 @@ class TestMatchingEngine:
 
         # Validation
         trades = await self.matching_engine.get_trades_by_order(
-            ContractCode.UK_BL_MAR_25,
             sell_order.id,
         )
         assert len(trades) == 1
@@ -531,7 +528,6 @@ class TestMatchingEngine:
 
         # Validation
         trades = await self.matching_engine.get_trades_by_order(
-            ContractCode.UK_BL_MAR_25,
             buy_order.id,
         )
         assert len(trades) == 2
@@ -580,7 +576,6 @@ class TestMatchingEngine:
 
         # Validation
         trades = await self.matching_engine.get_trades_by_order(
-            ContractCode.UK_BL_MAR_25,
             sell_order.id,
         )
         assert len(trades) == 2
@@ -615,10 +610,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = await self.matching_engine.add_order(buy_order)
+        placed_order, _ = await self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == order_id
+        assert buy_order.id == placed_order.id
         assert buy_order.status == OpenOrderStatus.OPEN
         assert sell_order.status == OpenOrderStatus.OPEN
         assert buy_order.remaining_quantity == 5.0
@@ -676,10 +671,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = await self.matching_engine.add_order(sell_order)
+        placed_order, _ = await self.matching_engine.add_order(sell_order)
 
         # Validation
-        assert sell_order.id == order_id
+        assert sell_order.id == placed_order.id
 
         filled_buy_order = await self.matching_engine.get_order(
             ContractCode.UK_BL_MAR_25,
