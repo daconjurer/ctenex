@@ -60,9 +60,9 @@ class AsyncDatabaseConnection:
 
     def __init__(
         self,
-        engine: AsyncEngine,
+        engine: AsyncEngine | None = None,
     ) -> None:
-        self._engine: AsyncEngine = engine
+        self._engine: AsyncEngine | None = engine
         self._session_factory: async_sessionmaker[AsyncSession] | None = None
 
     def get_engine(self) -> AsyncEngine:
@@ -71,8 +71,11 @@ class AsyncDatabaseConnection:
         return self._engine
 
     async def close_engine(self) -> None:
-        if self._engine:
-            await self._engine.dispose()
+        engine = self._engine
+        self._engine = None
+        self._session_factory = None
+        if engine:
+            await engine.dispose()
 
     def get_session_factory(self) -> async_sessionmaker[AsyncSession]:
         if not self._session_factory:
@@ -103,9 +106,7 @@ class AsyncDatabaseConnection:
             return False
 
 
-db_connection = AsyncDatabaseConnection(
-    engine=create_custom_engine(str(db_settings.uri))
-)
+db_connection = AsyncDatabaseConnection()
 
 
 class AsyncSessionProvider(Protocol):
@@ -146,7 +147,6 @@ async def get_async_session(
     finally:
         if session is not None:
             await session.close()
-            await connection.close_engine()
 
 
 class AsyncSessionStreamProvider:
