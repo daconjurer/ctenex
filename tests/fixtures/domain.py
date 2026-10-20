@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from fastapi.testclient import TestClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.app_factory import create_app
 from ctenex.api.controllers.status import router as status_router
@@ -14,7 +15,7 @@ from ctenex.api.v1.in_memory.controllers.exchange import (
     router as stateful_exchange_router,
 )
 from ctenex.api.v1.in_memory.lifespan import lifespan
-from ctenex.core.db.async_session import get_async_session
+from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import (
     Commodity,
@@ -25,6 +26,7 @@ from ctenex.domain.entities import (
     OrderType,
 )
 from ctenex.domain.order_book.order.model import Order
+from ctenex.settings.application import get_app_settings
 
 
 @pytest.fixture
@@ -110,7 +112,14 @@ def market_sell_order():
 
 @pytest_asyncio.fixture
 async def supported_contract_gb():
-    async with get_async_session() as session:
+    engine = create_custom_engine(str(get_app_settings().db.uri))
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    async with session_factory() as session:
         session.add(
             Country(
                 country_id="GB",
@@ -131,10 +140,12 @@ async def supported_contract_gb():
         tick_size=Decimal("0.01"),
     )
 
-    async with get_async_session() as session:
+    async with session_factory() as session:
         session.add(supported_contract)
         await session.commit()
         await session.refresh(supported_contract)
+
+    await engine.dispose()
     return supported_contract
 
 

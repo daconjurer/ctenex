@@ -3,6 +3,7 @@ import pytest_asyncio
 from ctenex.core.db.async_session import (
     DatabaseManager,
     create_custom_engine,
+    db_connection,
     get_async_session,
 )
 from ctenex.settings.application import get_app_settings
@@ -24,7 +25,12 @@ async def engine():
 
 @pytest_asyncio.fixture(autouse=True)
 async def setup_and_teardown_db(engine):
+    # Dispose the global engine so each test gets a fresh pool in its own event loop
+    await db_connection.close_engine()
+
     await DatabaseManager.drop_db(engine=engine)
     await DatabaseManager.setup_db(engine=engine)
     yield
     await DatabaseManager.drop_db(engine=engine)
+
+    await db_connection.close_engine()
