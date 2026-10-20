@@ -413,6 +413,180 @@ class TestMatchingEngine:
         assert len(trades) == 1
         assert all(t.contract_id == ContractCode.UK_BL_MAR_25 for t in trades)
 
+    async def test_trade_price_uses_resting_sell_price(self):
+        """Test trade price equals the resting sell order's price."""
+
+        # Setup
+        sell_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("99.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        await self.matching_engine.add_order(sell_order)
+
+        buy_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+
+        # Test
+        await self.matching_engine.add_order(buy_order)
+
+        # Validation
+        trades = await self.matching_engine.get_trades_by_order(
+            ContractCode.UK_BL_MAR_25,
+            buy_order.id,
+        )
+        assert len(trades) == 1
+        assert trades[0].price == Decimal("99.0")
+
+    async def test_trade_price_uses_resting_buy_price(self):
+        """Test trade price equals the resting buy order's price."""
+
+        # Setup
+        buy_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("101.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        await self.matching_engine.add_order(buy_order)
+
+        sell_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+
+        # Test
+        await self.matching_engine.add_order(sell_order)
+
+        # Validation
+        trades = await self.matching_engine.get_trades_by_order(
+            ContractCode.UK_BL_MAR_25,
+            sell_order.id,
+        )
+        assert len(trades) == 1
+        assert trades[0].price == Decimal("101.0")
+
+    async def test_trade_price_at_multiple_levels_for_buy(self):
+        """Test partial fills at multiple ask levels produce trades at each resting price."""
+
+        # Setup
+        sell1 = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("99.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        sell2 = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        await self.matching_engine.add_order(sell1)
+        await self.matching_engine.add_order(sell2)
+
+        buy_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.MARKET,
+            quantity=Decimal("15.0"),
+            placed_at=datetime.now(UTC),
+        )
+
+        # Test
+        await self.matching_engine.add_order(buy_order)
+
+        # Validation
+        trades = await self.matching_engine.get_trades_by_order(
+            ContractCode.UK_BL_MAR_25,
+            buy_order.id,
+        )
+        assert len(trades) == 2
+        assert trades[0].price == Decimal("99.0")
+        assert trades[1].price == Decimal("100.0")
+
+    async def test_trade_price_at_multiple_levels_for_sell(self):
+        """Test partial fills at multiple bid levels produce trades at each resting price."""
+
+        # Setup
+        buy1 = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("101.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        buy2 = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=datetime.now(UTC),
+        )
+        await self.matching_engine.add_order(buy1)
+        await self.matching_engine.add_order(buy2)
+
+        sell_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.MARKET,
+            quantity=Decimal("15.0"),
+            placed_at=datetime.now(UTC),
+        )
+
+        # Test
+        await self.matching_engine.add_order(sell_order)
+
+        # Validation
+        trades = await self.matching_engine.get_trades_by_order(
+            ContractCode.UK_BL_MAR_25,
+            sell_order.id,
+        )
+        assert len(trades) == 2
+        assert trades[0].price == Decimal("101.0")
+        assert trades[1].price == Decimal("100.0")
+
     async def test_limit_buy_order_respects_price_limit(self):
         """Test that a limit buy order does not match with asks above its limit price."""
 
