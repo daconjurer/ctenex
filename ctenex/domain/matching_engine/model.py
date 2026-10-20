@@ -227,14 +227,14 @@ class MatchingEngine:
                             [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
                         ),
                         Order.price
-                        <= (
-                            Decimal("999.99")
+                        >= (
+                            Decimal("0.01")
                             if sell_order.type == OrderType.MARKET
                             else sell_order.price
                         ),
                     )
                     .order_by(
-                        Order.price.asc(),  # Best (lowest) price first
+                        Order.price.desc(),  # Best (highest) price first
                         Order.created_at.asc(),  # First in time at each price level
                     )
                 )

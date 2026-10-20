@@ -225,28 +225,38 @@ class TestOrdersController:
 
         assert response.status_code == 200
         assert len(payload) == 3
-        assert payload[0]["trader_id"] == str(order_request_1.trader_id)
-        assert payload[0]["contract_id"] == order_request_1.contract_id
-        assert payload[0]["side"] == order_request_1.side
-        assert payload[0]["type"] == order_request_1.type
-        assert payload[0]["price"] == str(order_request_1.price)
-        assert payload[0]["quantity"] == str(order_request_1.quantity)
-        assert payload[0]["status"] == ProcessedOrderStatus.FILLED
 
-        assert payload[1]["trader_id"] == str(order_request_2.trader_id)
-        assert payload[1]["contract_id"] == order_request_2.contract_id
-        assert payload[1]["side"] == order_request_2.side
-        assert payload[1]["type"] == order_request_2.type
-        assert payload[1]["price"] == str(order_request_2.price)
-        assert payload[1]["quantity"] == str(order_request_2.quantity)
-        assert payload[1]["status"] == OpenOrderStatus.PARTIALLY_FILLED
+        orders_by_price = {order["price"]: order for order in payload}
 
-        assert payload[2]["trader_id"] == str(order_request_3.trader_id)
-        assert payload[2]["contract_id"] == order_request_3.contract_id
-        assert payload[2]["side"] == order_request_3.side
-        assert payload[2]["type"] == order_request_3.type
-        assert payload[2]["quantity"] == str(order_request_3.quantity)
-        assert payload[2]["status"] == ProcessedOrderStatus.FILLED
+        # Best bid (101.00) is fully filled first
+        order_101 = orders_by_price[str(order_request_2.price)]
+        assert order_101["trader_id"] == str(order_request_2.trader_id)
+        assert order_101["contract_id"] == order_request_2.contract_id
+        assert order_101["side"] == order_request_2.side
+        assert order_101["type"] == order_request_2.type
+        assert order_101["quantity"] == str(order_request_2.quantity)
+        assert order_101["status"] == ProcessedOrderStatus.FILLED
+        assert order_101["remaining_quantity"] == "0.00"
+
+        # Second-best bid (100.00) is partially filled with the remaining 2 MW
+        order_100 = orders_by_price[str(order_request_1.price)]
+        assert order_100["trader_id"] == str(order_request_1.trader_id)
+        assert order_100["contract_id"] == order_request_1.contract_id
+        assert order_100["side"] == order_request_1.side
+        assert order_100["type"] == order_request_1.type
+        assert order_100["quantity"] == str(order_request_1.quantity)
+        assert order_100["status"] == OpenOrderStatus.PARTIALLY_FILLED
+        assert order_100["remaining_quantity"] == "8.00"
+
+        # Market sell order is fully filled
+        market_order = orders_by_price["0.00"]
+        assert market_order["trader_id"] == str(order_request_3.trader_id)
+        assert market_order["contract_id"] == order_request_3.contract_id
+        assert market_order["side"] == order_request_3.side
+        assert market_order["type"] == order_request_3.type
+        assert market_order["quantity"] == str(order_request_3.quantity)
+        assert market_order["status"] == ProcessedOrderStatus.FILLED
+        assert market_order["remaining_quantity"] == "0.00"
 
 
 class TestContractsController:
