@@ -174,3 +174,7 @@ cython_debug/
 
 # Work organization
 .todo
+
+# Internal docs
+#   Private notes that should not be shared in the repository.
+docs/internal/
