@@ -181,12 +181,12 @@ class MatchingEngine:
             updated_sell_order = OrderSchema(**get_entity_values(next_sell_order))
             await self.order_book.update_order(updated_sell_order)
 
-            # Create and record the trade
+            # Create and record the trade at the resting order's price
             trade = TradeSchema(
                 contract_id=buy_order.contract_id,
                 buy_order_id=buy_order.id,
                 sell_order_id=next_sell_order.id,
-                price=best_ask_price,
+                price=next_sell_order.price,
                 quantity=trade_quantity,
             )
             trades.append(trade)
@@ -271,12 +271,12 @@ class MatchingEngine:
             updated_buy_order = OrderSchema(**get_entity_values(next_buy_order))
             await self.order_book.update_order(updated_buy_order)
 
-            # Create and record the trade
+            # Create and record the trade at the resting order's price
             trade = TradeSchema(
                 contract_id=sell_order.contract_id,
                 buy_order_id=next_buy_order.id,
                 sell_order_id=sell_order.id,
-                price=best_bid_price,
+                price=next_buy_order.price,
                 quantity=trade_quantity,
             )
             trades.append(trade)
