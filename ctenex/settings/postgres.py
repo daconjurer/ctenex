@@ -23,6 +23,5 @@ class PostgresSettings(CommonSettings):
                 path=f"{values.data.get('db', '')}",
             )
 
-        # .docker.env file
-        if isinstance(v, str):
-            return v
+        # DB_URI given as is (str or PostgresDsn)
+        return v
