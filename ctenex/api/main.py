@@ -1,3 +1,7 @@
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import AsyncIterator
+
+from fastapi import FastAPI
 from loguru import logger
 
 from ctenex.api.app_factory import create_app
@@ -16,7 +20,20 @@ host = settings.api.api_host
 port = settings.api.api_port
 base_url = str(settings.api.base_url)
 
-app = create_app(routers=[])
+# Starlette does not run the lifespan of mounted sub-apps, so the root app
+# enters them itself.
+mounted_apps: list[FastAPI] = []
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator:
+    async with AsyncExitStack() as stack:
+        for sub_app in mounted_apps:
+            await stack.enter_async_context(sub_app.router.lifespan_context(sub_app))
+        yield
+
+
+app = create_app(routers=[], lifespan=lifespan)
 
 stateful_app_path = "/v1/stateful/"
 stateful_app = create_app(
@@ -25,6 +42,7 @@ stateful_app = create_app(
 )
 stateful_app_url = f"{base_url}{stateful_app_path[1:]}"
 app.mount(stateful_app_path, stateful_app)
+mounted_apps.append(stateful_app)
 
 stateless_app_path = "/v1/stateless/"
 stateless_app = create_app(
@@ -40,6 +58,7 @@ if settings.enable_stateless_api:
         "be relied on until Phase 1 lands."
     )
     app.mount(stateless_app_path, stateless_app)
+    mounted_apps.append(stateless_app)
 else:
     logger.info(
         "Stateless (Postgres-backed) API is disabled "
