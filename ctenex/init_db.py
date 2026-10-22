@@ -8,7 +8,7 @@ from ctenex.core.db.async_session import (
     get_async_session,
 )
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import Contract, Country
+from ctenex.domain.entities import Contract, Country, DeliveryPeriod
 from ctenex.settings.application import get_app_settings
 
 
@@ -36,9 +36,9 @@ async def init_db():
                 contract_size=Decimal("1"),
                 location="GB",
                 commodity="power",
-                delivery_period="hourly",
-                start_date=datetime(2025, 1, 1),
-                end_date=datetime(2025, 1, 1),
+                delivery_period=DeliveryPeriod.MONTHLY,
+                start_date=datetime(2025, 3, 1),
+                end_date=datetime(2025, 3, 31),
             )
         )
         await session.commit()
