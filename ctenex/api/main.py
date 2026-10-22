@@ -53,9 +53,9 @@ stateless_app_url = f"{base_url}{stateless_app_path[1:]}"
 
 if settings.enable_stateless_api:
     logger.warning(
-        "Stateless (Postgres-backed) API is ENABLED. It has known matching "
-        "correctness bugs (planning/technical-correctness-fixes) and must not "
-        "be relied on until Phase 1 lands."
+        "Stateless (Postgres-backed) API is ENABLED. It does not yet validate "
+        "orders, prevent self-matches or support cancellation "
+        "(planning/technical-correctness-fixes, Phase 4)."
     )
     app.mount(stateless_app_path, stateless_app)
     mounted_apps.append(stateless_app)

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -390,6 +390,94 @@ class TestMatchingEngine:
         assert filled_sell_order.status == ProcessedOrderStatus.FILLED
         assert filled_sell_order.id == sell1.id
         assert filled_sell_order.remaining_quantity == 0.0
+
+    async def test_time_priority_uses_placed_at_for_sell_side(self):
+        """Resting asks at one price are matched by placed_at, not insertion order."""
+
+        # Setup: the later-inserted ask was placed first
+        now = datetime.now(UTC)
+        late_ask = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=now,
+        )
+        early_ask = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=now - timedelta(seconds=1),
+        )
+        await self.matching_engine.add_order(late_ask)
+        await self.matching_engine.add_order(early_ask)
+
+        buy_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.MARKET,
+            quantity=Decimal("5.0"),
+            placed_at=now,
+        )
+
+        # Test
+        _, trades = await self.matching_engine.add_order(buy_order)
+
+        # Validation
+        assert [t.sell_order_id for t in trades] == [early_ask.id]
+
+    async def test_time_priority_uses_placed_at_for_buy_side(self):
+        """Resting bids at one price are matched by placed_at, not insertion order."""
+
+        # Setup: the later-inserted bid was placed first
+        now = datetime.now(UTC)
+        late_bid = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=now,
+        )
+        early_bid = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("100.0"),
+            quantity=Decimal("5.0"),
+            placed_at=now - timedelta(seconds=1),
+        )
+        await self.matching_engine.add_order(late_bid)
+        await self.matching_engine.add_order(early_bid)
+
+        sell_order = Order(
+            id=uuid4(),
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=uuid4(),
+            side=OrderSide.SELL,
+            type=OrderType.MARKET,
+            quantity=Decimal("5.0"),
+            placed_at=now,
+        )
+
+        # Test
+        _, trades = await self.matching_engine.add_order(sell_order)
+
+        # Validation
+        assert [t.buy_order_id for t in trades] == [early_bid.id]
 
     async def test_get_trades(
         self,
