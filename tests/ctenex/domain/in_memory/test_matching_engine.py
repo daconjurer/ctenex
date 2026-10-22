@@ -38,10 +38,10 @@ class TestMatchingEngine:
         ...
 
         # Test
-        order_id = self.matching_engine.add_order(limit_buy_order)
+        placed_order, _ = self.matching_engine.add_order(limit_buy_order)
 
         # Validation
-        assert limit_buy_order.id == order_id
+        assert limit_buy_order.id == placed_order.id
         assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert limit_buy_order.remaining_quantity == limit_buy_order.quantity
         assert limit_buy_order in self.matching_engine.get_orders(
@@ -58,10 +58,10 @@ class TestMatchingEngine:
         ...
 
         # Test
-        order_id = self.matching_engine.add_order(limit_sell_order)
+        placed_order, _ = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
         assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert limit_sell_order.remaining_quantity == limit_sell_order.quantity
         assert limit_sell_order in self.matching_engine.get_orders(
@@ -80,10 +80,10 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        order_id = self.matching_engine.add_order(limit_sell_order)
+        placed_order, _ = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.remaining_quantity == 0
@@ -104,10 +104,12 @@ class TestMatchingEngine:
 
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        order_id = self.matching_engine.add_order(limit_sell_order)  # Quantity: 5.0
+        placed_order, _ = self.matching_engine.add_order(
+            limit_sell_order
+        )  # Quantity: 5.0
 
         # Validation
-        assert limit_sell_order.id == order_id
+        assert limit_sell_order.id == placed_order.id
         assert limit_buy_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.remaining_quantity == 5.0
@@ -130,12 +132,12 @@ class TestMatchingEngine:
 
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        order_id = self.matching_engine.add_order(
+        placed_order, _ = self.matching_engine.add_order(
             second_limit_sell_order
         )  # Quantity: 15.0
 
         # Validation
-        assert second_limit_sell_order.id == order_id
+        assert second_limit_sell_order.id == placed_order.id
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
         assert second_limit_sell_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
@@ -166,10 +168,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(market_order)
+        placed_order, _ = self.matching_engine.add_order(market_order)
 
         # Validation
-        assert market_order.id == order_id
+        assert market_order.id == placed_order.id
         assert market_order.status == ProcessedOrderStatus.FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
 
@@ -195,10 +197,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(market_order)
+        placed_order, _ = self.matching_engine.add_order(market_order)
 
         # Validation
-        assert market_order.id == order_id
+        assert market_order.id == placed_order.id
         assert market_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_buy_order.remaining_quantity == 5.0
@@ -241,10 +243,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(buy_order)
+        placed_order, _ = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == order_id
+        assert buy_order.id == placed_order.id
         assert sell1.status == ProcessedOrderStatus.FILLED
         assert sell2.status == OpenOrderStatus.PARTIALLY_FILLED
         assert buy_order.status == ProcessedOrderStatus.FILLED
@@ -288,10 +290,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(buy_order)
+        placed_order, _ = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == order_id
+        assert buy_order.id == placed_order.id
         assert sell1.status == ProcessedOrderStatus.FILLED
         assert sell2.status == OpenOrderStatus.PARTIALLY_FILLED
         assert buy_order.status == ProcessedOrderStatus.FILLED
@@ -343,10 +345,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(buy_order)
+        placed_order, _ = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == order_id
+        assert buy_order.id == placed_order.id
         assert buy_order.status == OpenOrderStatus.OPEN
         assert sell_order.status == OpenOrderStatus.OPEN
         assert buy_order.remaining_quantity == 5.0
@@ -386,10 +388,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        order_id = self.matching_engine.add_order(sell_order)
+        placed_order, _ = self.matching_engine.add_order(sell_order)
 
         # Validation
-        assert sell_order.id == order_id
+        assert sell_order.id == placed_order.id
         assert buy_order.status == OpenOrderStatus.OPEN
         assert sell_order.status == OpenOrderStatus.OPEN
         assert buy_order.remaining_quantity == 5.0

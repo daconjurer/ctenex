@@ -2,9 +2,10 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ctenex.domain.entities import OrderSide, OrderStatus, OrderType
+from ctenex.domain.order_book.trade.schemas import TradeResponse
 
 
 class OrderAddRequest(BaseModel):
@@ -25,6 +26,8 @@ class OrderAddResponse(BaseModel):
     price: Decimal | None = None
     quantity: Decimal
     status: OrderStatus
+    remaining_quantity: Decimal | None = None
+    trades: list[TradeResponse] = Field(default_factory=list)
 
 
 class OrderGetResponse(BaseModel):

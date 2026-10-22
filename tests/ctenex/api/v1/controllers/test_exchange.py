@@ -63,6 +63,8 @@ class TestOrdersController:
         assert payload["price"] == str(order_request.price)
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["remaining_quantity"] == str(order_request.quantity)
+        assert payload["trades"] == []
 
     def test_add_limit_sell_order(
         self,
@@ -97,6 +99,8 @@ class TestOrdersController:
         assert payload["price"] == str(order_request.price)
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["remaining_quantity"] == str(order_request.quantity)
+        assert payload["trades"] == []
 
     def test_add_market_buy_order(
         self,
@@ -130,6 +134,8 @@ class TestOrdersController:
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["remaining_quantity"] == str(order_request.quantity)
+        assert payload["trades"] == []
 
     def test_add_market_sell_order(
         self,
@@ -163,6 +169,44 @@ class TestOrdersController:
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["remaining_quantity"] == str(order_request.quantity)
+        assert payload["trades"] == []
+
+    def test_add_limit_sell_order_matches_existing_buy_order(
+        self,
+        client: TestClient,  # noqa F811
+    ):
+        # setup
+        buy_request = OrderAddRequest(
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
+            side=OrderSide.BUY,
+            type=OrderType.LIMIT,
+            price=Decimal("100.00"),
+            quantity=Decimal("10.00"),
+        )
+        sell_request = OrderAddRequest(
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b214"),
+            side=OrderSide.SELL,
+            type=OrderType.LIMIT,
+            price=Decimal("100.00"),
+            quantity=Decimal("5.00"),
+        )
+
+        # test
+        client.post(url=self.url, json=jsonable_encoder(buy_request))
+        response = client.post(url=self.url, json=jsonable_encoder(sell_request))
+
+        # validation
+        payload = response.json()
+
+        assert response.status_code == 200
+        assert payload["status"] == ProcessedOrderStatus.FILLED
+        assert Decimal(payload["remaining_quantity"]) == Decimal("0")
+        assert len(payload["trades"]) == 1
+        assert Decimal(payload["trades"][0]["quantity"]) == Decimal("5")
+        assert Decimal(payload["trades"][0]["price"]) == Decimal("100")
 
     # GET /orders
 

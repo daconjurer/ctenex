@@ -1,5 +1,4 @@
 from typing import Type
-from uuid import UUID
 
 from loguru import logger
 
@@ -11,6 +10,7 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.in_memory.order_book.model import OrderBook
+from ctenex.domain.matching_engine.result import AddOrderResult
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.trade.model import Trade
 
@@ -29,8 +29,8 @@ class MatchingEngine:
         """Stop the matching engine and clear all order books."""
         self.order_books.clear()
 
-    def add_order(self, order: Order) -> UUID:
-        """Add an order to the book and return any trades that result."""
+    def add_order(self, order: Order) -> AddOrderResult:
+        """Add an order to the book and return the order plus any trades."""
         logger.debug(f"Adding order: {order}")
 
         if order.remaining_quantity is None:
@@ -49,7 +49,7 @@ class MatchingEngine:
 
         self.trades.extend(trades)
 
-        return order.id
+        return AddOrderResult(order, trades)
 
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
         return self.order_books[contract_id].get_orders()

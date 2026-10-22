@@ -16,6 +16,7 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
     Trade,
 )
+from ctenex.domain.matching_engine.result import AddOrderResult
 from ctenex.domain.order_book.model import order_book
 from ctenex.domain.order_book.order.model import Order as OrderSchema
 from ctenex.domain.order_book.order.reader import OrderFilter
@@ -36,8 +37,8 @@ class MatchingEngine:
     ):
         self.db: AsyncSessionStream = db
 
-    async def add_order(self, order: OrderSchema) -> UUID:
-        """Add an order to the book and return any trades that result."""
+    async def add_order(self, order: OrderSchema) -> AddOrderResult:
+        """Add an order to the book and return the order plus any trades."""
         logger.debug(f"Adding order: {order}")
 
         if order.remaining_quantity is None:
@@ -59,7 +60,7 @@ class MatchingEngine:
                 await self.trades_writer.create(session, trade_entity)
             await session.commit()
 
-        return order.id
+        return AddOrderResult(order, trades)
 
     async def get_orders(
         self,
@@ -84,7 +85,6 @@ class MatchingEngine:
 
     async def get_trades_by_order(
         self,
-        contract_id: ContractCode,  # noqa F811
         order_id: UUID,
     ) -> list[TradeSchema]:
         # check if order is in book
