@@ -146,7 +146,7 @@ class MatchingEngine:
                     )
                     .order_by(
                         Order.price.asc(),  # Best (lowest) price first
-                        Order.created_at.asc(),  # First in time at each price level
+                        Order.placed_at.asc(),  # First in time at each price level
                     )
                 )
                 next_sell_order = next_sell_order_cursor.scalars().first()
@@ -235,7 +235,7 @@ class MatchingEngine:
                     )
                     .order_by(
                         Order.price.desc(),  # Best (highest) price first
-                        Order.created_at.asc(),  # First in time at each price level
+                        Order.placed_at.asc(),  # First in time at each price level
                     )
                 )
                 next_buy_order = next_buy_order_cursor.scalars().first()
