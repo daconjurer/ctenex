@@ -16,6 +16,7 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
     Trade,
 )
+from ctenex.domain.matching_engine.result import AddOrderResult
 from ctenex.domain.order_book.model import order_book
 from ctenex.domain.order_book.order.model import Order as OrderSchema
 from ctenex.domain.order_book.order.reader import OrderFilter
@@ -36,9 +37,7 @@ class MatchingEngine:
     ):
         self.db: AsyncSessionStream = db
 
-    async def add_order(
-        self, order: OrderSchema
-    ) -> tuple[OrderSchema, list[TradeSchema]]:
+    async def add_order(self, order: OrderSchema) -> AddOrderResult:
         """Add an order to the book and return the order plus any trades."""
         logger.debug(f"Adding order: {order}")
 
@@ -61,7 +60,7 @@ class MatchingEngine:
                 await self.trades_writer.create(session, trade_entity)
             await session.commit()
 
-        return order, trades
+        return AddOrderResult(order, trades)
 
     async def get_orders(
         self,
