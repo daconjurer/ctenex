@@ -1,6 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
+import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
@@ -24,6 +25,7 @@ from tests.fixtures.domain import (
 )
 
 
+@pytest.mark.usefixtures("supported_contract_gb")
 class TestOrdersController:
     def setup_method(self):
         self.url = "/orders"
@@ -337,3 +339,58 @@ class TestContractsController:
 
         assert response.status_code == 200
         assert len(response.json()) == 0
+
+
+def _order_payload(**overrides) -> dict:
+    payload = {
+        "contract_id": ContractCode.UK_BL_MAR_25,
+        "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+        "side": OrderSide.BUY,
+        "type": OrderType.LIMIT,
+        "price": "100.00",
+        "quantity": "10",
+    }
+    return jsonable_encoder({**payload, **overrides})
+
+
+@pytest.mark.usefixtures("supported_contract_gb")
+class TestOrderValidation:
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"quantity": "0"},
+            {"quantity": "-1"},
+            {"quantity": "1.5"},  # contract size is 1
+            {"price": "0"},
+            {"price": "-1"},
+            {"price": None},
+            {"price": "100.005"},  # tick size is 0.01
+        ],
+    )
+    def test_invalid_order_is_rejected(
+        self,
+        client: TestClient,  # noqa F811
+        overrides: dict,
+    ):
+        response = client.post("/orders", json=_order_payload(**overrides))
+
+        assert response.status_code == 422
+
+    def test_unknown_contract_is_rejected(
+        self,
+        client: TestClient,  # noqa F811
+    ):
+        response = client.post("/orders", json=_order_payload(contract_id="NOPE"))
+
+        assert response.status_code == 422
+        assert "NOPE" in response.json()["detail"]
+
+
+class TestOrderValidationWithoutSeededContract:
+    def test_contract_missing_from_db_is_rejected(
+        self,
+        client: TestClient,  # noqa F811
+    ):
+        response = client.post("/orders", json=_order_payload())
+
+        assert response.status_code == 422
