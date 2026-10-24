@@ -32,6 +32,34 @@ Connection settings are set directly in `conftest.py`, isolated to the test
 run - no env file involved. Each test creates and drops the schema, so no
 seeding step is needed.
 
+### Matching scenarios
+
+`tests/ctenex/scenarios/files/*.yaml` are declarative matching scenarios.
+Each file is run against a fresh in-memory engine by `tests/ctenex/scenarios/test_scenarios.py`, so a new file is picked up by `just test` with no code change.
+The runner itself lives in `tests/fixtures/scenario_runner.py` and is tested in `tests/ctenex/scenarios/test_runner.py`.
+
+```yaml
+name: partial fill across two price levels
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "8"}
+    expect:
+      status: partially_filled
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "5"}
+  - cancel: b1
+    expect: {status: cancelled}
+expect_book: {bids: [], asks: []}
+```
+
+- A step is either `place` or `cancel` (by order id).
+  Orders and traders are names; the runner maps them to stable UUIDs and gives each step an increasing `placed_at`, so time priority follows step order.
+- `expect` on a step is optional and checks only the keys you give (`status` of the order after the step, and the `trades` it produced, in order).
+- `expect_book` is optional and lists the resting orders per side, best price first and in time order within a price.
+- Write prices and quantities as quoted strings so they stay exact decimals.
+- A malformed file (unknown field, unknown order, duplicate id, a step with both or neither action) raises `ScenarioError` naming the file and step.
+- A mismatch fails the test with a diff of the expected and actual outcome.
+
 ### Running the stack
 
 `docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`.

@@ -1,0 +1,10 @@
+name: exact fill
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+    expect: {status: open, trades: []}
+  - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "5"}
+    expect:
+      status: filled
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "5"}
+expect_book: {bids: [], asks: []}
