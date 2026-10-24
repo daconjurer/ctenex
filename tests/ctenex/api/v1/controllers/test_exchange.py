@@ -305,6 +305,36 @@ class TestOrdersController:
         assert market_order["status"] == ProcessedOrderStatus.FILLED
         assert market_order["remaining_quantity"] == "0.00"
 
+    def test_get_orders_filtered_by_trader(
+        self,
+        client: TestClient,  # noqa F811
+    ):
+        # setup
+        trader_1 = "391d8651-5ef8-4d17-9a0c-43c96c29b213"
+        trader_2 = "fe4f4479-6740-4103-9fb4-13f562b52b85"
+        for trader, price in ((trader_1, "100.00"), (trader_2, "90.00")):
+            response = client.post(
+                self.url,
+                json={
+                    "contract_id": ContractCode.UK_BL_MAR_25,
+                    "trader_id": trader,
+                    "side": OrderSide.BUY,
+                    "type": OrderType.LIMIT,
+                    "price": price,
+                    "quantity": "10",
+                },
+            )
+            assert response.status_code == 200
+
+        # test
+        response = client.get(self.url, params={"trader_id": trader_1})
+
+        # validation
+        assert response.status_code == 200
+        orders = response.json()
+        assert len(orders) == 1
+        assert orders[0]["trader_id"] == trader_1
+
 
 class TestContractsController:
     def setup_method(self):

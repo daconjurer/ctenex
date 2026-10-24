@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from uuid import UUID
 
 from pydantic import field_validator
 
@@ -12,7 +13,7 @@ class OrderFilterParams(BaseFilterParams):
     """Filter parameters for orders."""
 
     contract_id: str | None = None
-    trader_id: str | None = None
+    trader_id: UUID | None = None
     side: OrderSide | None = None
     type: OrderType | None = None
     status: OrderStatus | None = None
