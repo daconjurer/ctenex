@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 
 from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
-from tests.ctenex.scenarios.runner import run_scenario
+from tests.fixtures.scenario_runner import run_scenario
 
-SCENARIOS = sorted(Path(__file__).parent.glob("*.yaml"))
+SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))
 
 
 @pytest.mark.parametrize("path", SCENARIOS, ids=lambda p: p.stem)

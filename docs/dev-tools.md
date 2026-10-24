@@ -34,8 +34,9 @@ seeding step is needed.
 
 ### Matching scenarios
 
-`tests/ctenex/scenarios/*.yaml` are declarative matching scenarios.
+`tests/ctenex/scenarios/files/*.yaml` are declarative matching scenarios.
 Each file is run against a fresh in-memory engine by `tests/ctenex/scenarios/test_scenarios.py`, so a new file is picked up by `just test` with no code change.
+The runner itself lives in `tests/fixtures/scenario_runner.py` and is tested in `tests/ctenex/scenarios/test_runner.py`.
 
 ```yaml
 name: partial fill across two price levels

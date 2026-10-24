@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
-from tests.ctenex.scenarios.runner import ScenarioError, run_scenario
+from tests.fixtures.scenario_runner import ScenarioError, run_scenario
 
 PASSING = """
 name: exact fill
