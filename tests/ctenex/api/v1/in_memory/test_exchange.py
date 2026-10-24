@@ -1,6 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
+import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
@@ -273,3 +274,40 @@ class TestOrdersController:
         assert payload[0]["price"] == str(order_request_1.price)
         assert payload[0]["quantity"] == str(order_request_1.quantity)
         assert payload[0]["status"] == OpenOrderStatus.PARTIALLY_FILLED
+
+
+class TestOrderValidation:
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"contract_id": "NOPE"},
+            {"quantity": "0"},
+            {"quantity": "-1"},
+            {"price": "0"},
+            {"price": "-1"},
+            {"quantity": "1.5"},  # contract size is 1
+            {"price": None},
+            {"price": "100.005"},  # tick size is 0.01
+        ],
+    )
+    def test_invalid_order_is_rejected(
+        self,
+        client: TestClient,  # noqa F811
+        overrides: dict,
+    ):
+        # setup
+        payload = {
+            "contract_id": ContractCode.UK_BL_MAR_25,
+            "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+            "side": OrderSide.BUY,
+            "type": OrderType.LIMIT,
+            "price": "100.00",
+            "quantity": "10",
+            **overrides,
+        }
+
+        # test
+        response = client.post("/orders", json=jsonable_encoder(payload))
+
+        # validation
+        assert response.status_code == 422

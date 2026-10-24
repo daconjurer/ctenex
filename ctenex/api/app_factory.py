@@ -1,8 +1,10 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from starlette.types import StatefulLifespan
 
 from ctenex import __version__
+from ctenex.domain.order_book.order.validation import OrderValidationError
 from ctenex.settings.application import get_app_settings
 
 settings = get_app_settings()
@@ -20,6 +22,7 @@ def create_app(
         lifespan=lifespan,
     )
     register_cors(app)
+    register_exception_handlers(app)
     register_routers(app, routers)
     return app
 
@@ -32,6 +35,14 @@ def register_cors(app: FastAPI) -> None:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(OrderValidationError)
+    async def order_validation_error_handler(
+        _: Request, exc: OrderValidationError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 def register_routers(app: FastAPI, routers: list[APIRouter]) -> None:

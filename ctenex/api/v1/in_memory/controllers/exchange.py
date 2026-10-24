@@ -1,19 +1,28 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Request
+from fastapi import APIRouter, Body, Depends, Request
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.order.schemas import OrderAddRequest, OrderAddResponse
+from ctenex.domain.order_book.order.validation import validate_order
 from ctenex.domain.order_book.trade.schemas import TradeResponse
 
 router = APIRouter(tags=["exchange"])
 
 
+def validated_order(
+    request: Request,
+    body: Annotated[OrderAddRequest, Body()],
+) -> OrderAddRequest:
+    validate_order(body, request.app.state.contracts.get(body.contract_id))
+    return body
+
+
 @router.post("/orders")
 def place_order(
     request: Request,
-    body: Annotated[OrderAddRequest, Body()],
+    body: Annotated[OrderAddRequest, Depends(validated_order)],
 ) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
