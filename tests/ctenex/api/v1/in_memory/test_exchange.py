@@ -285,7 +285,9 @@ class TestOrderValidation:
             {"quantity": "-1"},
             {"price": "0"},
             {"price": "-1"},
+            {"quantity": "1.5"},  # contract size is 1
             {"price": None},
+            {"price": "100.005"},  # tick size is 0.01
         ],
     )
     def test_invalid_order_is_rejected(

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Body, Request
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.order.schemas import OrderAddRequest, OrderAddResponse
-from ctenex.domain.order_book.order.validation import validate_order_request
+from ctenex.domain.order_book.order.validation import validate_order
 from ctenex.domain.order_book.trade.schemas import TradeResponse
 
 router = APIRouter(tags=["exchange"])
@@ -16,8 +16,7 @@ def place_order(
     request: Request,
     body: Annotated[OrderAddRequest, Body()],
 ) -> OrderAddResponse:
-    # ponytail: no contract metadata in memory, so tick/lot rules are DB API only
-    validate_order_request(body)
+    validate_order(body, request.app.state.contracts.get(body.contract_id))
     order = Order(**body.model_dump())
 
     placed_order, trades = request.app.state.matching_engine.add_order(order)

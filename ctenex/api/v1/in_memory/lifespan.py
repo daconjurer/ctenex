@@ -3,6 +3,7 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
+from ctenex.domain.contracts import build_contracts
 from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
 
 
@@ -11,6 +12,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
     # Instantiate the matching engine
     app.state.matching_engine = MatchingEngine()
     app.state.matching_engine.start()
+    app.state.contracts = {c.contract_id: c for c in build_contracts()}
     yield
     # Clean up all order books
     app.state.matching_engine.stop()

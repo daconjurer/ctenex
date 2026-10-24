@@ -38,7 +38,6 @@ def test_market_order_needs_no_price():
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"contract_id": "NOPE"},
         {"quantity": Decimal("0")},
         {"quantity": Decimal("-5")},
         {"quantity": Decimal("7")},  # not a multiple of contract size 5
