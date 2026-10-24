@@ -14,6 +14,7 @@ from ctenex.domain.entities import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.domain.order_book.contract.reader import contracts_reader
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
 from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa F401
 from tests.fixtures.domain import client_for_stateless_app as client  # noqa F401
@@ -410,3 +411,51 @@ class TestOrderValidation:
 
         # validation
         assert response.status_code == 422
+
+    @pytest.mark.usefixtures("supported_contract_gb")
+    def test_contract_is_read_from_db_once(
+        self,
+        client: TestClient,  # noqa F811
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        # setup
+        calls = []
+        get_by = contracts_reader.get_by
+
+        async def counting_get_by(*args, **kwargs):
+            calls.append(kwargs["filter"])
+            return await get_by(*args, **kwargs)
+
+        monkeypatch.setattr(contracts_reader, "get_by", counting_get_by)
+        payload = self._order_payload()
+
+        # test
+        responses = [client.post(self.url, json=payload) for _ in range(3)]
+
+        # validation
+        assert [r.status_code for r in responses] == [200, 200, 200]
+        assert len(calls) == 1
+
+    @pytest.mark.usefixtures("supported_contract_gb")
+    def test_unknown_contract_is_not_cached(
+        self,
+        client: TestClient,  # noqa F811
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        # setup
+        calls = []
+        get_by = contracts_reader.get_by
+
+        async def counting_get_by(*args, **kwargs):
+            calls.append(kwargs["filter"])
+            return await get_by(*args, **kwargs)
+
+        monkeypatch.setattr(contracts_reader, "get_by", counting_get_by)
+        payload = self._order_payload(contract_id="NOPE")
+
+        # test
+        responses = [client.post(self.url, json=payload) for _ in range(2)]
+
+        # validation
+        assert [r.status_code for r in responses] == [422, 422]
+        assert len(calls) == 2

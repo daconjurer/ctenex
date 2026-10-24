@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 
 from ctenex.api.middlewares.filter_sort import parse_sorting
 from ctenex.core.db.async_session import AsyncSessionStream, db
@@ -25,13 +25,23 @@ router = APIRouter(tags=["exchange"])
 
 
 async def validated_order(
+    request: Request,
     body: Annotated[OrderAddRequest, Body()],
     db: AsyncSessionStream = Depends(db),
 ) -> OrderAddRequest:
-    contract = await contracts_reader.get_by(
-        db=db,
-        filter=ContractFilterParams(contract_id=body.contract_id),
-    )
+    contracts = request.app.state.contracts
+    contract = contracts.get(body.contract_id)
+    if contract is None:
+        # Cache miss. Unknown ids are not cached, and contracts are read on first
+        # use (not at startup) so seeding after boot works.
+        # ponytail: never refreshed, restart to pick up changed contract terms;
+        # add a TTL if contracts become editable at runtime.
+        contract = await contracts_reader.get_by(
+            db=db,
+            filter=ContractFilterParams(contract_id=body.contract_id),
+        )
+        if contract is not None:
+            contracts[body.contract_id] = contract
     validate_order(body, contract)
     return body
 
