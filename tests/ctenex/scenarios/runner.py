@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Self
+from typing import Self, TypedDict, cast
 from uuid import NAMESPACE_OID, UUID, uuid5
 
 import yaml
@@ -31,10 +31,14 @@ class ScenarioError(Exception):
 
 
 class _Strict(BaseModel):
+    """Base for scenario models: unknown fields are errors, so typos fail loudly."""
+
     model_config = ConfigDict(extra="forbid")
 
 
 class Place(_Strict):
+    """A new order submitted by a named trader; `id` is the scenario's name for it."""
+
     id: str
     trader: str
     side: OrderSide
@@ -44,6 +48,8 @@ class Place(_Strict):
 
 
 class ExpectedTrade(_Strict):
+    """A trade the step must produce, identified by the buy and sell order names."""
+
     buy: str
     sell: str
     price: Decimal
@@ -51,11 +57,15 @@ class ExpectedTrade(_Strict):
 
 
 class Expect(_Strict):
+    """What a step must produce; unset fields are not checked."""
+
     status: str | None = None
     trades: list[ExpectedTrade] | None = None
 
 
 class Step(_Strict):
+    """One action (`place` or `cancel`) with optional expectations on its outcome."""
+
     place: Place | None = None
     cancel: str | None = None
     expect: Expect | None = None
@@ -68,27 +78,63 @@ class Step(_Strict):
 
 
 class RestingOrder(_Strict):
+    """An order expected to be resting in the book, with its unfilled quantity."""
+
     id: str
     price: Decimal
     remaining: Decimal
 
 
 class ExpectedBook(_Strict):
+    """The resting orders per side, best price first and in time order within a price."""
+
     bids: list[RestingOrder] = []
     asks: list[RestingOrder] = []
 
 
 class Scenario(_Strict):
+    """A named sequence of steps and the final book they should leave."""
+
     name: str
     steps: list[Step]
     expect_book: ExpectedBook | None = None
 
 
+class TradeOutcome(TypedDict):
+    buy: str
+    sell: str
+    price: str
+    quantity: str
+
+
+class StepOutcome(TypedDict, total=False):
+    status: str
+    trades: list[TradeOutcome]
+
+
+class RestingOutcome(TypedDict):
+    id: str
+    price: str
+    remaining: str
+
+
+class BookOutcome(TypedDict):
+    bids: list[RestingOutcome]
+    asks: list[RestingOutcome]
+
+
+class Outcome(TypedDict, total=False):
+    steps: dict[str, StepOutcome]
+    book: BookOutcome
+
+
 @dataclass
 class ScenarioResult:
+    """Expected and actual outcome of a run, normalized to plain strings for diffing."""
+
     name: str
-    expected: dict[str, Any]
-    actual: dict[str, Any]
+    expected: Outcome
+    actual: Outcome
 
     @property
     def ok(self) -> bool:
@@ -123,16 +169,16 @@ def load_scenario(path: Path) -> Scenario:
         raise ScenarioError(f"{path.name}: {e}") from e
 
 
-def _snapshot(engine: MatchingEngine, names: dict[UUID, str]) -> dict[str, Any]:
+def _resting(order_name: str, price: Decimal, remaining: Decimal) -> RestingOutcome:
+    return {"id": order_name, "price": _num(price), "remaining": _num(remaining)}
+
+
+def _snapshot(engine: MatchingEngine, names: dict[UUID, str]) -> BookOutcome:
     book = engine.order_books[CONTRACT]
 
-    def level(queues: dict, reverse: bool) -> list[dict[str, str]]:
+    def level(queues: dict, reverse: bool) -> list[RestingOutcome]:
         return [
-            {
-                "id": names[o.id],
-                "price": _num(price),
-                "remaining": _num(o.remaining_quantity),
-            }
+            _resting(names[o.id], price, o.remaining_quantity)
             for price in sorted(queues, reverse=reverse)
             for o in queues[price]
         ]
@@ -143,12 +189,16 @@ def _snapshot(engine: MatchingEngine, names: dict[UUID, str]) -> dict[str, Any]:
     }
 
 
+def _trade(buy: str, sell: str, price: Decimal, quantity: Decimal) -> TradeOutcome:
+    return {"buy": buy, "sell": sell, "price": _num(price), "quantity": _num(quantity)}
+
+
 def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
     """Run the scenario at `path` against a started `engine`."""
     scenario = load_scenario(path)
     names: dict[UUID, str] = {}
-    expected: dict[str, Any] = {"steps": {}}
-    actual: dict[str, Any] = {"steps": {}}
+    expected: Outcome = {"steps": {}}
+    actual: Outcome = {"steps": {}}
 
     def fail(step_no: int, message: str) -> ScenarioError:
         return ScenarioError(f"{path.name} step {step_no}: {message}")
@@ -171,15 +221,15 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
                 placed_at=START + timedelta(milliseconds=step_no),
             )
             result = engine.add_order(order)
-            outcome = {
+            outcome: StepOutcome = {
                 "status": result.order.status.value,
                 "trades": [
-                    {
-                        "buy": names[t.buy_order_id],
-                        "sell": names[t.sell_order_id],
-                        "price": _num(t.price),
-                        "quantity": _num(t.quantity),
-                    }
+                    _trade(
+                        names[t.buy_order_id],
+                        names[t.sell_order_id],
+                        t.price,
+                        t.quantity,
+                    )
                     for t in result.trades
                 ],
             }
@@ -191,20 +241,26 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
             outcome = {"status": cancelled.status.value}
 
         if step.expect:
-            want = step.expect.model_dump(exclude_none=True, mode="json")
-            for trade in want.get("trades", []):
-                trade["price"] = _num(Decimal(trade["price"]))
-                trade["quantity"] = _num(Decimal(trade["quantity"]))
+            want: StepOutcome = {}
+            if step.expect.status is not None:
+                want["status"] = step.expect.status
+            if step.expect.trades is not None:
+                want["trades"] = [
+                    _trade(t.buy, t.sell, t.price, t.quantity)
+                    for t in step.expect.trades
+                ]
+            # compare only the keys the scenario asked about
             expected["steps"][f"step {step_no}"] = want
-            actual["steps"][f"step {step_no}"] = {k: outcome[k] for k in want}
+            actual["steps"][f"step {step_no}"] = cast(
+                StepOutcome, {k: v for k, v in outcome.items() if k in want}
+            )
 
     if scenario.expect_book:
-        want_book = scenario.expect_book.model_dump(mode="json")
-        for side in want_book.values():
-            for resting in side:
-                resting["price"] = _num(Decimal(resting["price"]))
-                resting["remaining"] = _num(Decimal(resting["remaining"]))
-        expected["book"] = want_book
+        book = scenario.expect_book
+        expected["book"] = {
+            "bids": [_resting(o.id, o.price, o.remaining) for o in book.bids],
+            "asks": [_resting(o.id, o.price, o.remaining) for o in book.asks],
+        }
         actual["book"] = _snapshot(engine, names)
 
     return ScenarioResult(scenario.name, expected, actual)
