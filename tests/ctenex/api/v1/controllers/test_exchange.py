@@ -413,49 +413,39 @@ class TestOrderValidation:
         assert response.status_code == 422
 
     @pytest.mark.usefixtures("supported_contract_gb")
-    def test_contract_is_read_from_db_once(
+    def test_order_does_not_query_contracts(
         self,
         client: TestClient,  # noqa F811
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
-        calls = []
-        get_by = contracts_reader.get_by
+        def fail(*args, **kwargs):
+            raise AssertionError("contracts must come from the startup registry")
 
-        async def counting_get_by(*args, **kwargs):
-            calls.append(kwargs["filter"])
-            return await get_by(*args, **kwargs)
-
-        monkeypatch.setattr(contracts_reader, "get_by", counting_get_by)
-        payload = self._order_payload()
+        monkeypatch.setattr(contracts_reader, "get_by", fail)
+        monkeypatch.setattr(contracts_reader, "get_many", fail)
 
         # test
-        responses = [client.post(self.url, json=payload) for _ in range(3)]
+        response = client.post(self.url, json=self._order_payload())
 
         # validation
-        assert [r.status_code for r in responses] == [200, 200, 200]
-        assert len(calls) == 1
+        assert response.status_code == 200
 
     @pytest.mark.usefixtures("supported_contract_gb")
-    def test_unknown_contract_is_not_cached(
+    def test_unknown_contract_does_not_query_contracts(
         self,
         client: TestClient,  # noqa F811
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
-        calls = []
-        get_by = contracts_reader.get_by
+        def fail(*args, **kwargs):
+            raise AssertionError("contracts must come from the startup registry")
 
-        async def counting_get_by(*args, **kwargs):
-            calls.append(kwargs["filter"])
-            return await get_by(*args, **kwargs)
-
-        monkeypatch.setattr(contracts_reader, "get_by", counting_get_by)
-        payload = self._order_payload(contract_id="NOPE")
+        monkeypatch.setattr(contracts_reader, "get_by", fail)
+        monkeypatch.setattr(contracts_reader, "get_many", fail)
 
         # test
-        responses = [client.post(self.url, json=payload) for _ in range(2)]
+        response = client.post(self.url, json=self._order_payload(contract_id="NOPE"))
 
         # validation
-        assert [r.status_code for r in responses] == [422, 422]
-        assert len(calls) == 2
+        assert response.status_code == 422
