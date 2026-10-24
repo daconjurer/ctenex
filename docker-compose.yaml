@@ -1,3 +1,12 @@
+x-app-base: &app-base
+  build:
+    context: .
+    dockerfile: Dockerfile
+  environment:
+    DB_URI: postgresql+asyncpg://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}
+  volumes:
+    - ./ctenex:/app/ctenex  # Hot reload
+
 services:
   db:
     image: postgres:17.4
@@ -16,19 +25,23 @@ services:
       interval: 1s
       timeout: 5s
       retries: 30
-  app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    environment:
-      DB_URI: postgresql+asyncpg://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}
+  # One-shot: create the schema and seed reference data, then exit. Idempotent,
+  # so it is safe on every `up` (wipe with `just reset-db` instead).
+  migrate:
+    <<: *app-base
+    command: ["python3", "-m", "ctenex.init_db"]
     depends_on:
       db:
         condition: service_healthy
+  app:
+    <<: *app-base
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
-    volumes:
-      - ./ctenex:/app/ctenex  # Hot reload
 
 volumes:
   ctenex_data:

@@ -75,3 +75,5 @@ Check out the [Client Exchange section](./docs/client-exchange.md)
 ## Development
 
 To learn how to use the dev tools available, see the [Dev Tools section](./docs/dev-tools.md)
+
+To run the full stack (database, schema and seed data, API) use `docker compose up --build`, see [Running the stack](./docs/dev-tools.md#running-the-stack).
