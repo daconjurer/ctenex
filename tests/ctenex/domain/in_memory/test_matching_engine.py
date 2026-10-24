@@ -492,3 +492,94 @@ class TestSelfMatchPrevention:
         assert len(trades) == 1
         assert trades[0].price == Decimal(next_price)
         assert own.status == OpenOrderStatus.OPEN
+
+
+class TestOrderLifecycle:
+    def setup_method(self):
+        self.matching_engine = MatchingEngine()
+        self.matching_engine.start()
+
+    def teardown_method(self):
+        self.matching_engine.stop()
+
+    def test_get_order_returns_resting_order(self):
+        # Setup
+        order = limit_order(uuid4(), OrderSide.BUY, "100")
+        self.matching_engine.add_order(order)
+
+        # Test
+        found = self.matching_engine.get_order(order.id)
+
+        # Validation
+        assert found is order
+
+    def test_get_order_unknown_returns_none(self):
+        # Test
+        found = self.matching_engine.get_order(uuid4())
+
+        # Validation
+        assert found is None
+
+    def test_cancel_order_removes_it_from_the_book(self):
+        # Setup
+        order = limit_order(uuid4(), OrderSide.BUY, "100")
+        self.matching_engine.add_order(order)
+
+        # Test
+        cancelled = self.matching_engine.cancel_order(order.id)
+
+        # Validation
+        assert cancelled is order
+        assert order.status == ProcessedOrderStatus.CANCELLED
+        assert self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25) == []
+
+    def test_cancel_order_unknown_returns_none(self):
+        # Test
+        cancelled = self.matching_engine.cancel_order(uuid4())
+
+        # Validation
+        assert cancelled is None
+
+    def test_cancelled_order_is_not_matched(self):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        self.matching_engine.add_order(buy)
+        self.matching_engine.cancel_order(buy.id)
+
+        # Test
+        sell = limit_order(uuid4(), OrderSide.SELL, "100")
+        _, trades = self.matching_engine.add_order(sell)
+
+        # Validation
+        assert trades == []
+        assert sell.status == OpenOrderStatus.OPEN
+
+    def test_filled_order_cannot_be_cancelled(self):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        self.matching_engine.add_order(buy)
+        self.matching_engine.add_order(limit_order(uuid4(), OrderSide.SELL, "100"))
+
+        # Test
+        cancelled = self.matching_engine.cancel_order(buy.id)
+
+        # Validation
+        assert cancelled is None
+        assert buy.status == ProcessedOrderStatus.FILLED
+
+    def test_get_trades_by_order(self):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        sell = limit_order(uuid4(), OrderSide.SELL, "100")
+        other = limit_order(uuid4(), OrderSide.BUY, "90")
+        self.matching_engine.add_order(buy)
+        self.matching_engine.add_order(other)
+        self.matching_engine.add_order(sell)
+
+        # Test
+        trades = self.matching_engine.get_trades_by_order(sell.id)
+
+        # Validation
+        assert len(trades) == 1
+        assert trades[0].buy_order_id == buy.id
+        assert self.matching_engine.get_trades_by_order(other.id) == []

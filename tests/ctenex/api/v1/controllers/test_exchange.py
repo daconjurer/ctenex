@@ -533,7 +533,7 @@ class TestOrderLifecycle:
         response = client.delete(f"/orders/{buy['id']}")
 
         # validation
-        assert response.status_code in (404, 409)
+        assert response.status_code == 409
         assert client.get("/trades", params={"order_id": buy["id"]}).json()
 
     # GET /trades

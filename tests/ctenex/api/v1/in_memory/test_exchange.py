@@ -383,7 +383,7 @@ class TestOrderLifecycle:
         # validation
         assert response.status_code == 404
 
-    def test_cancel_filled_order_is_rejected(self, client: TestClient):  # noqa F811
+    def test_cancel_filled_order_is_not_found(self, client: TestClient):  # noqa F811
         # setup
         buy = self._place(client, OrderSide.BUY)
         self._place(
@@ -394,7 +394,7 @@ class TestOrderLifecycle:
         response = client.delete(f"/orders/{buy['id']}")
 
         # validation
-        assert response.status_code in (404, 409)
+        assert response.status_code == 404
         assert client.get("/trades", params={"order_id": buy["id"]}).json()
 
     # GET /trades
