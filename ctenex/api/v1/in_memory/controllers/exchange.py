@@ -1,6 +1,7 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ctenex.api.v1.dependencies import validated_order
 from ctenex.domain.contracts import ContractCode
@@ -35,3 +36,25 @@ def get_order(
 ) -> list[Order]:
     orders: list[Order] = request.app.state.matching_engine.get_orders(contract_id)
     return orders
+
+
+@router.get("/orders/{order_id}")
+def get_order_by_id(request: Request, order_id: UUID) -> Order:
+    order = request.app.state.matching_engine.get_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
+@router.delete("/orders/{order_id}")
+def cancel_order(request: Request, order_id: UUID) -> Order:
+    order = request.app.state.matching_engine.cancel_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return order
+
+
+@router.get("/trades")
+def get_trades(request: Request, order_id: UUID) -> list[TradeResponse]:
+    trades = request.app.state.matching_engine.get_trades_by_order(order_id)
+    return [TradeResponse(**trade.model_dump()) for trade in trades]

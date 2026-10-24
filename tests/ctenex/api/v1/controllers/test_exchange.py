@@ -1,5 +1,5 @@
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.encoders import jsonable_encoder
@@ -449,3 +449,109 @@ class TestOrderValidation:
 
         # validation
         assert response.status_code == 422
+
+
+@pytest.mark.usefixtures("supported_contract_gb")
+class TestOrderLifecycle:
+    def _place(self, client, side, price="100.00", quantity="10", trader=None):
+        response = client.post(
+            "/orders",
+            json={
+                "contract_id": ContractCode.UK_BL_MAR_25,
+                "trader_id": trader or "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+                "side": side,
+                "type": OrderType.LIMIT,
+                "price": price,
+                "quantity": quantity,
+            },
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    # GET /orders/{order_id}
+
+    def test_get_order(self, client: TestClient):  # noqa F811
+        # setup
+        placed = self._place(client, OrderSide.BUY)
+
+        # test
+        response = client.get(f"/orders/{placed['id']}")
+
+        # validation
+        assert response.status_code == 200
+        assert response.json()["id"] == placed["id"]
+
+    def test_get_unknown_order(self, client: TestClient):  # noqa F811
+        # test
+        response = client.get(f"/orders/{uuid4()}")
+
+        # validation
+        assert response.status_code == 404
+
+    # DELETE /orders/{order_id}
+
+    def test_cancel_order(self, client: TestClient):  # noqa F811
+        # setup
+        placed = self._place(client, OrderSide.BUY)
+
+        # test
+        response = client.delete(f"/orders/{placed['id']}")
+
+        # validation
+        assert response.status_code == 200
+        assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
+
+    def test_cancelled_order_is_not_matched(self, client: TestClient):  # noqa F811
+        # setup
+        placed = self._place(client, OrderSide.BUY)
+        client.delete(f"/orders/{placed['id']}")
+
+        # test
+        sell = self._place(
+            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+        )
+
+        # validation
+        assert sell["trades"] == []
+        assert sell["status"] == OpenOrderStatus.OPEN
+
+    def test_cancel_unknown_order(self, client: TestClient):  # noqa F811
+        # test
+        response = client.delete(f"/orders/{uuid4()}")
+
+        # validation
+        assert response.status_code == 404
+
+    def test_cancel_filled_order_is_rejected(self, client: TestClient):  # noqa F811
+        # setup
+        buy = self._place(client, OrderSide.BUY)
+        self._place(
+            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+        )
+
+        # test
+        response = client.delete(f"/orders/{buy['id']}")
+
+        # validation
+        assert response.status_code in (404, 409)
+        assert client.get("/trades", params={"order_id": buy["id"]}).json()
+
+    # GET /trades
+
+    def test_get_trades_by_order(self, client: TestClient):  # noqa F811
+        # setup
+        buy = self._place(client, OrderSide.BUY)
+        sell = self._place(
+            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+        )
+
+        # test
+        response = client.get("/trades", params={"order_id": sell["id"]})
+
+        # validation
+        assert response.status_code == 200
+        trades = response.json()
+        assert len(trades) == 1
+        assert trades[0]["buy_order_id"] == buy["id"]
+        assert trades[0]["sell_order_id"] == sell["id"]
+        assert Decimal(trades[0]["quantity"]) == Decimal("10")
