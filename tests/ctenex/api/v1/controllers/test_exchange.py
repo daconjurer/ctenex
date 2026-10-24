@@ -341,20 +341,22 @@ class TestContractsController:
         assert len(response.json()) == 0
 
 
-def _order_payload(**overrides) -> dict:
-    payload = {
-        "contract_id": ContractCode.UK_BL_MAR_25,
-        "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
-        "side": OrderSide.BUY,
-        "type": OrderType.LIMIT,
-        "price": "100.00",
-        "quantity": "10",
-    }
-    return jsonable_encoder({**payload, **overrides})
-
-
-@pytest.mark.usefixtures("supported_contract_gb")
 class TestOrderValidation:
+    def setup_method(self):
+        self.url = "/orders"
+
+    def _order_payload(self, **overrides) -> dict:
+        payload = {
+            "contract_id": ContractCode.UK_BL_MAR_25,
+            "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+            "side": OrderSide.BUY,
+            "type": OrderType.LIMIT,
+            "price": "100.00",
+            "quantity": "10",
+        }
+        return jsonable_encoder({**payload, **overrides})
+
+    @pytest.mark.usefixtures("supported_contract_gb")
     @pytest.mark.parametrize(
         "overrides",
         [
@@ -372,25 +374,39 @@ class TestOrderValidation:
         client: TestClient,  # noqa F811
         overrides: dict,
     ):
-        response = client.post("/orders", json=_order_payload(**overrides))
+        # setup
+        payload = self._order_payload(**overrides)
 
+        # test
+        response = client.post(self.url, json=payload)
+
+        # validation
         assert response.status_code == 422
 
+    @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_is_rejected(
         self,
         client: TestClient,  # noqa F811
     ):
-        response = client.post("/orders", json=_order_payload(contract_id="NOPE"))
+        # setup
+        payload = self._order_payload(contract_id="NOPE")
 
+        # test
+        response = client.post(self.url, json=payload)
+
+        # validation
         assert response.status_code == 422
         assert "NOPE" in response.json()["detail"]
 
-
-class TestOrderValidationWithoutSeededContract:
     def test_contract_missing_from_db_is_rejected(
         self,
         client: TestClient,  # noqa F811
     ):
-        response = client.post("/orders", json=_order_payload())
+        # setup
+        payload = self._order_payload()
 
+        # test
+        response = client.post(self.url, json=payload)
+
+        # validation
         assert response.status_code == 422

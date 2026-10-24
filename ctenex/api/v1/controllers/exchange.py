@@ -24,17 +24,22 @@ from ctenex.domain.order_book.trade.schemas import TradeResponse
 router = APIRouter(tags=["exchange"])
 
 
-@router.post("/orders")
-async def place_order(
+async def validated_order(
     body: Annotated[OrderAddRequest, Body()],
     db: AsyncSessionStream = Depends(db),
-) -> OrderAddResponse:
+) -> OrderAddRequest:
     contract = await contracts_reader.get_by(
         db=db,
         filter=ContractFilterParams(contract_id=body.contract_id),
     )
     validate_order(body, contract)
+    return body
 
+
+@router.post("/orders")
+async def place_order(
+    body: Annotated[OrderAddRequest, Depends(validated_order)],
+) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
     placed_order, trades = await matching_engine.add_order(order)

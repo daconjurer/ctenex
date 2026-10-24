@@ -295,6 +295,7 @@ class TestOrderValidation:
         client: TestClient,  # noqa F811
         overrides: dict,
     ):
+        # setup
         payload = {
             "contract_id": ContractCode.UK_BL_MAR_25,
             "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
@@ -305,6 +306,8 @@ class TestOrderValidation:
             **overrides,
         }
 
+        # test
         response = client.post("/orders", json=jsonable_encoder(payload))
 
+        # validation
         assert response.status_code == 422
