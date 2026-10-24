@@ -58,14 +58,19 @@ The matching engine is the sophisticated system that brings buyers and sellers t
 - When multiple orders qualify for matching, the best price gets priority
 - At equal prices, earlier orders are matched first (time priority)
 - Partial fills occur when an order is only partially matched
+- A trader's order never matches their own resting orders
 
 ## REST API
 
 The system exposes its functionality through a FastAPI REST API, allowing:
 
-- Placing new orders
-- Viewing current market orders
+- Placing new orders, which are validated against the contract (positive quantity in multiples of the contract size, prices in multiples of the tick size)
+- Viewing current market orders, or a single order by its ID
+- Cancelling an order
+- Listing the trades of an order
 - Checking contract specifications
+
+See the [REST API section](./docs/client-exchange.md#rest-api) for the endpoints and the validation rules.
 
 ## Exchange client
 
@@ -77,3 +82,7 @@ Check out the [Client Exchange section](./docs/client-exchange.md)
 To learn how to use the dev tools available, see the [Dev Tools section](./docs/dev-tools.md)
 
 To run the full stack (database, schema and seed data, API) use `docker compose up --build`, see [Running the stack](./docs/dev-tools.md#running-the-stack).
+
+## Origin
+
+This project started as a new iteration of [jordan-dimov/ctenex](https://github.com/jordan-dimov/ctenex), the original repository, to which I contributed.
