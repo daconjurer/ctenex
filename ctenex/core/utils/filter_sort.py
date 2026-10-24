@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Literal, Type
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Select, column
 
 from ctenex.core.db.base import AbstractBase
@@ -40,6 +40,9 @@ class BaseFilterParams(BaseModel):
         placed_at_between: datetime | None = None
     ```
     """
+
+    # Enum filters are compared against the stored (string) value
+    model_config = ConfigDict(use_enum_values=True)
 
     @property
     def total_number_of_filters(self) -> int:

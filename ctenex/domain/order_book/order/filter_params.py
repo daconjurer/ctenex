@@ -5,7 +5,6 @@ from uuid import UUID
 from pydantic import field_validator
 
 from ctenex.core.utils.filter_sort import BaseFilterParams
-from ctenex.core.utils.validators import validate_enum
 from ctenex.domain.entities import OrderSide, OrderStatus, OrderType
 
 
@@ -29,7 +28,3 @@ class OrderFilterParams(BaseFilterParams):
         if placed_at_or_after and v and placed_at_or_after >= v:
             raise ValueError("Placed before must be after placed at or after")
         return v
-
-    @field_validator("status", "side", "type")
-    def validate_enum(cls, v):
-        return validate_enum(v)
