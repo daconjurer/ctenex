@@ -1,6 +1,7 @@
 from datetime import datetime
 from enum import Enum
 from typing import Literal, Type
+from uuid import UUID
 
 from pydantic import BaseModel
 from sqlalchemy import Select, column
@@ -16,7 +17,7 @@ TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX = "_at_or_after"
 TIMESTAMP_BEFORE_FILTER_SUFFIX = "_before"
 
 
-FilterType = str | int | bool | datetime
+FilterType = str | int | bool | datetime | UUID
 
 
 class BaseFilterParams(BaseModel):
