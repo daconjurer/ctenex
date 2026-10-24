@@ -134,6 +134,8 @@ class MatchingEngine:
                     .where(
                         Order.contract_id == buy_order.contract_id,
                         Order.side == OrderSide.SELL,
+                        # Never match the trader's own orders (they stay resting)
+                        Order.trader_id != buy_order.trader_id,
                         Order.status.in_(
                             [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
                         ),
@@ -223,6 +225,8 @@ class MatchingEngine:
                     .where(
                         Order.contract_id == sell_order.contract_id,
                         Order.side == OrderSide.BUY,
+                        # Never match the trader's own orders (they stay resting)
+                        Order.trader_id != sell_order.trader_id,
                         Order.status.in_(
                             [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
                         ),

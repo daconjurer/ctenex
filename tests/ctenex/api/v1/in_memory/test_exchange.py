@@ -231,7 +231,7 @@ class TestOrdersController:
         )
         order_request_3 = OrderAddRequest(
             contract_id=ContractCode.UK_BL_MAR_25,
-            trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
+            trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
             side=OrderSide.SELL,
             type=OrderType.MARKET,
             quantity=Decimal("12.0"),

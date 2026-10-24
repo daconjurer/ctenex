@@ -61,21 +61,24 @@ class MatchingEngine:
         trades = []
         order_book = self.order_books[buy_order.contract_id]
 
-        while buy_order.remaining_quantity and buy_order.remaining_quantity > 0:
-            # Check if there are any asks to match against
-            if not order_book.asks or not order_book.ask_queues:
+        # Best (lowest) ask price first
+        for best_ask_price in list(order_book.asks.keys()):
+            if not buy_order.remaining_quantity:
                 break
-
-            best_ask_price = order_book.asks.keys()[0]
 
             # For limit orders, check if the price is acceptable
             if buy_order.type == OrderType.LIMIT and best_ask_price > buy_order.price:
                 break
 
-            # Match against the best ask price
+            # Match against the asks at this price, first in time first
             ask_queue = order_book.ask_queues[best_ask_price]
-            while ask_queue and buy_order.remaining_quantity > 0:
-                sell_order = ask_queue[0]
+            for sell_order in list(ask_queue):
+                if not buy_order.remaining_quantity:
+                    break
+
+                # Never match the trader's own orders (they stay resting)
+                if sell_order.trader_id == buy_order.trader_id:
+                    continue
 
                 # Calculate trade quantity
                 trade_quantity = min(
@@ -99,7 +102,7 @@ class MatchingEngine:
                 # Update order statuses
                 if sell_order.remaining_quantity == 0:
                     sell_order.status = ProcessedOrderStatus.FILLED
-                    ask_queue.pop(0)
+                    ask_queue.remove(sell_order)
                     order_book.orders_by_id.pop(sell_order.id)
                 else:
                     sell_order.status = OpenOrderStatus.PARTIALLY_FILLED
@@ -126,21 +129,26 @@ class MatchingEngine:
         trades = []
         order_book = self.order_books[sell_order.contract_id]
 
-        while sell_order.remaining_quantity and sell_order.remaining_quantity > 0:
-            # Check if there are any bids to match against
-            if not order_book.bids or not order_book.bid_queues:
+        # Best (highest) bid price first; bids are keyed by negative price
+        for bid_key in list(order_book.bids.keys()):
+            if not sell_order.remaining_quantity:
                 break
 
-            best_bid_price = -order_book.bids.keys()[0]  # Convert back from negative
+            best_bid_price = -bid_key  # Convert back from negative
 
             # For limit orders, check if the price is acceptable
             if sell_order.type == OrderType.LIMIT and best_bid_price < sell_order.price:
                 break
 
-            # Match against the best bid price
+            # Match against the bids at this price, first in time first
             bid_queue = order_book.bid_queues[best_bid_price]
-            while bid_queue and sell_order.remaining_quantity > 0:
-                buy_order = bid_queue[0]
+            for buy_order in list(bid_queue):
+                if not sell_order.remaining_quantity:
+                    break
+
+                # Never match the trader's own orders (they stay resting)
+                if buy_order.trader_id == sell_order.trader_id:
+                    continue
 
                 # Calculate trade quantity
                 trade_quantity = min(
@@ -164,7 +172,7 @@ class MatchingEngine:
                 # Update order statuses
                 if buy_order.remaining_quantity == 0:
                     buy_order.status = ProcessedOrderStatus.FILLED
-                    bid_queue.pop(0)
+                    bid_queue.remove(buy_order)
                     order_book.orders_by_id.pop(buy_order.id)
                 else:
                     buy_order.status = OpenOrderStatus.PARTIALLY_FILLED
@@ -177,7 +185,7 @@ class MatchingEngine:
             # If bid queue is empty, remove the price level
             if not bid_queue:
                 order_book.bid_queues.pop(best_bid_price)
-                order_book.bids.pop(-best_bid_price)
+                order_book.bids.pop(bid_key)
 
         # Temp
         if len(trades) > 0:

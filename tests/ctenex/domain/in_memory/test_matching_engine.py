@@ -2,6 +2,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import (
     OpenOrderStatus,
@@ -13,6 +15,7 @@ from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
 from ctenex.domain.order_book.order.model import Order
 from tests.fixtures.domain import (
     limit_buy_order,  # noqa F811
+    limit_order,
     limit_sell_order,  # noqa F811
     second_limit_sell_order,  # noqa F811
 )
@@ -402,3 +405,90 @@ class TestMatchingEngine:
         assert len(orders) == 2
         assert buy_order in orders
         assert sell_order in orders
+
+
+class TestSelfMatchPrevention:
+    def setup_method(self):
+        self.matching_engine = MatchingEngine()
+        self.matching_engine.start()
+
+    def teardown_method(self):
+        self.matching_engine.stop()
+
+    def test_buy_order_does_not_match_own_sell_order(self):
+        # Setup
+        trader = uuid4()
+        own_sell = limit_order(trader, OrderSide.SELL, "100")
+        self.matching_engine.add_order(own_sell)
+
+        # Test
+        buy = limit_order(trader, OrderSide.BUY, "100")
+        _, trades = self.matching_engine.add_order(buy)
+
+        # Validation
+        assert trades == []
+        assert buy.status == OpenOrderStatus.OPEN
+        assert own_sell.status == OpenOrderStatus.OPEN
+
+    def test_sell_order_does_not_match_own_buy_order(self):
+        # Setup
+        trader = uuid4()
+        own_buy = limit_order(trader, OrderSide.BUY, "100")
+        self.matching_engine.add_order(own_buy)
+
+        # Test
+        sell = limit_order(trader, OrderSide.SELL, "100")
+        _, trades = self.matching_engine.add_order(sell)
+
+        # Validation
+        assert trades == []
+        assert sell.status == OpenOrderStatus.OPEN
+        assert own_buy.status == OpenOrderStatus.OPEN
+
+    @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
+    def test_own_order_is_skipped_within_a_price_level(self, side: OrderSide):
+        # Setup: the trader's own order is first in the queue
+        trader = uuid4()
+        resting_side = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
+        own = limit_order(trader, resting_side, "100")
+        other = limit_order(uuid4(), resting_side, "100")
+        self.matching_engine.add_order(own)
+        self.matching_engine.add_order(other)
+
+        # Test
+        incoming = limit_order(trader, side, "100")
+        _, trades = self.matching_engine.add_order(incoming)
+
+        # Validation
+        assert len(trades) == 1
+        counterparty_ids = {trades[0].buy_order_id, trades[0].sell_order_id}
+        assert other.id in counterparty_ids
+        assert own.id not in counterparty_ids
+        assert own.status == OpenOrderStatus.OPEN
+
+    @pytest.mark.parametrize(
+        "side, best_price, next_price",
+        [
+            (OrderSide.BUY, "99", "100"),  # asks: own at 99, other at 100
+            (OrderSide.SELL, "101", "100"),  # bids: own at 101, other at 100
+        ],
+    )
+    def test_own_order_at_best_price_does_not_block_next_price_level(
+        self, side: OrderSide, best_price: str, next_price: str
+    ):
+        # Setup: the only order at the best price is the trader's own
+        trader = uuid4()
+        resting_side = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
+        own = limit_order(trader, resting_side, best_price)
+        other = limit_order(uuid4(), resting_side, next_price)
+        self.matching_engine.add_order(own)
+        self.matching_engine.add_order(other)
+
+        # Test
+        incoming = limit_order(trader, side, next_price)
+        _, trades = self.matching_engine.add_order(incoming)
+
+        # Validation
+        assert len(trades) == 1
+        assert trades[0].price == Decimal(next_price)
+        assert own.status == OpenOrderStatus.OPEN
