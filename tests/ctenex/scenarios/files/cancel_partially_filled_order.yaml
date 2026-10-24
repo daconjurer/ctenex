@@ -1,0 +1,15 @@
+name: cancelling a partially filled order removes its remainder
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "10"}
+  - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "4"}
+    expect:
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "4"}
+  - cancel: s1
+    expect: {status: cancelled}
+  - place: {id: b2, trader: carol, side: buy, type: limit, price: "100", quantity: "6"}
+    expect: {status: open, trades: []}
+expect_book:
+  bids:
+    - {id: b2, price: "100", remaining: "6"}
+  asks: []

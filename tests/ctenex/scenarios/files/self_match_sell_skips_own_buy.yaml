@@ -1,0 +1,10 @@
+name: a sell does not match the same trader's resting buy at the same price
+steps:
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+    expect: {status: open, trades: []}
+expect_book:
+  bids:
+    - {id: b1, price: "100", remaining: "5"}
+  asks:
+    - {id: s1, price: "100", remaining: "5"}

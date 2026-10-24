@@ -1,0 +1,10 @@
+name: a limit sell above the best bid does not match and rests
+steps:
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+  - place: {id: s1, trader: bob, side: sell, type: limit, price: "101", quantity: "5"}
+    expect: {status: open, trades: []}
+expect_book:
+  bids:
+    - {id: b1, price: "100", remaining: "5"}
+  asks:
+    - {id: s1, price: "101", remaining: "5"}

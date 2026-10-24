@@ -1,0 +1,12 @@
+name: an incoming sell partially fills a resting buy
+steps:
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "10"}
+  - place: {id: s1, trader: bob, side: sell, type: limit, price: "100", quantity: "4"}
+    expect:
+      status: filled
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "4"}
+expect_book:
+  bids:
+    - {id: b1, price: "100", remaining: "6"}
+  asks: []

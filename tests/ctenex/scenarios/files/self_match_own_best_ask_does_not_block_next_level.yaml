@@ -1,0 +1,13 @@
+name: the trader's own best ask does not block a buy from matching the next level
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "99", quantity: "5"}
+  - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+    expect:
+      status: filled
+      trades:
+        - {buy: b1, sell: s2, price: "100", quantity: "5"}
+expect_book:
+  bids: []
+  asks:
+    - {id: s1, price: "99", remaining: "5"}
