@@ -18,6 +18,7 @@ class IRead(Protocol[Entity]):
         self,
         db: AsyncSessionStream,
         id: uuid.UUID,
+        include_deleted: bool = False,
     ) -> Entity | None:
         """Get an entity by its ID."""
         ...
@@ -26,6 +27,7 @@ class IRead(Protocol[Entity]):
         self,
         db: AsyncSessionStream,
         filter: BaseFilterParams,
+        include_deleted: bool = False,
     ) -> Entity | None:
         """Get an entity using a key-value filter."""
         ...
@@ -37,6 +39,7 @@ class IRead(Protocol[Entity]):
         sort: SortParams | None = None,
         limit: int = 10,
         page: int = 1,
+        include_deleted: bool = False,
     ) -> list[Entity]:
         """Get multiple entities using a filter, sort, limit, and page."""
         ...
