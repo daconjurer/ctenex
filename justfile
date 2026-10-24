@@ -33,6 +33,10 @@ coverage:
 coverage-html:
     uv run coverage html
 
+# Drop and recreate the dev database (destroys data). Needs the compose stack's `db` up.
+reset-db:
+    docker compose run --rm migrate python3 -m ctenex.init_db --reset
+
 # Throwaway Postgres for the DB-backed test suite (see docker-compose.test.yaml).
 test-db-up:
     docker compose -f docker-compose.test.yaml up -d --wait
