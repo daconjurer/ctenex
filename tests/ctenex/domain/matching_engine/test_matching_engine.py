@@ -11,6 +11,7 @@ from ctenex.domain.entities import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.domain.exceptions import OrderNotCancellableError
 from ctenex.domain.matching_engine.model import matching_engine
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.order.reader import OrderFilter
@@ -873,3 +874,74 @@ class TestSelfMatchPrevention:
         assert len(trades) == 1
         assert trades[0].price == Decimal(next_price)
         assert own.status == OpenOrderStatus.OPEN
+
+
+class TestOrderLifecycle:
+    def setup_method(self):
+        self.matching_engine = matching_engine
+
+    async def test_cancel_order(self):
+        # Setup
+        order = limit_order(uuid4(), OrderSide.BUY, "100")
+        await self.matching_engine.add_order(order)
+
+        # Test
+        cancelled = await self.matching_engine.cancel_order(order.id)
+
+        # Validation
+        assert cancelled is not None
+        assert cancelled.status == ProcessedOrderStatus.CANCELLED
+
+    async def test_cancel_order_unknown_returns_none(self):
+        # Test
+        cancelled = await self.matching_engine.cancel_order(uuid4())
+
+        # Validation
+        assert cancelled is None
+
+    async def test_cancelled_order_is_not_matched(self):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        await self.matching_engine.add_order(buy)
+        await self.matching_engine.cancel_order(buy.id)
+
+        # Test
+        sell = limit_order(uuid4(), OrderSide.SELL, "100")
+        _, trades = await self.matching_engine.add_order(sell)
+
+        # Validation
+        assert trades == []
+        assert sell.status == OpenOrderStatus.OPEN
+
+    @pytest.mark.parametrize("terminal", ["filled", "cancelled"])
+    async def test_cancel_order_not_live_raises(self, terminal: str):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        await self.matching_engine.add_order(buy)
+        if terminal == "filled":
+            await self.matching_engine.add_order(
+                limit_order(uuid4(), OrderSide.SELL, "100")
+            )
+        else:
+            await self.matching_engine.cancel_order(buy.id)
+
+        # Test / Validation
+        with pytest.raises(OrderNotCancellableError):
+            await self.matching_engine.cancel_order(buy.id)
+
+    async def test_filled_order_stays_filled_after_cancel_attempt(self):
+        # Setup
+        buy = limit_order(uuid4(), OrderSide.BUY, "100")
+        await self.matching_engine.add_order(buy)
+        await self.matching_engine.add_order(
+            limit_order(uuid4(), OrderSide.SELL, "100")
+        )
+
+        # Test
+        with pytest.raises(OrderNotCancellableError):
+            await self.matching_engine.cancel_order(buy.id)
+
+        # Validation
+        stored = await self.matching_engine.get_order(buy.contract_id, buy.id)
+        assert stored is not None
+        assert stored.status == ProcessedOrderStatus.FILLED

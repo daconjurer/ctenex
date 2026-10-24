@@ -1,6 +1,7 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from ctenex.api.middlewares.filter_sort import parse_sorting
 from ctenex.api.v1.dependencies import validated_order
@@ -53,6 +54,31 @@ async def get_orders(
         sort=sort,
     )
     return [OrderGetResponse(**order.model_dump(exclude_none=True)) for order in orders]
+
+
+@router.get("/orders/{order_id}")
+async def get_order(order_id: UUID) -> OrderGetResponse:
+    order = await matching_engine.order_book.get_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return OrderGetResponse(**order.model_dump(exclude_none=True))
+
+
+@router.delete("/orders/{order_id}")
+async def cancel_order(order_id: UUID) -> OrderGetResponse:
+    order = await matching_engine.cancel_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return OrderGetResponse(**order.model_dump(exclude_none=True))
+
+
+@router.get("/trades")
+async def get_trades(order_id: UUID) -> list[TradeResponse]:
+    try:
+        trades = await matching_engine.get_trades_by_order(order_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return [TradeResponse(**trade.model_dump()) for trade in trades]
 
 
 @router.get("/supported-contracts")

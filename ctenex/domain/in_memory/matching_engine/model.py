@@ -1,4 +1,5 @@
 from typing import Type
+from uuid import UUID
 
 from loguru import logger
 
@@ -53,6 +54,27 @@ class MatchingEngine:
 
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
         return self.order_books[contract_id].get_orders()
+
+    def get_order(self, order_id: UUID) -> Order | None:
+        """Find a resting order. Filled and cancelled orders are not kept."""
+        for book in self.order_books.values():
+            if order_id in book.orders_by_id:
+                return book.orders_by_id[order_id]
+        return None
+
+    def cancel_order(self, order_id: UUID) -> Order | None:
+        """Cancel a resting order. Returns `None` if it is not in any book."""
+        for book in self.order_books.values():
+            if order_id in book.orders_by_id:
+                return book.cancel_order(order_id)
+        return None
+
+    def get_trades_by_order(self, order_id: UUID) -> list[Trade]:
+        return [
+            trade
+            for trade in self.trades
+            if order_id in (trade.buy_order_id, trade.sell_order_id)
+        ]
 
     def get_trades(self, contract_id: ContractCode) -> list[Trade]:
         return [trade for trade in self.trades if trade.contract_id == contract_id]

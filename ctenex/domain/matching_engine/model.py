@@ -16,6 +16,7 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
     Trade,
 )
+from ctenex.domain.exceptions import OrderNotCancellableError
 from ctenex.domain.matching_engine.result import AddOrderResult
 from ctenex.domain.order_book.model import order_book
 from ctenex.domain.order_book.order.model import Order as OrderSchema
@@ -82,6 +83,20 @@ class MatchingEngine:
         order_id: UUID,
     ) -> OrderSchema | None:
         return await self.order_book.get_order(order_id)
+
+    async def cancel_order(self, order_id: UUID) -> OrderSchema | None:
+        """Cancel a live order. Returns `None` if the order does not exist."""
+        order = await self.order_book.get_order(order_id)
+        if order is None:
+            return None
+        if order.status not in (
+            OpenOrderStatus.OPEN,
+            OpenOrderStatus.PARTIALLY_FILLED,
+        ):
+            raise OrderNotCancellableError(
+                f"Order {order_id} is {order.status} and cannot be cancelled"
+            )
+        return await self.order_book.cancel_order(order_id)
 
     async def get_trades_by_order(
         self,
