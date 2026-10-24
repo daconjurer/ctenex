@@ -15,6 +15,7 @@ from ctenex.api.v1.in_memory.controllers.exchange import (
     router as stateful_exchange_router,
 )
 from ctenex.api.v1.in_memory.lifespan import lifespan
+from ctenex.api.v1.lifespan import lifespan as stateless_lifespan
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import (
@@ -167,6 +168,7 @@ def client_for_stateful_app() -> Iterator[TestClient]:
 def client_for_stateless_app() -> Iterator[TestClient]:
     with TestClient(
         app=create_app(
+            lifespan=stateless_lifespan,
             routers=[status_router, stateless_exchange_router],
         )
     ) as client:

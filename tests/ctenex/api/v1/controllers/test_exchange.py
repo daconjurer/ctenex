@@ -14,6 +14,7 @@ from ctenex.domain.entities import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.domain.order_book.contract.reader import contracts_reader
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
 from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa F401
 from tests.fixtures.domain import client_for_stateless_app as client  # noqa F401
@@ -407,6 +408,44 @@ class TestOrderValidation:
 
         # test
         response = client.post(self.url, json=payload)
+
+        # validation
+        assert response.status_code == 422
+
+    @pytest.mark.usefixtures("supported_contract_gb")
+    def test_order_does_not_query_contracts(
+        self,
+        client: TestClient,  # noqa F811
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        # setup
+        def fail(*args, **kwargs):
+            raise AssertionError("contracts must come from the startup registry")
+
+        monkeypatch.setattr(contracts_reader, "get_by", fail)
+        monkeypatch.setattr(contracts_reader, "get_many", fail)
+
+        # test
+        response = client.post(self.url, json=self._order_payload())
+
+        # validation
+        assert response.status_code == 200
+
+    @pytest.mark.usefixtures("supported_contract_gb")
+    def test_unknown_contract_does_not_query_contracts(
+        self,
+        client: TestClient,  # noqa F811
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        # setup
+        def fail(*args, **kwargs):
+            raise AssertionError("contracts must come from the startup registry")
+
+        monkeypatch.setattr(contracts_reader, "get_by", fail)
+        monkeypatch.setattr(contracts_reader, "get_many", fail)
+
+        # test
+        response = client.post(self.url, json=self._order_payload(contract_id="NOPE"))
 
         # validation
         assert response.status_code == 422
