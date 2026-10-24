@@ -335,6 +335,48 @@ class TestOrdersController:
         assert len(orders) == 1
         assert orders[0]["trader_id"] == trader_1
 
+    @pytest.mark.filterwarnings("error")
+    @pytest.mark.parametrize(
+        "param, value",
+        [
+            ("side", "buy"),
+            ("type", "limit"),
+            ("status", "open"),
+        ],
+    )
+    def test_get_orders_filtered_by_enum(
+        self,
+        client: TestClient,  # noqa F811
+        param: str,
+        value: str,
+    ):
+        # setup
+        trader = "391d8651-5ef8-4d17-9a0c-43c96c29b213"
+        for side in (OrderSide.BUY, OrderSide.SELL):
+            response = client.post(
+                self.url,
+                json={
+                    "contract_id": ContractCode.UK_BL_MAR_25,
+                    "trader_id": trader,
+                    "side": side,
+                    "type": OrderType.LIMIT,
+                    "price": "100.00" if side == OrderSide.BUY else "110.00",
+                    "quantity": "10",
+                },
+            )
+            assert response.status_code == 200
+
+        # test
+        response = client.get(self.url, params={param: value})
+
+        # validation
+        assert response.status_code == 200
+        orders = response.json()
+        assert orders
+        assert all(order[param] == value for order in orders)
+        if param == "side":
+            assert len(orders) == 1
+
 
 class TestContractsController:
     def setup_method(self):
