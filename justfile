@@ -4,7 +4,7 @@ dirs := "ctenex/ tests/"
 lint diff="":
     #!/usr/bin/env bash
     set -euo pipefail
-    flag={{ if diff != "" { "" } else { "--fix" } }}
+    flag={{ if diff != "" { "--no-fix" } else { "--fix" } }}
     uv run ruff check $flag {{ dirs }}
     uv run ruff check --select I $flag {{ dirs }}
 
