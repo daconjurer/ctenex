@@ -18,4 +18,5 @@ def test_scenario(path: Path):
     result = run_scenario(path, engine)
 
     # Validation
+    print(f"\n{result.report}")  # shown on failure, and on a pass with `pytest -s`
     assert result.ok, f"\n{result.diff}"

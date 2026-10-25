@@ -1,4 +1,5 @@
 name: the unfilled remainder of a limit order rests in the book
+description: when the incoming limit order is larger, what it could not fill rests at its own limit price
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "8"}

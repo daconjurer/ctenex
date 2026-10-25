@@ -1,4 +1,5 @@
 name: a cancelled order does not match
+description: a cancelled order leaves the book and can no longer be matched
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - cancel: s1

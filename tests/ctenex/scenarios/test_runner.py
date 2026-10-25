@@ -86,6 +86,54 @@ expect_book: {bids: [], asks: []}
         # Validation
         assert result.ok, result.diff
 
+    def test_report_narrates_each_step(self, tmp_path, engine):
+        # Setup
+        text = PASSING.replace(
+            "name: exact fill",
+            "name: exact fill\ndescription: equal prices cross and both orders leave the book",
+        )
+
+        # Test
+        report = run(tmp_path, engine, text).report
+
+        # Validation
+        assert "exact fill" in report
+        assert "equal prices cross" in report
+        assert "step 1  alice places SELL limit 5 @ 100 -> open" in report
+        assert "step 2  bob places BUY limit 5 @ 100 -> filled" in report
+        assert "trade  b1 buys from s1: 5 @ 100" in report
+        assert "asks: s1 5@100" in report
+        assert "expect trades  ok" in report
+        assert "final book  ok" in report
+
+    def test_report_flags_a_failed_expectation(self, tmp_path, engine):
+        # Setup
+        text = PASSING.replace("status: filled", "status: open")
+
+        # Test
+        report = run(tmp_path, engine, text).report
+
+        # Validation
+        assert "expect status open  FAIL (got filled)" in report
+
+    def test_report_covers_cancel_and_market_orders(self, tmp_path, engine):
+        # Setup
+        text = """
+name: cancel and market
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - cancel: s1
+  - place: {id: m1, trader: bob, side: buy, type: market, quantity: "5"}
+expect_book: {bids: [], asks: []}
+"""
+
+        # Test
+        report = run(tmp_path, engine, text).report
+
+        # Validation
+        assert "step 2  cancel s1 -> cancelled" in report
+        assert "step 3  bob places BUY market 5 -> open" in report
+
     @pytest.mark.parametrize(
         "text",
         [

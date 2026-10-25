@@ -1,4 +1,5 @@
 name: a sell does not match the same trader's resting buy at the same price
+description: a sell never trades with the same trader's resting buy, even at the same price
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}

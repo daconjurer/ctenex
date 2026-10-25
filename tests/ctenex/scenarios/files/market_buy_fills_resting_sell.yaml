@@ -1,4 +1,5 @@
 name: a market buy fills a resting sell at the resting price
+description: a market buy takes the resting price, not a price of its own
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "10"}
   - place: {id: m1, trader: bob, side: buy, type: market, quantity: "10"}

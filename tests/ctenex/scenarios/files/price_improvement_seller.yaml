@@ -1,4 +1,5 @@
 name: a sell limit below the best bid trades at the resting price
+description: a seller willing to accept less than the bid still receives the resting price
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: bob, side: sell, type: limit, price: "95", quantity: "5"}

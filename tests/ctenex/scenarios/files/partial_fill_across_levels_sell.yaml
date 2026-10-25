@@ -1,4 +1,5 @@
 name: an incoming sell fills the best bid first across two price levels
+description: a sell larger than the best bid takes it whole, then continues at the next price level
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: b2, trader: bob, side: buy, type: limit, price: "101", quantity: "5"}

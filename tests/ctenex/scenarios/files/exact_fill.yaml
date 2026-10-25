@@ -1,4 +1,5 @@
 name: exact fill
+description: orders at the same price and quantity cancel each other out and leave nothing in the book
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
     expect: {status: open, trades: []}

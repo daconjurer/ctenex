@@ -1,4 +1,5 @@
 name: a market buy sweeps the asks from the best price up
+description: a market buy keeps walking up the asks until it is filled, best price first
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "101", quantity: "5"}

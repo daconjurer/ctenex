@@ -1,4 +1,5 @@
 name: an incoming buy skips the trader's own ask and matches the next one at the level
+description: a trader's own ask is skipped, not a blocker, and the buy trades with the next order at the same price
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}

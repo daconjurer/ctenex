@@ -1,4 +1,5 @@
 name: an incoming buy partially fills a resting sell
+description: when the incoming order is smaller, the resting sell stays in the book with the remainder
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "10"}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "4"}
