@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from tests.fixtures.scenario_runner import run_scenario
 
 SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))

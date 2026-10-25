@@ -8,6 +8,7 @@ from ctenex.core.db.async_session import AsyncSessionStream, get_async_session
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import SortParams
 from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.entities import (
     OpenOrderStatus,
     Order,
@@ -17,7 +18,6 @@ from ctenex.domain.entities import (
     Trade,
 )
 from ctenex.domain.exceptions import OrderNotCancellableError
-from ctenex.domain.matching_engine.result import AddOrderResult
 from ctenex.domain.order_book.model import order_book
 from ctenex.domain.order_book.order.model import Order as OrderSchema
 from ctenex.domain.order_book.order.reader import OrderFilter

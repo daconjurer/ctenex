@@ -5,13 +5,13 @@ from uuid import uuid4
 import pytest
 
 from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.entities import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
 from ctenex.domain.order_book.order.model import Order
 from tests.fixtures.domain import limit_order
 

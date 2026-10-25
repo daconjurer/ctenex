@@ -19,8 +19,8 @@ from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.entities import OrderSide, OrderType
-from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
 from ctenex.domain.order_book.order.model import Order
 
 CONTRACT = ContractCode.UK_BL_MAR_25
