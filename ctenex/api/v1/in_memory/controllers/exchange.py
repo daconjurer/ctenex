@@ -13,13 +13,13 @@ router = APIRouter(tags=["exchange"])
 
 
 @router.post("/orders")
-def place_order(
+async def place_order(
     request: Request,
     body: Annotated[OrderAddRequest, Depends(validated_order)],
 ) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
-    placed_order, trades = request.app.state.matching_engine.add_order(order)
+    placed_order, trades = await request.app.state.dispatcher.submit(order)
     return OrderAddResponse(
         **body.model_dump(),
         id=placed_order.id,
@@ -30,7 +30,7 @@ def place_order(
 
 
 @router.get("/orders")
-def get_order(
+async def get_order(
     request: Request,
     contract_id: ContractCode,
 ) -> list[Order]:
@@ -39,7 +39,7 @@ def get_order(
 
 
 @router.get("/orders/{order_id}")
-def get_order_by_id(request: Request, order_id: UUID) -> Order:
+async def get_order_by_id(request: Request, order_id: UUID) -> Order:
     order = request.app.state.matching_engine.get_order(order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -47,14 +47,14 @@ def get_order_by_id(request: Request, order_id: UUID) -> Order:
 
 
 @router.delete("/orders/{order_id}")
-def cancel_order(request: Request, order_id: UUID) -> Order:
-    order = request.app.state.matching_engine.cancel_order(order_id)
+async def cancel_order(request: Request, order_id: UUID) -> Order:
+    order = await request.app.state.dispatcher.cancel(order_id)
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
     return order
 
 
 @router.get("/trades")
-def get_trades(request: Request, order_id: UUID) -> list[TradeResponse]:
+async def get_trades(request: Request, order_id: UUID) -> list[TradeResponse]:
     trades = request.app.state.matching_engine.get_trades_by_order(order_id)
     return [TradeResponse(**trade.model_dump()) for trade in trades]
