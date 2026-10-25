@@ -1,4 +1,6 @@
-from typing import Type
+import threading
+from functools import wraps
+from typing import Callable, Concatenate, ParamSpec, Type, TypeVar
 from uuid import UUID
 
 from loguru import logger
@@ -15,14 +17,39 @@ from ctenex.domain.entities import (
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.trade.model import Trade
 
+P = ParamSpec("P")
+R = TypeVar("R")
+
+
+def _single_thread(
+    method: Callable[Concatenate["MatchingEngine", P], R],
+) -> Callable[Concatenate["MatchingEngine", P], R]:
+    """Fail loudly if the engine is used from a thread other than the one that started it."""
+
+    @wraps(method)
+    def guarded(self: "MatchingEngine", *args: P.args, **kwargs: P.kwargs) -> R:
+        if threading.get_ident() != self._thread:
+            raise RuntimeError(
+                "MatchingEngine is not thread-safe: call it from the thread that "
+                "started it (writes go through the Dispatcher, on the event loop)"
+            )
+        return method(self, *args, **kwargs)
+
+    return guarded
+
 
 class MatchingEngine:
     def __init__(self):
         self.order_books: dict[ContractCode, OrderBook] = {}
         self.trades: list[Trade] = []
+        self._thread = threading.get_ident()
 
     def start(self, contract_codes: Type[ContractCode] = ContractCode):
-        """Start the matching engine and create order books for all contract codes."""
+        """Start the matching engine and create order books for all contract codes.
+
+        The engine belongs to the calling thread from here on.
+        """
+        self._thread = threading.get_ident()
         for contract_code in contract_codes:
             self.order_books[contract_code] = OrderBook(contract_code)
 
@@ -30,6 +57,7 @@ class MatchingEngine:
         """Stop the matching engine and clear all order books."""
         self.order_books.clear()
 
+    @_single_thread
     def add_order(self, order: Order) -> AddOrderResult:
         """Add an order to the book and return the order plus any trades."""
         logger.debug(f"Adding order: {order}")
@@ -52,9 +80,11 @@ class MatchingEngine:
 
         return AddOrderResult(order, trades)
 
+    @_single_thread
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
         return self.order_books[contract_id].get_orders()
 
+    @_single_thread
     def get_order(self, order_id: UUID) -> Order | None:
         """Find a resting order. Filled and cancelled orders are not kept."""
         for book in self.order_books.values():
@@ -62,6 +92,7 @@ class MatchingEngine:
                 return book.orders_by_id[order_id]
         return None
 
+    @_single_thread
     def cancel_order(self, order_id: UUID) -> Order | None:
         """Cancel a resting order. Returns `None` if it is not in any book."""
         for book in self.order_books.values():
@@ -69,6 +100,7 @@ class MatchingEngine:
                 return book.cancel_order(order_id)
         return None
 
+    @_single_thread
     def get_trades_by_order(self, order_id: UUID) -> list[Trade]:
         return [
             trade
@@ -76,6 +108,7 @@ class MatchingEngine:
             if order_id in (trade.buy_order_id, trade.sell_order_id)
         ]
 
+    @_single_thread
     def get_trades(self, contract_id: ContractCode) -> list[Trade]:
         return [trade for trade in self.trades if trade.contract_id == contract_id]
 
