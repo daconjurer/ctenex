@@ -9,10 +9,10 @@ class TestStatusController:
 
     def test_get_status(
         self,
-        client_for_stateful_app: TestClient,
+        stateful_client: TestClient,
     ):
         # test
-        response = client_for_stateful_app.get(
+        response = stateful_client.get(
             url=self.url,
         )
 

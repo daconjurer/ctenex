@@ -167,7 +167,7 @@ async def supported_contract_gb(setup_and_teardown_db):
 
 
 @pytest.fixture
-def client_for_stateful_app() -> Iterator[TestClient]:
+def stateful_client() -> Iterator[TestClient]:
     with TestClient(
         app=create_app(
             lifespan=lifespan,
@@ -178,7 +178,7 @@ def client_for_stateful_app() -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def client_for_stateless_app(setup_and_teardown_db) -> Iterator[TestClient]:
+def stateless_client(setup_and_teardown_db) -> Iterator[TestClient]:
     with TestClient(
         app=create_app(
             lifespan=stateless_lifespan,
