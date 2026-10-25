@@ -314,7 +314,7 @@ class TestOrderValidation:
 
 
 class TestOrderLifecycle:
-    def _place(self, client, side, price="100.00", quantity="10", trader=None):
+    def _place(self, client, side, price="100.00", quantity="10", trader=None):  # noqa: F811
         response = client.post(
             "/orders",
             json={
