@@ -130,6 +130,9 @@ class Outcome(TypedDict, total=False):
     book: BookOutcome
 
 
+CheckValue = str | list[TradeOutcome] | BookOutcome | None
+
+
 @dataclass(frozen=True)
 class Check:
     """One expectation compared with what happened; `step` is None for the final book."""
@@ -137,8 +140,8 @@ class Check:
     step: int | None
     name: str
     label: str
-    expected: object
-    actual: object
+    expected: CheckValue
+    actual: CheckValue
     detail: str = ""
 
     @property
@@ -188,16 +191,18 @@ class ScenarioResult:
     def actual(self) -> Outcome:
         return self._fold(lambda c: c.actual)
 
-    def _fold(self, pick: Callable[[Check], object]) -> Outcome:
+    def _fold(self, pick: Callable[[Check], CheckValue]) -> Outcome:
         """Nest the checks as steps -> step N -> field, plus the final book."""
-        steps: dict[str, dict[str, object]] = {}
-        book: dict[str, object] = {}
+        steps: dict[str, dict[str, CheckValue]] = {}
+        book: BookOutcome | None = None
         for c in self.checks:
             if c.step is None:
-                book = cast(dict[str, object], pick(c))
+                book = cast(BookOutcome, pick(c))
             else:
                 steps.setdefault(f"step {c.step}", {})[c.name] = pick(c)
-        return cast(Outcome, {"steps": steps, **({"book": book} if book else {})})
+        return cast(
+            Outcome, {"steps": steps, **({"book": book} if book is not None else {})}
+        )
 
     @property
     def diff(self) -> str:
@@ -254,22 +259,6 @@ def _resting(order_name: str, price: Decimal, remaining: Decimal) -> RestingOutc
     return {"id": order_name, "price": _num(price), "remaining": _num(remaining)}
 
 
-def _snapshot(engine: MatchingEngine, names: dict[UUID, str]) -> BookOutcome:
-    book = engine.order_books[CONTRACT]
-
-    def level(queues: dict, reverse: bool) -> list[RestingOutcome]:
-        return [
-            _resting(names[o.id], price, o.remaining_quantity)
-            for price in sorted(queues, reverse=reverse)
-            for o in queues[price]
-        ]
-
-    return {
-        "bids": level(book.bid_queues, reverse=True),
-        "asks": level(book.ask_queues, reverse=False),
-    }
-
-
 def _book_line(book: BookOutcome) -> str:
     def side(orders: list[RestingOutcome]) -> str:
         return (
@@ -283,107 +272,135 @@ def _trade(buy: str, sell: str, price: Decimal, quantity: Decimal) -> TradeOutco
     return {"buy": buy, "sell": sell, "price": _num(price), "quantity": _num(quantity)}
 
 
-# Step execution: each returns the action text and the outcome.
+class _ScenarioRunner:
+    """Executes one scenario against an engine, step by step, and collects the result."""
 
+    def __init__(self, path: Path, engine: MatchingEngine):
+        self.path = path
+        self.engine = engine
+        self.names: dict[UUID, str] = {}  # order UUID -> the scenario's name for it
 
-def _place(
-    engine: MatchingEngine, names: dict[UUID, str], where: str, step_no: int, p: Place
-) -> tuple[str, StepOutcome]:
-    order_id = _uid(p.id)
-    if order_id in names:
-        raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
-    names[order_id] = p.id
-    result = engine.add_order(
-        Order(
-            id=order_id,
-            contract_id=CONTRACT,
-            trader_id=_uid(p.trader),
-            side=p.side,
-            type=p.type,
-            price=p.price,
-            quantity=p.quantity,
-            placed_at=START + timedelta(milliseconds=step_no),
+    def run(self) -> ScenarioResult:
+        scenario = load_scenario(self.path)
+        runs = [
+            self._run_step(no, step) for no, step in enumerate(scenario.steps, start=1)
+        ]
+        final = (
+            [self._check_book(scenario.expect_book, self._snapshot())]
+            if scenario.expect_book
+            else []
         )
-    )
-    price = f" @ {_num(p.price)}" if p.price is not None else ""
-    action = (
-        f"{p.trader} places {p.side.value.upper()} {p.type.value} "
-        f"{_num(p.quantity)}{price}"
-    )
-    return action, {
-        "status": result.order.status.value,
-        "trades": [
-            _trade(names[t.buy_order_id], names[t.sell_order_id], t.price, t.quantity)
-            for t in result.trades
-        ],
-    }
+        return ScenarioResult(scenario.name, scenario.description, runs, final)
 
+    def _run_step(self, no: int, step: Step) -> StepRun:
+        where = f"{self.path.name} step {no}"
+        if step.place:
+            action, outcome = self._place(where, no, step.place)
+        else:
+            assert step.cancel is not None
+            action, outcome = self._cancel(where, step.cancel)
+        expect = step.expect or Expect()
+        checks = [
+            c
+            for check in (self._check_status, self._check_trades)
+            if (c := check(no, expect, outcome))
+        ]
+        return StepRun(no, action, outcome, self._snapshot(), checks)
 
-def _cancel(engine: MatchingEngine, where: str, order: str) -> tuple[str, StepOutcome]:
-    cancelled = engine.cancel_order(_uid(order))
-    if cancelled is None:
-        raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
-    return f"cancel {order}", {"status": cancelled.status.value}
+    # Step execution: each returns the action text and the outcome.
 
+    def _place(self, where: str, no: int, p: Place) -> tuple[str, StepOutcome]:
+        order_id = _uid(p.id)
+        if order_id in self.names:
+            raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
+        self.names[order_id] = p.id
+        result = self.engine.add_order(
+            Order(
+                id=order_id,
+                contract_id=CONTRACT,
+                trader_id=_uid(p.trader),
+                side=p.side,
+                type=p.type,
+                price=p.price,
+                quantity=p.quantity,
+                placed_at=START + timedelta(milliseconds=no),
+            )
+        )
+        price = f" @ {_num(p.price)}" if p.price is not None else ""
+        action = (
+            f"{p.trader} places {p.side.value.upper()} {p.type.value} "
+            f"{_num(p.quantity)}{price}"
+        )
+        return action, {
+            "status": result.order.status.value,
+            "trades": [
+                _trade(
+                    self.names[t.buy_order_id],
+                    self.names[t.sell_order_id],
+                    t.price,
+                    t.quantity,
+                )
+                for t in result.trades
+            ],
+        }
 
-# Checks: one function per expectation field, None when the step does not set it.
+    def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
+        cancelled = self.engine.cancel_order(_uid(order))
+        if cancelled is None:
+            raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
+        return f"cancel {order}", {"status": cancelled.status.value}
 
+    def _snapshot(self) -> BookOutcome:
+        book = self.engine.order_books[CONTRACT]
 
-def _check_status(no: int, expect: Expect, outcome: StepOutcome) -> Check | None:
-    if expect.status is None:
-        return None
-    got = outcome.get("status")
-    return Check(
-        no, "status", f"expect status {expect.status}", expect.status, got, f"got {got}"
-    )
+        def level(queues: dict, reverse: bool) -> list[RestingOutcome]:
+            return [
+                _resting(self.names[o.id], price, o.remaining_quantity)
+                for price in sorted(queues, reverse=reverse)
+                for o in queues[price]
+            ]
 
+        return {
+            "bids": level(book.bid_queues, reverse=True),
+            "asks": level(book.ask_queues, reverse=False),
+        }
 
-def _check_trades(no: int, expect: Expect, outcome: StepOutcome) -> Check | None:
-    if expect.trades is None:
-        return None
-    want = [_trade(t.buy, t.sell, t.price, t.quantity) for t in expect.trades]
-    return Check(no, "trades", "expect trades", want, outcome.get("trades"))
+    # Checks: one per expectation field, None when the step does not set it.
 
+    @staticmethod
+    def _check_status(no: int, expect: Expect, outcome: StepOutcome) -> Check | None:
+        if expect.status is None:
+            return None
+        got = outcome.get("status")
+        return Check(
+            no,
+            "status",
+            f"expect status {expect.status}",
+            expect.status,
+            got,
+            f"got {got}",
+        )
 
-STEP_CHECKS = (_check_status, _check_trades)
+    @staticmethod
+    def _check_trades(no: int, expect: Expect, outcome: StepOutcome) -> Check | None:
+        if expect.trades is None:
+            return None
+        want = [_trade(t.buy, t.sell, t.price, t.quantity) for t in expect.trades]
+        return Check(no, "trades", "expect trades", want, outcome.get("trades"))
 
-
-def _check_book(expect: ExpectedBook, got: BookOutcome) -> Check:
-    want: BookOutcome = {
-        "bids": [_resting(o.id, o.price, o.remaining) for o in expect.bids],
-        "asks": [_resting(o.id, o.price, o.remaining) for o in expect.asks],
-    }
-    return Check(None, "book", "final book", want, got)
+    @staticmethod
+    def _check_book(expect: ExpectedBook, got: BookOutcome) -> Check:
+        want: BookOutcome = {
+            "bids": [_resting(o.id, o.price, o.remaining) for o in expect.bids],
+            "asks": [_resting(o.id, o.price, o.remaining) for o in expect.asks],
+        }
+        return Check(None, "book", "final book", want, got)
 
 
 def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
     """Run the scenario at `path` against a started `engine`."""
     logger.disable("ctenex")  # the trace in the result replaces the engine's debug log
     try:
-        return _run(path, engine)
+        return _ScenarioRunner(path, engine).run()
     finally:
         logger.enable("ctenex")
-
-
-def _run(path: Path, engine: MatchingEngine) -> ScenarioResult:
-    scenario = load_scenario(path)
-    names: dict[UUID, str] = {}
-    runs: list[StepRun] = []
-
-    for no, step in enumerate(scenario.steps, start=1):
-        where = f"{path.name} step {no}"
-        if step.place:
-            action, outcome = _place(engine, names, where, no, step.place)
-        else:
-            assert step.cancel is not None
-            action, outcome = _cancel(engine, where, step.cancel)
-        expect = step.expect or Expect()
-        checks = [c for check in STEP_CHECKS if (c := check(no, expect, outcome))]
-        runs.append(StepRun(no, action, outcome, _snapshot(engine, names), checks))
-
-    final = (
-        [_check_book(scenario.expect_book, _snapshot(engine, names))]
-        if scenario.expect_book
-        else []
-    )
-    return ScenarioResult(scenario.name, scenario.description, runs, final)
