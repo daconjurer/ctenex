@@ -9,9 +9,9 @@ from ctenex.domain.entities import OrderSide, OrderType, ProcessedOrderStatus
 from ctenex.domain.in_memory.order_book.model import OrderBook
 from ctenex.domain.order_book.order.model import Order
 from tests.fixtures.domain import (
-    limit_buy_order,  # noqa F811
-    limit_sell_order,  # noqa F811
-    second_limit_sell_order,  # noqa F811
+    limit_buy_order,  # noqa: F401
+    limit_sell_order,  # noqa: F401
+    second_limit_sell_order,  # noqa: F401
 )
 
 
@@ -26,7 +26,7 @@ class TestOrderBook:
 
     def test_add_limit_buy_order(
         self,
-        limit_buy_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
     ):
         """Test adding a limit buy order to the book."""
 
@@ -44,7 +44,7 @@ class TestOrderBook:
 
     def test_add_limit_sell_order(
         self,
-        limit_sell_order,  # noqa F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test adding a limit sell order to the book."""
 
@@ -121,7 +121,7 @@ class TestOrderBook:
 
     def test_cancel_existing_buy_order(
         self,
-        limit_buy_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
     ):
         """Test cancelling an existing order."""
 
@@ -141,7 +141,7 @@ class TestOrderBook:
 
     def test_cancel_existing_sell_order(
         self,
-        limit_sell_order,  # noqa F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test cancelling an existing order."""
 
@@ -194,8 +194,8 @@ class TestOrderBook:
 
     def test_get_orders_returns_all_orders(
         self,
-        limit_buy_order,  # noqa F811
-        limit_sell_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test get_orders returns all orders in the book."""
 

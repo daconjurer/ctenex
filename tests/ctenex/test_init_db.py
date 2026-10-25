@@ -7,9 +7,9 @@ from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import Contract, Country
 from ctenex.init_db import init_db
 from tests.fixtures.db import (
-    async_session,  # noqa F401
-    engine,  # noqa F401
-    setup_and_teardown_db,  # noqa F401
+    async_session,  # noqa: F401
+    engine,  # noqa: F401
+    setup_and_teardown_db,  # noqa: F401
 )
 
 

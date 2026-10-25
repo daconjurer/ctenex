@@ -14,10 +14,10 @@ from ctenex.domain.entities import (
 from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
 from ctenex.domain.order_book.order.model import Order
 from tests.fixtures.domain import (
-    limit_buy_order,  # noqa F811
+    limit_buy_order,  # noqa: F401
     limit_order,
-    limit_sell_order,  # noqa F811
-    second_limit_sell_order,  # noqa F811
+    limit_sell_order,  # noqa: F401
+    second_limit_sell_order,  # noqa: F401
 )
 
 
@@ -33,7 +33,7 @@ class TestMatchingEngine:
 
     def test_add_limit_buy_order_no_match(
         self,
-        limit_buy_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
     ):
         """Test adding a limit buy order with no matching sells."""
 
@@ -53,7 +53,7 @@ class TestMatchingEngine:
 
     def test_add_limit_sell_order_no_match(
         self,
-        limit_sell_order,  # noqa F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test adding a limit sell order with no matching buys."""
 
@@ -73,8 +73,8 @@ class TestMatchingEngine:
 
     def test_match_limit_orders_exact_quantity(
         self,
-        limit_buy_order,  # noqa F811
-        limit_sell_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test matching limit orders with exact quantities."""
 
@@ -97,8 +97,8 @@ class TestMatchingEngine:
 
     def test_match_limit_orders_with_partial_fill_of_buy_order(
         self,
-        limit_buy_order,  # noqa F811
-        limit_sell_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test matching limit orders where one buy order is partially filled."""
 
@@ -125,8 +125,8 @@ class TestMatchingEngine:
 
     def test_match_limit_orders_with_partial_fill_of_sell_order(
         self,
-        limit_buy_order,  # noqa F811
-        second_limit_sell_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
+        second_limit_sell_order,  # noqa: F811
     ):
         """Test matching limit orders where one sell order is partially filled."""
 
@@ -154,7 +154,7 @@ class TestMatchingEngine:
 
     def test_match_market_buy_order(
         self,
-        limit_sell_order,  # noqa F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test matching a market buy order against existing sell orders."""
 
@@ -183,7 +183,7 @@ class TestMatchingEngine:
 
     def test_match_market_sell_order(
         self,
-        limit_buy_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
     ):
         """Test matching a market sell order against existing buy orders."""
 
@@ -304,8 +304,8 @@ class TestMatchingEngine:
 
     def test_get_trades(
         self,
-        limit_buy_order,  # noqa F811
-        limit_sell_order,  # noqa F811
+        limit_buy_order,  # noqa: F811
+        limit_sell_order,  # noqa: F811
     ):
         """Test retrieving trades for a specific contract."""
 

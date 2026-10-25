@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from tests.fixtures.domain import client_for_stateful_app as client  # noqa F401
+from tests.fixtures.domain import client_for_stateful_app as client  # noqa: F401
 
 
 class TestStatusController:
@@ -11,7 +11,7 @@ class TestStatusController:
 
     def test_get_status(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # test
         response = client.get(

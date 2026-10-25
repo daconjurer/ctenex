@@ -8,11 +8,11 @@ from ctenex.domain.order_book.order.reader import orders_reader
 from ctenex.domain.order_book.order.writer import orders_writer
 from tests.ctenex.core.data_access.helpers import store_order
 from tests.fixtures.db import (
-    async_session,  # noqa F401
-    engine,  # noqa F401
-    setup_and_teardown_db,  # noqa F401
+    async_session,  # noqa: F401
+    engine,  # noqa: F401
+    setup_and_teardown_db,  # noqa: F401
 )
-from tests.fixtures.domain import supported_contract_gb  # noqa F401
+from tests.fixtures.domain import supported_contract_gb  # noqa: F401
 
 
 @pytest.mark.usefixtures("supported_contract_gb")

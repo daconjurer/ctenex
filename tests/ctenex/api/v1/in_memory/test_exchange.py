@@ -13,12 +13,12 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
-from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa F401
-from tests.fixtures.domain import client_for_stateful_app as client  # noqa F401
+from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa: F401
+from tests.fixtures.domain import client_for_stateful_app as client  # noqa: F401
 from tests.fixtures.domain import (
-    limit_buy_order,  # noqa F401
-    limit_sell_order,  # noqa F401
-    second_limit_sell_order,  # noqa F401
+    limit_buy_order,  # noqa: F401
+    limit_sell_order,  # noqa: F401
+    second_limit_sell_order,  # noqa: F401
 )
 
 
@@ -30,7 +30,7 @@ class TestOrdersController:
 
     def test_add_limit_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         order_request = OrderAddRequest(
@@ -66,7 +66,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         order_request = OrderAddRequest(
@@ -102,7 +102,7 @@ class TestOrdersController:
 
     def test_add_market_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         order_request = OrderAddRequest(
@@ -137,7 +137,7 @@ class TestOrdersController:
 
     def test_add_market_sell_order(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         order_request = OrderAddRequest(
@@ -172,7 +172,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order_matches_existing_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         buy_request = OrderAddRequest(
@@ -210,7 +210,7 @@ class TestOrdersController:
 
     def test_get_orders(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
     ):
         # setup
         order_request_1 = OrderAddRequest(
@@ -292,7 +292,7 @@ class TestOrderValidation:
     )
     def test_invalid_order_is_rejected(
         self,
-        client: TestClient,  # noqa F811
+        client: TestClient,  # noqa: F811
         overrides: dict,
     ):
         # setup
@@ -331,7 +331,7 @@ class TestOrderLifecycle:
 
     # GET /orders/{order_id}
 
-    def test_get_order(self, client: TestClient):  # noqa F811
+    def test_get_order(self, client: TestClient):  # noqa: F811
         # setup
         placed = self._place(client, OrderSide.BUY)
 
@@ -342,7 +342,7 @@ class TestOrderLifecycle:
         assert response.status_code == 200
         assert response.json()["id"] == placed["id"]
 
-    def test_get_unknown_order(self, client: TestClient):  # noqa F811
+    def test_get_unknown_order(self, client: TestClient):  # noqa: F811
         # test
         response = client.get(f"/orders/{uuid4()}")
 
@@ -351,7 +351,7 @@ class TestOrderLifecycle:
 
     # DELETE /orders/{order_id}
 
-    def test_cancel_order(self, client: TestClient):  # noqa F811
+    def test_cancel_order(self, client: TestClient):  # noqa: F811
         # setup
         placed = self._place(client, OrderSide.BUY)
 
@@ -362,7 +362,7 @@ class TestOrderLifecycle:
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
 
-    def test_cancelled_order_is_not_matched(self, client: TestClient):  # noqa F811
+    def test_cancelled_order_is_not_matched(self, client: TestClient):  # noqa: F811
         # setup
         placed = self._place(client, OrderSide.BUY)
         client.delete(f"/orders/{placed['id']}")
@@ -376,14 +376,14 @@ class TestOrderLifecycle:
         assert sell["trades"] == []
         assert sell["status"] == OpenOrderStatus.OPEN
 
-    def test_cancel_unknown_order(self, client: TestClient):  # noqa F811
+    def test_cancel_unknown_order(self, client: TestClient):  # noqa: F811
         # test
         response = client.delete(f"/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
-    def test_cancel_filled_order_is_not_found(self, client: TestClient):  # noqa F811
+    def test_cancel_filled_order_is_not_found(self, client: TestClient):  # noqa: F811
         # setup
         buy = self._place(client, OrderSide.BUY)
         self._place(
@@ -399,7 +399,7 @@ class TestOrderLifecycle:
 
     # GET /trades
 
-    def test_get_trades_by_order(self, client: TestClient):  # noqa F811
+    def test_get_trades_by_order(self, client: TestClient):  # noqa: F811
         # setup
         buy = self._place(client, OrderSide.BUY)
         sell = self._place(
