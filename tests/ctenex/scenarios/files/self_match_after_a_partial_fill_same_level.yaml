@@ -1,0 +1,14 @@
+name: fills made before reaching the trader's own order stand and the remainder is cancelled
+description: bob's older ask trades first, then the buy reaches alice's own ask at the same price, so only the remainder is cancelled
+steps:
+  - place: {id: s1, trader: bob, side: sell, type: limit, price: "100", quantity: "3"}
+  - place: {id: s2, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+    expect:
+      status: cancelled
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "3"}
+expect_book:
+  bids: []
+  asks:
+    - {id: s2, price: "100", remaining: "5"}

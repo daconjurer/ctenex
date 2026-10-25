@@ -1,14 +1,12 @@
-name: an incoming sell skips the trader's own bid and matches the next one at the level
-description: a trader's own bid is skipped, not a blocker, and the sell trades with the next order at the same price
+name: an incoming sell is cancelled by the trader's own bid first in the queue
+description: time priority puts the trader's own bid ahead of the other trader's at the same price, so the sell is cancelled before it can trade
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: b2, trader: bob, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
-    expect:
-      status: filled
-      trades:
-        - {buy: b2, sell: s1, price: "100", quantity: "5"}
+    expect: {status: cancelled, trades: []}
 expect_book:
   bids:
     - {id: b1, price: "100", remaining: "5"}
+    - {id: b2, price: "100", remaining: "5"}
   asks: []

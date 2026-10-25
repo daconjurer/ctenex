@@ -21,7 +21,12 @@ from loguru import logger
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.entities import OrderSide, OrderType
+from ctenex.domain.entities import (
+    OpenOrderStatus,
+    OrderSide,
+    OrderType,
+    ProcessedOrderStatus,
+)
 from ctenex.domain.order_book.order.model import Order
 from ctenex.domain.order_book.trade.model import Trade
 
@@ -73,6 +78,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         _, trades, _ = self.engine.add_order(order)
 
         self._check_trades(order, trades)
+        self._check_remainder(order)
         self.trades.extend(trades)
 
     @rule(side=sides, price=prices, quantity=quantities, trader=traders)
@@ -129,6 +135,43 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         else:
             assert resting_keys == sorted(resting_keys, key=lambda k: (-k[0], k[1]))
 
+    def _check_remainder(self, order: Order):
+        book = self._book()
+        if remaining(order) == 0:
+            assert order.status == ProcessedOrderStatus.FILLED
+            return
+
+        if order.status == ProcessedOrderStatus.CANCELLED:
+            # Cancelled orders never rest. A limit order is cancelled only by reaching
+            # its own trader's order, which is then the next one it could trade with.
+            # A market order is cancelled whatever remains: no liquidity, or the same.
+            assert order.id not in book.orders_by_id
+            front = self._next_counterparty(order)
+            if order.type == OrderType.LIMIT:
+                assert front is not None and front.trader_id == order.trader_id
+                assert order.price is not None and front.price is not None
+                if order.side == OrderSide.BUY:
+                    assert front.price <= order.price
+                else:
+                    assert front.price >= order.price
+            else:
+                assert front is None or front.trader_id == order.trader_id
+        else:
+            # What is left of a live order rests, and only a limit order can be live
+            assert order.type == OrderType.LIMIT
+            assert order.status in (
+                OpenOrderStatus.OPEN,
+                OpenOrderStatus.PARTIALLY_FILLED,
+            )
+            assert order.id in book.orders_by_id
+
+    def _next_counterparty(self, order: Order) -> Order | None:
+        """The first resting order on the other side, as the book stands now."""
+        book = self._book()
+        if order.side == OrderSide.BUY:
+            return book.ask_queues[next(iter(book.asks))][0] if book.asks else None
+        return book.bid_queues[-next(iter(book.bids))][0] if book.bids else None
+
     # State invariants, checked after every step
 
     def _book(self):
@@ -163,6 +206,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         for o in resting:
             assert o.type == OrderType.LIMIT
             assert remaining(o) > 0
+            assert o.status in (OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED)
         assert set(book.bid_queues) == {-k for k in book.bids}
         assert set(book.ask_queues) == set(book.asks)
         assert all(book.bid_queues.values()) and all(book.ask_queues.values())
@@ -175,16 +219,11 @@ class MatchingEngineMachine(RuleBasedStateMachine):
             assert seqs == sorted(seqs)
 
     @invariant()
-    def the_book_is_crossed_only_by_one_trader(self):
-        # Self-trade prevention skips a trader's own orders instead of cancelling
-        # them, so a crossing bid and ask can exist, but only from the same trader.
+    def the_book_is_never_crossed(self):
+        # Self-trade prevention cancels the incoming order, so no bid meets an ask
         book = self._book()
-        bids = [o for q in book.bid_queues.values() for o in q]
-        asks = [o for q in book.ask_queues.values() for o in q]
-        for bid in bids:
-            for ask in asks:
-                if bid.price >= ask.price:
-                    assert bid.trader_id == ask.trader_id
+        if book.bids and book.asks:
+            assert -next(iter(book.bids)) < next(iter(book.asks))
 
 
 TestMatchingEngineProperties = MatchingEngineMachine.TestCase

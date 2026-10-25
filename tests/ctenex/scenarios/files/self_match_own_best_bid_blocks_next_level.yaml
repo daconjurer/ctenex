@@ -1,14 +1,12 @@
-name: the trader's own best bid does not block a sell from matching the next level
-description: skipping the trader's own best bid does not stop a sell from matching the next price level
+name: the trader's own best bid stops a sell before the next level
+description: the sell reaches its own bid first, so it is cancelled and never trades with the other trader's bid behind it
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "101", quantity: "5"}
   - place: {id: b2, trader: bob, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
-    expect:
-      status: filled
-      trades:
-        - {buy: b2, sell: s1, price: "100", quantity: "5"}
+    expect: {status: cancelled, trades: []}
 expect_book:
   bids:
     - {id: b1, price: "101", remaining: "5"}
+    - {id: b2, price: "100", remaining: "5"}
   asks: []

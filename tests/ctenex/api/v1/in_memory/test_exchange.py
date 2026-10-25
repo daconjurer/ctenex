@@ -124,7 +124,7 @@ class TestOrdersController:
         assert payload["type"] == order_request.type
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
-        assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
         assert payload["trades"] == []
 
@@ -159,7 +159,7 @@ class TestOrdersController:
         assert payload["type"] == order_request.type
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
-        assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
         assert payload["trades"] == []
 

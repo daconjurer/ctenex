@@ -1,10 +1,10 @@
 name: the unfilled remainder of a market order does not rest
-description: a market order never rests, what it could not fill is discarded, not queued
+description: a market order never rests, what it could not fill is cancelled, not queued
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: m1, trader: bob, side: buy, type: market, quantity: "8"}
     expect:
-      status: partially_filled
+      status: cancelled
       trades:
         - {buy: m1, sell: s1, price: "100", quantity: "5"}
 expect_book: {bids: [], asks: []}
