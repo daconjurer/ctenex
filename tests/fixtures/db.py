@@ -23,7 +23,7 @@ async def engine():
     engine.sync_engine.dispose()
 
 
-@pytest_asyncio.fixture(autouse=True)
+@pytest_asyncio.fixture
 async def setup_and_teardown_db(engine):
     # Dispose the global engine so each test gets a fresh pool in its own event loop
     await db_connection.close_engine()

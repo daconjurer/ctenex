@@ -1,24 +1,21 @@
 from datetime import datetime
 from decimal import Decimal
 
+import pytest
 from fastapi import FastAPI
 
 from ctenex.api.v1.lifespan import refresh_contracts
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import Commodity, Contract, DeliveryPeriod
-from tests.fixtures.db import (
-    async_session,  # noqa: F401
-    engine,  # noqa: F401
-    setup_and_teardown_db,  # noqa: F401
-)
-from tests.fixtures.domain import supported_contract_gb  # noqa: F401
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 class TestRefreshContracts:
     async def test_loads_contracts_by_id(
         self,
-        supported_contract_gb,  # noqa: F811
+        supported_contract_gb,
     ):
         # setup
         app = FastAPI()
@@ -31,7 +28,7 @@ class TestRefreshContracts:
 
     async def test_picks_up_new_contracts(
         self,
-        supported_contract_gb,  # noqa: F811
+        supported_contract_gb,
     ):
         # setup
         app = FastAPI()

@@ -1,16 +1,14 @@
 from decimal import Decimal
 
+import pytest
 from sqlalchemy import func, select
 
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import Contract, Country
 from ctenex.init_db import init_db
-from tests.fixtures.db import (
-    async_session,  # noqa: F401
-    engine,  # noqa: F401
-    setup_and_teardown_db,  # noqa: F401
-)
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 async def count(entity) -> int:

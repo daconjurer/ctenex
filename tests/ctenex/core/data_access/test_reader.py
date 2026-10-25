@@ -11,15 +11,9 @@ from ctenex.domain.order_book.order.filter_params import OrderFilterParams
 from ctenex.domain.order_book.order.reader import orders_reader
 from ctenex.domain.order_book.order.writer import orders_writer
 from tests.ctenex.core.data_access.helpers import prices, store_order
-from tests.fixtures.db import (
-    async_session,  # noqa: F401
-    engine,  # noqa: F401
-    setup_and_teardown_db,  # noqa: F401
-)
-from tests.fixtures.domain import (
-    limit_order,
-    supported_contract_gb,  # noqa: F401
-)
+from tests.fixtures.domain import limit_order
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 @pytest.mark.usefixtures("supported_contract_gb")

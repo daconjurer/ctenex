@@ -16,14 +16,8 @@ from ctenex.domain.entities import (
 )
 from ctenex.domain.order_book.contract.reader import contracts_reader
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
-from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa: F401
-from tests.fixtures.domain import client_for_stateless_app as client  # noqa: F401
-from tests.fixtures.domain import (
-    limit_buy_order,  # noqa: F401
-    limit_sell_order,  # noqa: F401
-    second_limit_sell_order,  # noqa: F401
-    supported_contract_gb,  # noqa: F401
-)
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 @pytest.mark.usefixtures("supported_contract_gb")
@@ -35,7 +29,7 @@ class TestOrdersController:
 
     def test_add_limit_buy_order(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -71,7 +65,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -107,7 +101,7 @@ class TestOrdersController:
 
     def test_add_market_buy_order(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -142,7 +136,7 @@ class TestOrdersController:
 
     def test_add_market_sell_order(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -177,7 +171,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order_matches_existing_buy_order(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         buy_request = OrderAddRequest(
@@ -215,7 +209,7 @@ class TestOrdersController:
 
     def test_get_orders(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         order_request_1 = OrderAddRequest(
@@ -307,7 +301,7 @@ class TestOrdersController:
 
     def test_get_orders_filtered_by_trader(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         trader_1 = "391d8651-5ef8-4d17-9a0c-43c96c29b213"
@@ -346,7 +340,7 @@ class TestOrdersController:
     )
     def test_get_orders_filtered_by_enum(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
         param: str,
         value: str,
     ):
@@ -384,8 +378,8 @@ class TestContractsController:
 
     async def test_get_supported_contracts_one_element(
         self,
-        client: TestClient,  # noqa: F811
-        supported_contract_gb,  # noqa: F811
+        client: TestClient,
+        supported_contract_gb,
     ):
         response = client.get(
             url=self.url,
@@ -404,7 +398,7 @@ class TestContractsController:
 
     async def test_get_supported_contracts_empty(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         response = client.get(
             url=self.url,
@@ -444,7 +438,7 @@ class TestOrderValidation:
     )
     def test_invalid_order_is_rejected(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
         overrides: dict,
     ):
         # setup
@@ -459,7 +453,7 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_is_rejected(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         payload = self._order_payload(contract_id="NOPE")
@@ -473,7 +467,7 @@ class TestOrderValidation:
 
     def test_contract_missing_from_db_is_rejected(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
     ):
         # setup
         payload = self._order_payload()
@@ -487,7 +481,7 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_order_does_not_query_contracts(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
@@ -506,7 +500,7 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_does_not_query_contracts(
         self,
-        client: TestClient,  # noqa: F811
+        client: TestClient,
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
@@ -525,7 +519,7 @@ class TestOrderValidation:
 
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestOrderLifecycle:
-    def _place(self, client, side, price="100.00", quantity="10", trader=None):  # noqa: F811
+    def _place(self, client, side, price="100.00", quantity="10", trader=None):
         response = client.post(
             "/orders",
             json={
@@ -542,7 +536,7 @@ class TestOrderLifecycle:
 
     # GET /orders/{order_id}
 
-    def test_get_order(self, client: TestClient):  # noqa: F811
+    def test_get_order(self, client: TestClient):
         # setup
         placed = self._place(client, OrderSide.BUY)
 
@@ -553,7 +547,7 @@ class TestOrderLifecycle:
         assert response.status_code == 200
         assert response.json()["id"] == placed["id"]
 
-    def test_get_unknown_order(self, client: TestClient):  # noqa: F811
+    def test_get_unknown_order(self, client: TestClient):
         # test
         response = client.get(f"/orders/{uuid4()}")
 
@@ -562,7 +556,7 @@ class TestOrderLifecycle:
 
     # DELETE /orders/{order_id}
 
-    def test_cancel_order(self, client: TestClient):  # noqa: F811
+    def test_cancel_order(self, client: TestClient):
         # setup
         placed = self._place(client, OrderSide.BUY)
 
@@ -573,7 +567,7 @@ class TestOrderLifecycle:
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
 
-    def test_cancelled_order_is_not_matched(self, client: TestClient):  # noqa: F811
+    def test_cancelled_order_is_not_matched(self, client: TestClient):
         # setup
         placed = self._place(client, OrderSide.BUY)
         client.delete(f"/orders/{placed['id']}")
@@ -587,14 +581,14 @@ class TestOrderLifecycle:
         assert sell["trades"] == []
         assert sell["status"] == OpenOrderStatus.OPEN
 
-    def test_cancel_unknown_order(self, client: TestClient):  # noqa: F811
+    def test_cancel_unknown_order(self, client: TestClient):
         # test
         response = client.delete(f"/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
-    def test_cancel_filled_order_is_rejected(self, client: TestClient):  # noqa: F811
+    def test_cancel_filled_order_is_rejected(self, client: TestClient):
         # setup
         buy = self._place(client, OrderSide.BUY)
         self._place(
@@ -610,7 +604,7 @@ class TestOrderLifecycle:
 
     # GET /trades
 
-    def test_get_trades_by_order(self, client: TestClient):  # noqa: F811
+    def test_get_trades_by_order(self, client: TestClient):
         # setup
         buy = self._place(client, OrderSide.BUY)
         sell = self._place(
