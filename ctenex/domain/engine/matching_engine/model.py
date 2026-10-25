@@ -67,9 +67,9 @@ class MatchingEngine:
 
         # Try to match the order first
         if order.side == OrderSide.BUY:
-            trades = self._match_buy_order(order)
+            trades, resting = self._match_buy_order(order)
         else:
-            trades = self._match_sell_order(order)
+            trades, resting = self._match_sell_order(order)
 
         # If order still has quantity remaining, add to book
         # (only for limit orders) <- TODO: review this
@@ -78,7 +78,7 @@ class MatchingEngine:
 
         self.trades.extend(trades)
 
-        return AddOrderResult(order, trades)
+        return AddOrderResult(order, trades, resting)
 
     @_single_thread
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
@@ -112,8 +112,9 @@ class MatchingEngine:
     def get_trades(self, contract_id: ContractCode) -> list[Trade]:
         return [trade for trade in self.trades if trade.contract_id == contract_id]
 
-    def _match_buy_order(self, buy_order: Order) -> list[Trade]:
+    def _match_buy_order(self, buy_order: Order) -> tuple[list[Trade], list[Order]]:
         trades = []
+        resting = []
         order_book = self.order_books[buy_order.contract_id]
 
         # Best (lowest) ask price first
@@ -149,6 +150,7 @@ class MatchingEngine:
                     quantity=trade_quantity,
                 )
                 trades.append(trade)
+                resting.append(sell_order)
 
                 # Update order quantities
                 buy_order.remaining_quantity -= trade_quantity
@@ -178,10 +180,11 @@ class MatchingEngine:
             for trade in trades:
                 logger.debug(trade)
 
-        return trades
+        return trades, resting
 
-    def _match_sell_order(self, sell_order: Order) -> list[Trade]:
+    def _match_sell_order(self, sell_order: Order) -> tuple[list[Trade], list[Order]]:
         trades = []
+        resting = []
         order_book = self.order_books[sell_order.contract_id]
 
         # Best (highest) bid price first; bids are keyed by negative price
@@ -219,6 +222,7 @@ class MatchingEngine:
                     quantity=trade_quantity,
                 )
                 trades.append(trade)
+                resting.append(buy_order)
 
                 # Update order quantities
                 sell_order.remaining_quantity -= trade_quantity
@@ -249,4 +253,4 @@ class MatchingEngine:
             for trade in trades:
                 logger.debug(trade)
 
-        return trades
+        return trades, resting

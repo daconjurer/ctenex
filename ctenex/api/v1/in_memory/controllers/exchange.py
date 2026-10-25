@@ -19,7 +19,7 @@ async def place_order(
 ) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
-    placed_order, trades = await request.app.state.dispatcher.submit(order)
+    placed_order, trades, _ = await request.app.state.dispatcher.submit(order)
     return OrderAddResponse(
         **body.model_dump(),
         id=placed_order.id,
