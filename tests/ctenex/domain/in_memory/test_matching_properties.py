@@ -9,7 +9,6 @@ A failing sequence is shrunk to a minimal counterexample.
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
     RuleBasedStateMachine,
@@ -189,6 +188,3 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
 
 TestMatchingEngineProperties = MatchingEngineMachine.TestCase
-TestMatchingEngineProperties.settings = settings(
-    max_examples=200, stateful_step_count=40, deadline=None
-)

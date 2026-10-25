@@ -77,6 +77,9 @@ After every step it checks the book invariants: remaining quantity stays within 
 Each placement also checks its trades: no self-trades, every limit price is respected, trades execute at the resting price, and the book is walked best price first and oldest first.
 A failure is shrunk to a minimal sequence and printed as a reproduction.
 It runs with the rest of the suite and needs no database.
+The default Hypothesis profile (200 sequences of up to 40 steps) takes about two seconds.
+`just test-deep` runs the `deep` profile (5000 sequences of up to 80 steps, with the example database off) for a long soak, for example before a risky engine change.
+The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_PROFILE`.
 
 ### Running the stack
 
