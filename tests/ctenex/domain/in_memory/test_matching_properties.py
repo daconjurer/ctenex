@@ -1,0 +1,190 @@
+"""Stateful property tests for the in-memory matching engine.
+
+Hypothesis generates random sequences of place and cancel operations. Invariants
+(state properties that hold between any two operations) are asserted after every
+step; operation postconditions are asserted inside the rule that triggers them.
+A failing sequence is shrunk to a minimal counterexample.
+"""
+
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+from hypothesis import strategies as st
+from hypothesis.stateful import (
+    RuleBasedStateMachine,
+    initialize,
+    invariant,
+    precondition,
+    rule,
+)
+from loguru import logger
+
+from ctenex.domain.contracts import ContractCode
+from ctenex.domain.entities import OrderSide, OrderType
+from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
+from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.order_book.trade.model import Trade
+
+CONTRACT = ContractCode.UK_BL_MAR_25
+TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common
+
+# A narrow price band, so generated orders cross often
+prices = st.integers(min_value=95, max_value=105).map(Decimal)
+quantities = st.integers(min_value=1, max_value=10).map(Decimal)
+traders = st.sampled_from(TRADERS)
+sides = st.sampled_from([OrderSide.BUY, OrderSide.SELL])
+
+
+def remaining(order: Order) -> Decimal:
+    assert order.remaining_quantity is not None
+    return order.remaining_quantity
+
+
+class MatchingEngineMachine(RuleBasedStateMachine):
+    @initialize()
+    def start_engine(self):
+        logger.disable("ctenex")  # a trace per generated step is noise here
+        self.engine = MatchingEngine()
+        self.engine.start()
+        self.orders: dict[UUID, Order] = {}  # every order ever placed
+        self.limit: dict[UUID, Decimal | None] = {}  # its limit price (None = market)
+        self.sequence: dict[UUID, int] = {}  # arrival order
+        self.trades: list[Trade] = []
+
+    def teardown(self):
+        logger.enable("ctenex")
+
+    # Operations
+
+    def _place(self, side: OrderSide, order_type: OrderType, price, quantity, trader):
+        order = Order(
+            id=uuid4(),
+            contract_id=CONTRACT,
+            trader_id=trader,
+            side=side,
+            type=order_type,
+            price=price,
+            quantity=quantity,
+        )
+        self.orders[order.id] = order
+        self.limit[order.id] = price
+        self.sequence[order.id] = len(self.sequence)
+
+        _, trades = self.engine.add_order(order)
+
+        self._check_trades(order, trades)
+        self.trades.extend(trades)
+
+    @rule(side=sides, price=prices, quantity=quantities, trader=traders)
+    def place_limit(self, side, price, quantity, trader):
+        self._place(side, OrderType.LIMIT, price, quantity, trader)
+
+    @rule(side=sides, quantity=quantities, trader=traders)
+    def place_market(self, side, quantity, trader):
+        self._place(side, OrderType.MARKET, None, quantity, trader)
+
+    @precondition(lambda self: self.orders)
+    @rule(data=st.data())
+    def cancel(self, data):
+        order = data.draw(st.sampled_from(list(self.orders.values())))
+        was_resting = order.id in self._book().orders_by_id
+
+        cancelled = self.engine.cancel_order(order.id)
+
+        # Only a resting order can be cancelled
+        assert (cancelled is not None) == was_resting
+        assert order.id not in self._book().orders_by_id
+
+    # Operation postconditions
+
+    def _check_trades(self, incoming: Order, trades: list[Trade]):
+        for t in trades:
+            buy, sell = self.orders[t.buy_order_id], self.orders[t.sell_order_id]
+            assert buy.trader_id != sell.trader_id, "a trader traded with themselves"
+            assert t.quantity > 0
+            # Each side's limit price is respected, and the price is the resting one
+            buy_limit, sell_limit = self.limit[buy.id], self.limit[sell.id]
+            if buy_limit is not None:
+                assert t.price <= buy_limit
+            if sell_limit is not None:
+                assert t.price >= sell_limit
+            resting = sell if incoming.id == buy.id else buy
+            assert t.price == self.limit[resting.id]
+
+        # Price priority, then time priority: the incoming order walks the book
+        # from the best price, oldest first within a price
+        resting_keys = [
+            (
+                t.price,
+                self.sequence[
+                    t.sell_order_id
+                    if incoming.side == OrderSide.BUY
+                    else t.buy_order_id
+                ],
+            )
+            for t in trades
+        ]
+        if incoming.side == OrderSide.BUY:
+            assert resting_keys == sorted(resting_keys)
+        else:
+            assert resting_keys == sorted(resting_keys, key=lambda k: (-k[0], k[1]))
+
+    # State invariants, checked after every step
+
+    def _book(self):
+        return self.engine.order_books[CONTRACT]
+
+    def _resting(self) -> list[Order]:
+        book = self._book()
+        return [
+            o for q in (*book.bid_queues.values(), *book.ask_queues.values()) for o in q
+        ]
+
+    @invariant()
+    def remaining_quantity_is_within_bounds(self):
+        for o in self.orders.values():
+            assert 0 <= remaining(o) <= o.quantity
+
+    @invariant()
+    def quantity_is_conserved(self):
+        traded: dict[UUID, Decimal] = {}
+        for t in self.trades:
+            for order_id in (t.buy_order_id, t.sell_order_id):
+                traded[order_id] = traded.get(order_id, Decimal(0)) + t.quantity
+        for o in self.orders.values():
+            assert o.quantity - remaining(o) == traded.get(o.id, 0)
+
+    @invariant()
+    def only_live_orders_rest_and_the_indexes_agree(self):
+        book = self._book()
+        resting = self._resting()
+        assert {o.id for o in resting} == set(book.orders_by_id)
+        assert len(resting) == len(book.orders_by_id)
+        for o in resting:
+            assert o.type == OrderType.LIMIT
+            assert remaining(o) > 0
+        assert set(book.bid_queues) == {-k for k in book.bids}
+        assert set(book.ask_queues) == set(book.asks)
+        assert all(book.bid_queues.values()) and all(book.ask_queues.values())
+
+    @invariant()
+    def orders_rest_in_arrival_order_within_a_price(self):
+        book = self._book()
+        for queue in (*book.bid_queues.values(), *book.ask_queues.values()):
+            seqs = [self.sequence[o.id] for o in queue]
+            assert seqs == sorted(seqs)
+
+    @invariant()
+    def the_book_is_crossed_only_by_one_trader(self):
+        # Self-trade prevention skips a trader's own orders instead of cancelling
+        # them, so a crossing bid and ask can exist, but only from the same trader.
+        book = self._book()
+        bids = [o for q in book.bid_queues.values() for o in q]
+        asks = [o for q in book.ask_queues.values() for o in q]
+        for bid in bids:
+            for ask in asks:
+                if bid.price >= ask.price:
+                    assert bid.trader_id == ask.trader_id
+
+
+TestMatchingEngineProperties = MatchingEngineMachine.TestCase

@@ -70,6 +70,17 @@ To see it for a passing scenario, run one with `-s`:
 uv run pytest "tests/ctenex/scenarios/test_scenarios.py::test_scenario[exact_fill]" -s
 ```
 
+### Property tests
+
+`tests/ctenex/domain/in_memory/test_matching_properties.py` runs the in-memory engine through random sequences of limit orders, market orders and cancels (Hypothesis stateful testing).
+After every step it checks the book invariants: remaining quantity stays within bounds, traded quantity is conserved, only live limit orders rest, orders rest in arrival order within a price, and the book is crossed only by one trader's own orders.
+Each placement also checks its trades: no self-trades, every limit price is respected, trades execute at the resting price, and the book is walked best price first and oldest first.
+A failure is shrunk to a minimal sequence and printed as a reproduction.
+It runs with the rest of the suite and needs no database.
+The default Hypothesis profile (200 sequences of up to 40 steps) takes about two seconds.
+`just test-deep` runs the `deep` profile (5000 sequences of up to 80 steps, with the example database off) for a long soak, for example before a risky engine change.
+The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_PROFILE`.
+
 ### Running the stack
 
 `docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`.

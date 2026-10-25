@@ -27,6 +27,10 @@ static:
 test:
     uv run coverage run -m pytest tests --full-trace
 
+# Long Hypothesis soak run of the property tests (no database needed).
+test-deep:
+    HYPOTHESIS_PROFILE=deep uv run pytest tests/ctenex/domain/in_memory/test_matching_properties.py
+
 coverage:
     uv run coverage report -m
 
