@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -25,6 +26,26 @@ class TestMatchingEngine:
     def teardown_method(self):
         """Stop the matching engine after each test."""
         self.matching_engine.stop()
+
+    def test_use_from_another_thread_is_refused(self, limit_buy_order):
+        # Setup
+        errors: list[BaseException] = []
+
+        def from_another_thread():
+            try:
+                self.matching_engine.add_order(limit_buy_order)
+            except RuntimeError as e:
+                errors.append(e)
+
+        # Test
+        thread = threading.Thread(target=from_another_thread)
+        thread.start()
+        thread.join()
+
+        # Validation
+        assert len(errors) == 1
+        assert "not thread-safe" in str(errors[0])
+        assert self.matching_engine.get_orders(limit_buy_order.contract_id) == []
 
     def test_add_limit_buy_order_no_match(
         self,
