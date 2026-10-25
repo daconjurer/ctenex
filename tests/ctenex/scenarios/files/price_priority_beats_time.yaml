@@ -1,0 +1,13 @@
+name: a better price is filled before an earlier order at a worse price
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "101", quantity: "5"}
+  - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: carol, side: buy, type: limit, price: "101", quantity: "5"}
+    expect:
+      status: filled
+      trades:
+        - {buy: b1, sell: s2, price: "100", quantity: "5"}
+expect_book:
+  bids: []
+  asks:
+    - {id: s1, price: "101", remaining: "5"}

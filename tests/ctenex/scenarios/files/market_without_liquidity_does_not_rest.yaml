@@ -1,0 +1,7 @@
+# Current behavior, pinned so the unified engine keeps it or changes it on purpose:
+# the order stays `open` although it is not in the book.
+name: a market order on an empty book does not trade and does not rest
+steps:
+  - place: {id: m1, trader: alice, side: buy, type: market, quantity: "5"}
+    expect: {status: open, trades: []}
+expect_book: {bids: [], asks: []}

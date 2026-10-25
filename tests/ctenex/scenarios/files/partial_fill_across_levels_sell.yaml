@@ -1,0 +1,14 @@
+name: an incoming sell fills the best bid first across two price levels
+steps:
+  - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+  - place: {id: b2, trader: bob, side: buy, type: limit, price: "101", quantity: "5"}
+  - place: {id: s1, trader: carol, side: sell, type: limit, price: "100", quantity: "8"}
+    expect:
+      status: filled
+      trades:
+        - {buy: b2, sell: s1, price: "101", quantity: "5"}
+        - {buy: b1, sell: s1, price: "100", quantity: "3"}
+expect_book:
+  bids:
+    - {id: b1, price: "100", remaining: "2"}
+  asks: []

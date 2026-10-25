@@ -1,0 +1,14 @@
+name: a market buy sweeps the asks from the best price up
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: s2, trader: bob, side: sell, type: limit, price: "101", quantity: "5"}
+  - place: {id: m1, trader: carol, side: buy, type: market, quantity: "8"}
+    expect:
+      status: filled
+      trades:
+        - {buy: m1, sell: s1, price: "100", quantity: "5"}
+        - {buy: m1, sell: s2, price: "101", quantity: "3"}
+expect_book:
+  bids: []
+  asks:
+    - {id: s2, price: "101", remaining: "2"}

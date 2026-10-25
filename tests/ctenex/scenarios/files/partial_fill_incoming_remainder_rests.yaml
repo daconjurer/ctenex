@@ -1,0 +1,12 @@
+name: the unfilled remainder of a limit order rests in the book
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "8"}
+    expect:
+      status: partially_filled
+      trades:
+        - {buy: b1, sell: s1, price: "100", quantity: "5"}
+expect_book:
+  bids:
+    - {id: b1, price: "100", remaining: "3"}
+  asks: []
