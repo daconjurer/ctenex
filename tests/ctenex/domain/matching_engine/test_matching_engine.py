@@ -37,7 +37,7 @@ class TestMatchingEngine:
         ...
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(limit_buy_order)
+        placed_order, _, _ = await self.matching_engine.add_order(limit_buy_order)
 
         # Validation
         assert limit_buy_order.id == placed_order.id
@@ -59,7 +59,7 @@ class TestMatchingEngine:
         ...
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(limit_sell_order)
+        placed_order, _, _ = await self.matching_engine.add_order(limit_sell_order)
 
         # Validation
         assert limit_sell_order.id == placed_order.id
@@ -83,7 +83,7 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(limit_sell_order)
+        placed_order, _, _ = await self.matching_engine.add_order(limit_sell_order)
 
         # Validation
         assert limit_sell_order.id == placed_order.id
@@ -116,7 +116,7 @@ class TestMatchingEngine:
 
         # Test
         await self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        placed_order, _ = await self.matching_engine.add_order(
+        placed_order, _, _ = await self.matching_engine.add_order(
             limit_sell_order
         )  # Quantity: 5.0
 
@@ -161,7 +161,7 @@ class TestMatchingEngine:
 
         # Test
         await self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        placed_order, _ = await self.matching_engine.add_order(
+        placed_order, _, _ = await self.matching_engine.add_order(
             second_limit_sell_order
         )  # Quantity: 15.0
 
@@ -204,7 +204,7 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_sell_order)
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(market_buy_order)
+        placed_order, _, _ = await self.matching_engine.add_order(market_buy_order)
 
         # Validation
         assert market_buy_order.id == placed_order.id
@@ -246,7 +246,7 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(market_sell_order)
+        placed_order, _, _ = await self.matching_engine.add_order(market_sell_order)
 
         # Validation
         assert market_sell_order.id == placed_order.id
@@ -290,7 +290,9 @@ class TestMatchingEngine:
         await self.matching_engine.add_order(second_limit_sell_order)
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(second_market_buy_order)
+        placed_order, _, _ = await self.matching_engine.add_order(
+            second_market_buy_order
+        )
 
         # Validation
         assert second_market_buy_order.id == placed_order.id
@@ -361,7 +363,7 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(buy_order)
+        placed_order, _, _ = await self.matching_engine.add_order(buy_order)
 
         # Validation
         assert buy_order.id == placed_order.id
@@ -423,7 +425,7 @@ class TestMatchingEngine:
         )
 
         # Test
-        _, trades = await self.matching_engine.add_order(buy_order)
+        _, trades, _ = await self.matching_engine.add_order(buy_order)
 
         # Validation
         assert [t.sell_order_id for t in trades] == [early_ask.id]
@@ -467,7 +469,7 @@ class TestMatchingEngine:
         )
 
         # Test
-        _, trades = await self.matching_engine.add_order(sell_order)
+        _, trades, _ = await self.matching_engine.add_order(sell_order)
 
         # Validation
         assert [t.buy_order_id for t in trades] == [early_bid.id]
@@ -691,7 +693,7 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(buy_order)
+        placed_order, _, _ = await self.matching_engine.add_order(buy_order)
 
         # Validation
         assert buy_order.id == placed_order.id
@@ -752,7 +754,7 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _ = await self.matching_engine.add_order(sell_order)
+        placed_order, _, _ = await self.matching_engine.add_order(sell_order)
 
         # Validation
         assert sell_order.id == placed_order.id
@@ -794,7 +796,7 @@ class TestSelfMatchPrevention:
 
         # Test
         buy = limit_order(trader, OrderSide.BUY, "100")
-        _, trades = await self.matching_engine.add_order(buy)
+        _, trades, _ = await self.matching_engine.add_order(buy)
 
         # Validation
         assert trades == []
@@ -809,7 +811,7 @@ class TestSelfMatchPrevention:
 
         # Test
         sell = limit_order(trader, OrderSide.SELL, "100")
-        _, trades = await self.matching_engine.add_order(sell)
+        _, trades, _ = await self.matching_engine.add_order(sell)
 
         # Validation
         assert trades == []
@@ -828,7 +830,7 @@ class TestSelfMatchPrevention:
 
         # Test
         incoming = limit_order(trader, side, "100")
-        _, trades = await self.matching_engine.add_order(incoming)
+        _, trades, _ = await self.matching_engine.add_order(incoming)
 
         # Validation
         assert len(trades) == 1
@@ -857,7 +859,7 @@ class TestSelfMatchPrevention:
 
         # Test
         incoming = limit_order(trader, side, next_price)
-        _, trades = await self.matching_engine.add_order(incoming)
+        _, trades, _ = await self.matching_engine.add_order(incoming)
 
         # Validation
         assert len(trades) == 1
@@ -896,7 +898,7 @@ class TestOrderLifecycle:
 
         # Test
         sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        _, trades = await self.matching_engine.add_order(sell)
+        _, trades, _ = await self.matching_engine.add_order(sell)
 
         # Validation
         assert trades == []

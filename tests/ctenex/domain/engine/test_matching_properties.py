@@ -70,7 +70,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         self.limit[order.id] = price
         self.sequence[order.id] = len(self.sequence)
 
-        _, trades = self.engine.add_order(order)
+        _, trades, _ = self.engine.add_order(order)
 
         self._check_trades(order, trades)
         self.trades.extend(trades)

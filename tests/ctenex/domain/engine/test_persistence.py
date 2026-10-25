@@ -1,0 +1,103 @@
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from ctenex.core.db.async_session import DatabaseManager, create_custom_engine
+from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.persistence import PostgresPersistence
+from ctenex.domain.entities import Order, OrderSide, ProcessedOrderStatus, Trade
+from ctenex.settings.application import get_app_settings
+from tests.fixtures.domain import limit_order
+
+
+@pytest_asyncio.fixture
+async def pg():
+    # Schema work on throwaway connections; the test's engine connects lazily, in the
+    # test's own event loop (pooled connections belong to the loop that opened them)
+    uri = str(get_app_settings().db.uri)
+    ddl = create_async_engine(uri, poolclass=NullPool)
+    await DatabaseManager.drop_db(ddl)
+    await DatabaseManager.setup_db(ddl)
+    engine = create_custom_engine(uri)
+    yield engine
+    await engine.dispose()
+    await DatabaseManager.drop_db(ddl)
+    await ddl.dispose()
+
+
+@pytest.fixture
+def sessions(pg):
+    return async_sessionmaker(pg, expire_on_commit=False)
+
+
+def _dispatcher(sessions) -> Dispatcher:
+    engine = MatchingEngine()
+    engine.start()
+    persistence = PostgresPersistence(sessions)
+    return Dispatcher(engine, persistence.save, persistence.save_cancel)
+
+
+async def _rows(sessions, model):
+    async with sessions() as session:
+        return (await session.execute(select(model))).scalars().all()
+
+
+class TestPostgresPersistence:
+    async def test_a_cycle_lands_the_order_the_resting_update_and_the_trade(
+        self, sessions
+    ):
+        # Setup
+        dispatcher = _dispatcher(sessions)
+        sell = limit_order(uuid4(), OrderSide.SELL, "100", "10")
+        buy = limit_order(uuid4(), OrderSide.BUY, "100", "4")
+        await dispatcher.submit(sell)
+
+        # Test
+        await dispatcher.submit(buy)
+
+        # Validation
+        orders = {o.id: o for o in await _rows(sessions, Order)}
+        (trade,) = await _rows(sessions, Trade)
+        assert orders[sell.id].remaining_quantity == Decimal("6")
+        assert orders[sell.id].status == "partially_filled"
+        assert orders[buy.id].status == "filled"
+        assert (trade.buy_order_id, trade.sell_order_id) == (buy.id, sell.id)
+        assert (trade.price, trade.quantity) == (Decimal("100"), Decimal("4"))
+
+    async def test_a_cancel_lands(self, sessions):
+        # Setup
+        dispatcher = _dispatcher(sessions)
+        sell = limit_order(uuid4(), OrderSide.SELL, "100")
+        await dispatcher.submit(sell)
+
+        # Test
+        await dispatcher.cancel(sell.id)
+
+        # Validation
+        (row,) = await _rows(sessions, Order)
+        assert row.status == ProcessedOrderStatus.CANCELLED
+
+    async def test_a_failed_cycle_leaves_no_partial_state_and_halts_the_contract(
+        self, sessions
+    ):
+        # Setup: the resting sell never reached Postgres, so the trade's foreign key fails
+        # after the incoming order's insert and the resting update were already issued
+        dispatcher = _dispatcher(sessions)
+        dispatcher.engine.add_order(limit_order(uuid4(), OrderSide.SELL, "100"))
+
+        # Test
+        with pytest.raises(IntegrityError):
+            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+
+        # Validation
+        assert await _rows(sessions, Order) == []
+        assert await _rows(sessions, Trade) == []
+        with pytest.raises(ContractHaltedError):
+            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))

@@ -30,7 +30,7 @@ async def place_order(
 ) -> OrderAddResponse:
     order = Order(**body.model_dump())
 
-    placed_order, trades = await matching_engine.add_order(order)
+    placed_order, trades, _ = await matching_engine.add_order(order)
     return OrderAddResponse(
         **body.model_dump(),
         id=placed_order.id,
