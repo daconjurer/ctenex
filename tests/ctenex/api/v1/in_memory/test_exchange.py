@@ -13,13 +13,6 @@ from ctenex.domain.entities import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
-from tests.fixtures.db import async_session, engine, setup_and_teardown_db  # noqa F401
-from tests.fixtures.domain import client_for_stateful_app as client  # noqa F401
-from tests.fixtures.domain import (
-    limit_buy_order,  # noqa F401
-    limit_sell_order,  # noqa F401
-    second_limit_sell_order,  # noqa F401
-)
 
 
 class TestOrdersController:
@@ -30,7 +23,7 @@ class TestOrdersController:
 
     def test_add_limit_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -43,7 +36,7 @@ class TestOrdersController:
         )
 
         # test
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -66,7 +59,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -79,7 +72,7 @@ class TestOrdersController:
         )
 
         # test
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -102,7 +95,7 @@ class TestOrdersController:
 
     def test_add_market_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -114,7 +107,7 @@ class TestOrdersController:
         )
 
         # test
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -137,7 +130,7 @@ class TestOrdersController:
 
     def test_add_market_sell_order(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -149,7 +142,7 @@ class TestOrdersController:
         )
 
         # test
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -172,7 +165,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order_matches_existing_buy_order(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         buy_request = OrderAddRequest(
@@ -193,8 +186,10 @@ class TestOrdersController:
         )
 
         # test
-        client.post(url=self.url, json=jsonable_encoder(buy_request))
-        response = client.post(url=self.url, json=jsonable_encoder(sell_request))
+        stateful_client.post(url=self.url, json=jsonable_encoder(buy_request))
+        response = stateful_client.post(
+            url=self.url, json=jsonable_encoder(sell_request)
+        )
 
         # validation
         payload = response.json()
@@ -210,7 +205,7 @@ class TestOrdersController:
 
     def test_get_orders(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
     ):
         # setup
         order_request_1 = OrderAddRequest(
@@ -241,23 +236,23 @@ class TestOrdersController:
 
         # 2 limit buy orders, with the second one having a higher price
         # therefore becoming the top of the book (best bid)
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request_1),
         )
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request_2),
         )
 
         # 1 market sell order, matched with the top of the book (best bid)
         # for 10 MW and with the second best bid for the remaining 2 MW
-        response = client.post(
+        response = stateful_client.post(
             url=self.url,
             json=jsonable_encoder(order_request_3),
         )
 
-        response = client.get(
+        response = stateful_client.get(
             url=self.url,
             params={"contract_id": "UK-BL-MAR-25"},
         )
@@ -292,7 +287,7 @@ class TestOrderValidation:
     )
     def test_invalid_order_is_rejected(
         self,
-        client: TestClient,  # noqa F811
+        stateful_client: TestClient,
         overrides: dict,
     ):
         # setup
@@ -307,15 +302,15 @@ class TestOrderValidation:
         }
 
         # test
-        response = client.post("/orders", json=jsonable_encoder(payload))
+        response = stateful_client.post("/orders", json=jsonable_encoder(payload))
 
         # validation
         assert response.status_code == 422
 
 
 class TestOrderLifecycle:
-    def _place(self, client, side, price="100.00", quantity="10", trader=None):  # noqa: F811
-        response = client.post(
+    def _place(self, stateful_client, side, price="100.00", quantity="10", trader=None):
+        response = stateful_client.post(
             "/orders",
             json={
                 "contract_id": ContractCode.UK_BL_MAR_25,
@@ -331,83 +326,89 @@ class TestOrderLifecycle:
 
     # GET /orders/{order_id}
 
-    def test_get_order(self, client: TestClient):  # noqa F811
+    def test_get_order(self, stateful_client: TestClient):
         # setup
-        placed = self._place(client, OrderSide.BUY)
+        placed = self._place(stateful_client, OrderSide.BUY)
 
         # test
-        response = client.get(f"/orders/{placed['id']}")
+        response = stateful_client.get(f"/orders/{placed['id']}")
 
         # validation
         assert response.status_code == 200
         assert response.json()["id"] == placed["id"]
 
-    def test_get_unknown_order(self, client: TestClient):  # noqa F811
+    def test_get_unknown_order(self, stateful_client: TestClient):
         # test
-        response = client.get(f"/orders/{uuid4()}")
+        response = stateful_client.get(f"/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
     # DELETE /orders/{order_id}
 
-    def test_cancel_order(self, client: TestClient):  # noqa F811
+    def test_cancel_order(self, stateful_client: TestClient):
         # setup
-        placed = self._place(client, OrderSide.BUY)
+        placed = self._place(stateful_client, OrderSide.BUY)
 
         # test
-        response = client.delete(f"/orders/{placed['id']}")
+        response = stateful_client.delete(f"/orders/{placed['id']}")
 
         # validation
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
 
-    def test_cancelled_order_is_not_matched(self, client: TestClient):  # noqa F811
+    def test_cancelled_order_is_not_matched(self, stateful_client: TestClient):
         # setup
-        placed = self._place(client, OrderSide.BUY)
-        client.delete(f"/orders/{placed['id']}")
+        placed = self._place(stateful_client, OrderSide.BUY)
+        stateful_client.delete(f"/orders/{placed['id']}")
 
         # test
         sell = self._place(
-            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+            stateful_client,
+            OrderSide.SELL,
+            trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
 
         # validation
         assert sell["trades"] == []
         assert sell["status"] == OpenOrderStatus.OPEN
 
-    def test_cancel_unknown_order(self, client: TestClient):  # noqa F811
+    def test_cancel_unknown_order(self, stateful_client: TestClient):
         # test
-        response = client.delete(f"/orders/{uuid4()}")
+        response = stateful_client.delete(f"/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
-    def test_cancel_filled_order_is_not_found(self, client: TestClient):  # noqa F811
+    def test_cancel_filled_order_is_not_found(self, stateful_client: TestClient):
         # setup
-        buy = self._place(client, OrderSide.BUY)
+        buy = self._place(stateful_client, OrderSide.BUY)
         self._place(
-            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+            stateful_client,
+            OrderSide.SELL,
+            trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
 
         # test
-        response = client.delete(f"/orders/{buy['id']}")
+        response = stateful_client.delete(f"/orders/{buy['id']}")
 
         # validation
         assert response.status_code == 404
-        assert client.get("/trades", params={"order_id": buy["id"]}).json()
+        assert stateful_client.get("/trades", params={"order_id": buy["id"]}).json()
 
     # GET /trades
 
-    def test_get_trades_by_order(self, client: TestClient):  # noqa F811
+    def test_get_trades_by_order(self, stateful_client: TestClient):
         # setup
-        buy = self._place(client, OrderSide.BUY)
+        buy = self._place(stateful_client, OrderSide.BUY)
         sell = self._place(
-            client, OrderSide.SELL, trader="fe4f4479-6740-4103-9fb4-13f562b52b85"
+            stateful_client,
+            OrderSide.SELL,
+            trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
 
         # test
-        response = client.get("/trades", params={"order_id": sell["id"]})
+        response = stateful_client.get("/trades", params={"order_id": sell["id"]})
 
         # validation
         assert response.status_code == 200

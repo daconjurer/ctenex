@@ -36,7 +36,7 @@ def test_enum_filters_dump_stored_value_without_warnings(field, value, stored):
 
 def test_enum_filters_accept_raw_strings():
     # Test
-    params = OrderFilterParams(side="buy")  # type: ignore[arg-type]
+    params = OrderFilterParams.model_validate({"side": "buy"})
 
     # Validation
     assert params._get_filters() == {"side": "buy"}

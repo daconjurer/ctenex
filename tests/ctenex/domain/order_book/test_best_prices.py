@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
 
+import pytest
+
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import (
     OpenOrderStatus,
@@ -19,13 +21,11 @@ from ctenex.domain.entities import (
 )
 from ctenex.domain.order_book.model import order_book
 from ctenex.domain.order_book.order.model import Order
-from tests.fixtures.db import (
-    async_session,  # noqa: F401
-    engine,  # noqa: F401
-    setup_and_teardown_db,  # noqa: F401
-)
 
 CONTRACT = ContractCode.UK_BL_MAR_25
+
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 def _order(

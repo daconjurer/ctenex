@@ -5,7 +5,7 @@ from typing import Optional
 import httpx
 import typer
 
-from ctenex.domain import OrderSide, OrderType
+from ctenex.domain.entities import OrderSide, OrderType
 from ctenex.exchange_client.db.connection import get_db_connection
 from ctenex.exchange_client.db.init import init_db
 from ctenex.settings.application import get_app_settings

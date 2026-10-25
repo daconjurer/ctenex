@@ -1,3 +1,5 @@
+from ipaddress import IPv4Address
+
 from pydantic import Field, HttpUrl, IPvAnyAddress
 
 from ctenex.settings.base import CommonSettings
@@ -6,7 +8,7 @@ from ctenex.settings.base import CommonSettings
 class APISettings(CommonSettings):
     api_host: IPvAnyAddress = Field(
         validation_alias="API_HOST",
-        default=IPvAnyAddress("0.0.0.0"),  # type: ignore
+        default=IPv4Address("0.0.0.0"),
     )
     api_port: int = Field(validation_alias="API_PORT", default=8000)
     base_url: HttpUrl = Field(

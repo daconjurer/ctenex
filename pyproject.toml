@@ -44,3 +44,11 @@ bot = [
     "aiosqlite>=0.21.0,<0.22.0",
     "typer>=0.15.3,<0.16.0",
 ]
+
+[tool.ruff.lint]
+# Keep the defaults and add: a `noqa` must name its rules and still suppress something,
+# and `type: ignore` must name its rules.
+extend-select = ["RUF100", "PGH003", "PGH004"]
+
+[tool.pyright]
+reportUnnecessaryTypeIgnoreComment = "error"

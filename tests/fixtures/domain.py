@@ -125,7 +125,7 @@ def market_sell_order():
 
 
 @pytest_asyncio.fixture
-async def supported_contract_gb():
+async def supported_contract_gb(setup_and_teardown_db):
     engine = create_custom_engine(str(get_app_settings().db.uri))
     session_factory = async_sessionmaker(
         bind=engine,
@@ -167,7 +167,7 @@ async def supported_contract_gb():
 
 
 @pytest.fixture
-def client_for_stateful_app() -> Iterator[TestClient]:
+def stateful_client() -> Iterator[TestClient]:
     with TestClient(
         app=create_app(
             lifespan=lifespan,
@@ -178,7 +178,7 @@ def client_for_stateful_app() -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def client_for_stateless_app() -> Iterator[TestClient]:
+def stateless_client(setup_and_teardown_db) -> Iterator[TestClient]:
     with TestClient(
         app=create_app(
             lifespan=stateless_lifespan,

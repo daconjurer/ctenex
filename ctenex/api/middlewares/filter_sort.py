@@ -6,7 +6,8 @@ from ctenex.core.utils.filter_sort import SortOptions, SortOrder, SortParams
 
 
 def parse_sorting(options: Type[SortOptions]) -> Callable:
-    OptionsAlias: TypeAlias = options  # type: ignore[valid-type]
+    # FastAPI builds the OpenAPI enum from this Literal, which is only known at runtime
+    OptionsAlias: TypeAlias = options  # pyright: ignore[reportGeneralTypeIssues, reportInvalidTypeForm]
 
     async def _parse_sort(
         sort_by: OptionsAlias | None = Query(

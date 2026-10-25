@@ -4,22 +4,16 @@ from uuid import uuid4
 import pytest
 
 from ctenex.core.db.async_session import get_async_session
-from ctenex.core.utils.filter_sort import SortParams
+from ctenex.core.utils.filter_sort import SortOrder, SortParams
 from ctenex.domain.entities import Order, OrderSide
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.order_book.order.filter_params import OrderFilterParams
 from ctenex.domain.order_book.order.reader import orders_reader
 from ctenex.domain.order_book.order.writer import orders_writer
 from tests.ctenex.core.data_access.helpers import prices, store_order
-from tests.fixtures.db import (
-    async_session,  # noqa F401
-    engine,  # noqa F401
-    setup_and_teardown_db,  # noqa F401
-)
-from tests.fixtures.domain import (
-    limit_order,
-    supported_contract_gb,  # noqa F401
-)
+from tests.fixtures.domain import limit_order
+
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
 @pytest.mark.usefixtures("supported_contract_gb")
@@ -138,14 +132,14 @@ class TestGenericReader:
         "sort_order, expected",
         [("asc", ["90", "100", "110"]), ("desc", ["110", "100", "90"])],
     )
-    async def test_get_many_sorts(self, sort_order: str, expected: list[str]):
+    async def test_get_many_sorts(self, sort_order: SortOrder, expected: list[str]):
         # Setup
         await self._store_prices("100", "110", "90")
 
         # Test
         found = await orders_reader.get_many(
             get_async_session,
-            sort=SortParams(sort_by="price", sort_order=sort_order),  # type: ignore[arg-type]
+            sort=SortParams(sort_by="price", sort_order=sort_order),
         )
 
         # Validation
