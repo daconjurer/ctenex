@@ -58,7 +58,16 @@ expect_book: {bids: [], asks: []}
 - `expect_book` is optional and lists the resting orders per side, best price first and in time order within a price.
 - Write prices and quantities as quoted strings so they stay exact decimals.
 - A malformed file (unknown field, unknown order, duplicate id, a step with both or neither action) raises `ScenarioError` naming the file and step.
+- `description` is optional text under `name` that states the hypothesis the scenario checks.
 - A mismatch fails the test with a diff of the expected and actual outcome.
+
+Each run is narrated: the scenario and its description, then every step (the order placed or cancelled, the resulting status, the trades, each expectation checked, and the book afterwards).
+The narration shows automatically when a scenario fails.
+To see it for a passing scenario, run one with `-s`:
+
+```
+uv run pytest "tests/ctenex/scenarios/test_scenarios.py::test_scenario[exact_fill]" -s
+```
 
 ### Running the stack
 

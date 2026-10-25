@@ -7,7 +7,7 @@ priority is deterministic. See docs/dev-tools.md.
 """
 
 import difflib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -15,6 +15,7 @@ from typing import Self, TypedDict, cast
 from uuid import NAMESPACE_OID, UUID, uuid5
 
 import yaml
+from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from ctenex.domain.contracts import ContractCode
@@ -96,6 +97,7 @@ class Scenario(_Strict):
     """A named sequence of steps and the final book they should leave."""
 
     name: str
+    description: str | None = None
     steps: list[Step]
     expect_book: ExpectedBook | None = None
 
@@ -135,6 +137,8 @@ class ScenarioResult:
     name: str
     expected: Outcome
     actual: Outcome
+    description: str | None = None
+    trace: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -152,6 +156,14 @@ class ScenarioResult:
                 n=10_000,
             )
         )
+
+    @property
+    def report(self) -> str:
+        """Narrated run: the scenario, each step and check, then the diff if it failed."""
+        head = [f"scenario: {self.name}"]
+        if self.description:
+            head.append(f"why: {self.description}")
+        return "\n".join([*head, "", *self.trace, *([self.diff] if self.diff else [])])
 
 
 def _num(value: Decimal) -> str:
@@ -195,7 +207,25 @@ def _trade(buy: str, sell: str, price: Decimal, quantity: Decimal) -> TradeOutco
 
 def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
     """Run the scenario at `path` against a started `engine`."""
+    logger.disable("ctenex")  # the trace in the result replaces the engine's debug log
+    try:
+        return _run(path, engine)
+    finally:
+        logger.enable("ctenex")
+
+
+def _book_line(book: BookOutcome) -> str:
+    def side(orders: list[RestingOutcome]) -> str:
+        return (
+            ", ".join(f"{o['id']} {o['remaining']}@{o['price']}" for o in orders) or "-"
+        )
+
+    return f"book  bids: {side(book['bids'])}  asks: {side(book['asks'])}"
+
+
+def _run(path: Path, engine: MatchingEngine) -> ScenarioResult:
     scenario = load_scenario(path)
+    trace: list[str] = []
     names: dict[UUID, str] = {}
     expected: Outcome = {"steps": {}}
     actual: Outcome = {"steps": {}}
@@ -221,6 +251,11 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
                 placed_at=START + timedelta(milliseconds=step_no),
             )
             result = engine.add_order(order)
+            price = f" @ {_num(p.price)}" if p.price is not None else ""
+            action = (
+                f"{p.trader} places {p.side.value.upper()} {p.type.value} "
+                f"{_num(p.quantity)}{price}"
+            )
             outcome: StepOutcome = {
                 "status": result.order.status.value,
                 "trades": [
@@ -239,6 +274,14 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
             if cancelled is None:
                 raise fail(step_no, f"cannot cancel {step.cancel!r}: not resting")
             outcome = {"status": cancelled.status.value}
+            action = f"cancel {step.cancel}"
+
+        trace.append(f"step {step_no}  {action} -> {outcome['status']}")
+        for t in outcome.get("trades", []):
+            trace.append(
+                f"        trade  {t['buy']} buys from {t['sell']}: "
+                f"{t['quantity']} @ {t['price']}"
+            )
 
         if step.expect:
             want: StepOutcome = {}
@@ -250,10 +293,20 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
                     for t in step.expect.trades
                 ]
             # compare only the keys the scenario asked about
+            got = cast(StepOutcome, {k: v for k, v in outcome.items() if k in want})
             expected["steps"][f"step {step_no}"] = want
-            actual["steps"][f"step {step_no}"] = cast(
-                StepOutcome, {k: v for k, v in outcome.items() if k in want}
-            )
+            actual["steps"][f"step {step_no}"] = got
+            if "status" in want:
+                got_status = got.get("status")
+                verdict = (
+                    "ok" if got_status == want["status"] else f"FAIL (got {got_status})"
+                )
+                trace.append(f"        expect status {want['status']}  {verdict}")
+            if "trades" in want:
+                verdict = "ok" if got.get("trades") == want["trades"] else "FAIL"
+                trace.append(f"        expect trades  {verdict}")
+
+        trace.append(f"        {_book_line(_snapshot(engine, names))}")
 
     if scenario.expect_book:
         book = scenario.expect_book
@@ -262,5 +315,7 @@ def run_scenario(path: Path, engine: MatchingEngine) -> ScenarioResult:
             "asks": [_resting(o.id, o.price, o.remaining) for o in book.asks],
         }
         actual["book"] = _snapshot(engine, names)
+        verdict = "ok" if expected["book"] == actual["book"] else "FAIL"
+        trace.append(f"final book  {verdict}")
 
-    return ScenarioResult(scenario.name, expected, actual)
+    return ScenarioResult(scenario.name, expected, actual, scenario.description, trace)
