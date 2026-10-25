@@ -1,10 +1,10 @@
 dirs := "ctenex/ tests/"
 
-# Lint. Pass diff=1 to check without fixing (CI mode).
+# Lint. Pass diff=1 for CI mode: report every finding and fail, without fixing.
 lint diff="":
     #!/usr/bin/env bash
     set -euo pipefail
-    flag={{ if diff != "" { "--diff" } else { "--fix" } }}
+    flag={{ if diff != "" { "" } else { "--fix" } }}
     uv run ruff check $flag {{ dirs }}
     uv run ruff check --select I $flag {{ dirs }}
 
