@@ -1,4 +1,5 @@
 name: a trader's order skips their own resting order and rests
+description: a buy that would cross the trader's own sell is not a trade, so it rests and the book is left crossed by that one trader
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "101", quantity: "5"}

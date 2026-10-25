@@ -1,4 +1,5 @@
 name: an incoming sell exactly fills a resting buy
+description: matching works the same when the incoming order is the sell
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}

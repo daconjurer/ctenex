@@ -59,6 +59,7 @@ expect_book: {bids: [], asks: []}
 - Write prices and quantities as quoted strings so they stay exact decimals.
 - A malformed file (unknown field, unknown order, duplicate id, a step with both or neither action) raises `ScenarioError` naming the file and step.
 - `description` is optional text under `name` that states the hypothesis the scenario checks.
+  Avoid a colon followed by a space in it, or quote the text, since YAML reads that as a nested mapping.
 - A mismatch fails the test with a diff of the expected and actual outcome.
 
 Each run is narrated: the scenario and its description, then every step (the order placed or cancelled, the resulting status, the trades, each expectation checked, and the book afterwards).

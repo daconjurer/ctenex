@@ -1,4 +1,5 @@
 name: a limit sell above the best bid does not match and rests
+description: a sell limit above the best bid finds no counterparty, so it rests untouched next to the bid
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
   - place: {id: s1, trader: bob, side: sell, type: limit, price: "101", quantity: "5"}

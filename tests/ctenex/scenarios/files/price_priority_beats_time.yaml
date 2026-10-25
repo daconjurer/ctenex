@@ -1,4 +1,5 @@
 name: a better price is filled before an earlier order at a worse price
+description: a better price is matched before an earlier order at a worse price
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "101", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}

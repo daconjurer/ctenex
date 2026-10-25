@@ -1,4 +1,5 @@
 name: orders at the same price are filled in arrival order
+description: at one price the order that arrived first is filled first, and the later one only takes the rest
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}

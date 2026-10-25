@@ -1,4 +1,5 @@
 name: cancelling a partially filled order removes its remainder
+description: cancelling after a partial fill removes the remainder, so a later order has nothing to match
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "10"}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "4"}

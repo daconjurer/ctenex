@@ -1,4 +1,5 @@
 name: a buy limit above the best ask trades at the resting price
+description: a buyer willing to pay more than the ask still pays the resting price
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "105", quantity: "5"}

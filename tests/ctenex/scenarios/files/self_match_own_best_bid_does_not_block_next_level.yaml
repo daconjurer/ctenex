@@ -1,4 +1,5 @@
 name: the trader's own best bid does not block a sell from matching the next level
+description: skipping the trader's own best bid does not stop a sell from matching the next price level
 steps:
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "101", quantity: "5"}
   - place: {id: b2, trader: bob, side: buy, type: limit, price: "100", quantity: "5"}

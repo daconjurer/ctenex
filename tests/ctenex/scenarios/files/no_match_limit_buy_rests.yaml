@@ -1,4 +1,5 @@
 name: a limit buy below the best ask does not match and rests
+description: a buy limit below the best ask finds no counterparty, so it rests untouched next to the ask
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "99", quantity: "5"}
