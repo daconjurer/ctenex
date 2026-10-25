@@ -4,7 +4,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI
 
 from ctenex.domain.contracts import build_contracts
-from ctenex.domain.in_memory.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
 
 
 @asynccontextmanager
