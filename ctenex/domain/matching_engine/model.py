@@ -199,6 +199,7 @@ class MatchingEngine:
             await self.order_book.update_order(updated_sell_order)
 
             # Create and record the trade at the resting order's price
+            assert next_sell_order.price is not None  # resting orders are limit orders
             trade = TradeSchema(
                 contract_id=buy_order.contract_id,
                 buy_order_id=buy_order.id,
@@ -291,6 +292,7 @@ class MatchingEngine:
             await self.order_book.update_order(updated_buy_order)
 
             # Create and record the trade at the resting order's price
+            assert next_buy_order.price is not None  # resting orders are limit orders
             trade = TradeSchema(
                 contract_id=sell_order.contract_id,
                 buy_order_id=next_buy_order.id,

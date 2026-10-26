@@ -49,6 +49,8 @@ class DatabaseManager:
         await close_all_sessions()
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
+            # Not a model table, but it would claim the dropped schema is migrated
+            await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
 class AsyncDatabaseConnection:

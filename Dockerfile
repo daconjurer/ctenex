@@ -21,6 +21,8 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
 
 COPY pyproject.toml uv.lock ./
 COPY ctenex ./ctenex
+COPY alembic.ini ./
+COPY alembic ./alembic
 COPY README.md ./
 # Matches the previous `poetry install --without dev`: every dependency
 # group except dev (dev tooling has no place in the runtime image).
