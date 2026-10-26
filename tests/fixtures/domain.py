@@ -43,6 +43,18 @@ def limit_order(trader_id: UUID, side: OrderSide, price: str, quantity: str = "1
     )
 
 
+def market_order(trader_id: UUID, side: OrderSide, quantity: str = "10"):
+    return Order(
+        id=uuid4(),
+        contract_id=ContractCode.UK_BL_MAR_25,
+        trader_id=trader_id,
+        side=side,
+        type=OrderType.MARKET,
+        quantity=Decimal(quantity),
+        placed_at=datetime.now(UTC),
+    )
+
+
 @pytest.fixture
 def limit_buy_order():
     return Order(

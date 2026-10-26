@@ -130,7 +130,7 @@ class TestOrdersController:
         assert payload["type"] == order_request.type
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
-        assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
         assert payload["trades"] == []
 
@@ -165,7 +165,7 @@ class TestOrdersController:
         assert payload["type"] == order_request.type
         assert payload["price"] == order_request.price
         assert payload["quantity"] == str(order_request.quantity)
-        assert payload["status"] == OpenOrderStatus.OPEN
+        assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
         assert payload["trades"] == []
 
@@ -270,6 +270,7 @@ class TestOrdersController:
         assert len(payload) == 3
 
         orders_by_price = {order["price"]: order for order in payload}
+        assert orders_by_price.keys() == {"101.00", "100.00", None}
 
         # Best bid (101.00) is fully filled first
         order_101 = orders_by_price[str(order_request_2.price)]
@@ -291,8 +292,8 @@ class TestOrdersController:
         assert order_100["status"] == OpenOrderStatus.PARTIALLY_FILLED
         assert order_100["remaining_quantity"] == "8.00"
 
-        # Market sell order is fully filled
-        market_order = orders_by_price["0.00"]
+        # Market sell order is fully filled, and carries no price
+        market_order = orders_by_price[None]
         assert market_order["trader_id"] == str(order_request_3.trader_id)
         assert market_order["contract_id"] == order_request_3.contract_id
         assert market_order["side"] == order_request_3.side
@@ -300,6 +301,27 @@ class TestOrdersController:
         assert market_order["quantity"] == str(order_request_3.quantity)
         assert market_order["status"] == ProcessedOrderStatus.FILLED
         assert market_order["remaining_quantity"] == "0.00"
+
+    def test_market_order_is_stored_without_a_price(
+        self,
+        stateless_client: TestClient,
+    ):
+        # setup
+        market_order = OrderAddRequest(
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
+            side=OrderSide.BUY,
+            type=OrderType.MARKET,
+            quantity=Decimal("10.00"),
+        )
+
+        # test
+        posted = stateless_client.post(self.url, json=jsonable_encoder(market_order))
+        stored = stateless_client.get(f"{self.url}/{posted.json()['id']}")
+
+        # validation
+        assert stored.status_code == 200
+        assert stored.json()["price"] is None
 
     def test_get_orders_filtered_by_trader(
         self,

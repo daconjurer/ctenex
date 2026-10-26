@@ -1,8 +1,7 @@
-from decimal import Decimal
 from uuid import UUID
 
 from loguru import logger
-from sqlalchemy import select
+from sqlalchemy import select, true
 
 from ctenex.core.db.async_session import AsyncSessionStream, get_async_session
 from ctenex.core.db.utils import get_entity_values
@@ -50,6 +49,10 @@ class MatchingEngine:
             trades = await self._match_buy_order(order)
         else:
             trades = await self._match_sell_order(order)
+
+        # Immediate-or-cancel: what a market order could not fill never rests
+        if order.type == OrderType.MARKET and order.remaining_quantity:
+            order.status = ProcessedOrderStatus.CANCELLED
 
         # Persist order in book (whatever the status)
         await self.order_book.add_order(order)
@@ -154,12 +157,10 @@ class MatchingEngine:
                         Order.status.in_(
                             [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
                         ),
-                        Order.price
-                        <= (
-                            Decimal("999.99")
-                            if buy_order.type == OrderType.MARKET
-                            else buy_order.price
-                        ),
+                        # A market order crosses any price
+                        true()
+                        if buy_order.type == OrderType.MARKET
+                        else Order.price <= buy_order.price,
                     )
                     .order_by(
                         Order.price.asc(),  # Best (lowest) price first
@@ -246,12 +247,10 @@ class MatchingEngine:
                         Order.status.in_(
                             [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
                         ),
-                        Order.price
-                        >= (
-                            Decimal("0.01")
-                            if sell_order.type == OrderType.MARKET
-                            else sell_order.price
-                        ),
+                        # A market order crosses any price
+                        true()
+                        if sell_order.type == OrderType.MARKET
+                        else Order.price >= sell_order.price,
                     )
                     .order_by(
                         Order.price.desc(),  # Best (highest) price first
