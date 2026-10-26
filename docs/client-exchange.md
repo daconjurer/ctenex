@@ -55,7 +55,10 @@ curl -X POST http://localhost:8000/v1/stateless/orders \
 ```
 
 An order that matches is filled at the resting order's price.
-A trader's order never matches their own resting orders: the incoming order skips them and matches the next one, or rests.
+A trader's order never matches their own resting orders.
+On the stateful API, an incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
+The stateless API still skips the trader's own orders and matches the next one, or rests.
+On the stateful API a market order never rests: whatever it could not fill is cancelled.
 
 ### Listing orders
 

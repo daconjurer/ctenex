@@ -431,20 +431,26 @@ class TestSelfMatchPrevention:
     def teardown_method(self):
         self.matching_engine.stop()
 
-    def test_buy_order_does_not_match_own_sell_order(self):
+    @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
+    def test_order_reaching_its_own_trader_is_cancelled_and_does_not_rest(
+        self, side: OrderSide
+    ):
         # Setup
         trader = uuid4()
-        own_sell = limit_order(trader, OrderSide.SELL, "100")
-        self.matching_engine.add_order(own_sell)
+        resting_side = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
+        own = limit_order(trader, resting_side, "100")
+        self.matching_engine.add_order(own)
 
         # Test
-        buy = limit_order(trader, OrderSide.BUY, "100")
-        _, trades, _ = self.matching_engine.add_order(buy)
+        incoming = limit_order(trader, side, "100")
+        _, trades, _ = self.matching_engine.add_order(incoming)
 
         # Validation
         assert trades == []
-        assert buy.status == OpenOrderStatus.OPEN
-        assert own_sell.status == OpenOrderStatus.OPEN
+        assert incoming.status == ProcessedOrderStatus.CANCELLED
+        assert self.matching_engine.get_order(incoming.id) is None
+        assert own.status == OpenOrderStatus.OPEN
+        assert self.matching_engine.get_order(own.id) is own
 
     def test_result_lists_the_resting_orders_the_cycle_changed(self):
         # Setup: a sell that will be filled and one that will be part-filled
@@ -461,41 +467,26 @@ class TestSelfMatchPrevention:
         # Validation
         assert [o.id for o in result.resting] == [filled.id, partial.id]
 
-    def test_sell_order_does_not_match_own_buy_order(self):
-        # Setup
-        trader = uuid4()
-        own_buy = limit_order(trader, OrderSide.BUY, "100")
-        self.matching_engine.add_order(own_buy)
-
-        # Test
-        sell = limit_order(trader, OrderSide.SELL, "100")
-        _, trades, _ = self.matching_engine.add_order(sell)
-
-        # Validation
-        assert trades == []
-        assert sell.status == OpenOrderStatus.OPEN
-        assert own_buy.status == OpenOrderStatus.OPEN
-
     @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
-    def test_own_order_is_skipped_within_a_price_level(self, side: OrderSide):
-        # Setup: the trader's own order is first in the queue
+    def test_fills_before_reaching_the_own_order_stand(self, side: OrderSide):
+        # Setup: another trader's order is ahead of the trader's own in the queue
         trader = uuid4()
         resting_side = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
-        own = limit_order(trader, resting_side, "100")
-        other = limit_order(uuid4(), resting_side, "100")
-        self.matching_engine.add_order(own)
+        other = limit_order(uuid4(), resting_side, "100", "3")
+        own = limit_order(trader, resting_side, "100", "5")
         self.matching_engine.add_order(other)
+        self.matching_engine.add_order(own)
 
         # Test
-        incoming = limit_order(trader, side, "100")
+        incoming = limit_order(trader, side, "100", "5")
         _, trades, _ = self.matching_engine.add_order(incoming)
 
-        # Validation
-        assert len(trades) == 1
-        counterparty_ids = {trades[0].buy_order_id, trades[0].sell_order_id}
-        assert other.id in counterparty_ids
-        assert own.id not in counterparty_ids
-        assert own.status == OpenOrderStatus.OPEN
+        # Validation: the trade stands, only the remainder is cancelled
+        assert [t.quantity for t in trades] == [Decimal("3")]
+        assert incoming.status == ProcessedOrderStatus.CANCELLED
+        assert incoming.remaining_quantity == Decimal("2")
+        assert self.matching_engine.get_order(incoming.id) is None
+        assert own.remaining_quantity == Decimal("5")
 
     @pytest.mark.parametrize(
         "side, best_price, next_price",
@@ -504,7 +495,7 @@ class TestSelfMatchPrevention:
             (OrderSide.SELL, "101", "100"),  # bids: own at 101, other at 100
         ],
     )
-    def test_own_order_at_best_price_does_not_block_next_price_level(
+    def test_own_order_at_best_price_blocks_the_next_price_level(
         self, side: OrderSide, best_price: str, next_price: str
     ):
         # Setup: the only order at the best price is the trader's own
@@ -520,9 +511,30 @@ class TestSelfMatchPrevention:
         _, trades, _ = self.matching_engine.add_order(incoming)
 
         # Validation
-        assert len(trades) == 1
-        assert trades[0].price == Decimal(next_price)
-        assert own.status == OpenOrderStatus.OPEN
+        assert trades == []
+        assert incoming.status == ProcessedOrderStatus.CANCELLED
+        assert other.status == OpenOrderStatus.OPEN
+
+    @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
+    def test_market_order_reaching_its_own_trader_is_cancelled(self, side: OrderSide):
+        # Setup
+        trader = uuid4()
+        resting_side = OrderSide.SELL if side == OrderSide.BUY else OrderSide.BUY
+        self.matching_engine.add_order(limit_order(trader, resting_side, "100"))
+
+        # Test
+        market = Order(
+            contract_id=ContractCode.UK_BL_MAR_25,
+            trader_id=trader,
+            side=side,
+            type=OrderType.MARKET,
+            quantity=Decimal("5"),
+        )
+        _, trades, _ = self.matching_engine.add_order(market)
+
+        # Validation
+        assert trades == []
+        assert market.status == ProcessedOrderStatus.CANCELLED
 
 
 class TestOrderLifecycle:

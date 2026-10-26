@@ -1,14 +1,12 @@
-name: an incoming buy skips the trader's own ask and matches the next one at the level
-description: a trader's own ask is skipped, not a blocker, and the buy trades with the next order at the same price
+name: an incoming buy is cancelled by the trader's own ask first in the queue
+description: time priority puts the trader's own ask ahead of the other trader's at the same price, so the buy is cancelled before it can trade
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
-    expect:
-      status: filled
-      trades:
-        - {buy: b1, sell: s2, price: "100", quantity: "5"}
+    expect: {status: cancelled, trades: []}
 expect_book:
   bids: []
   asks:
     - {id: s1, price: "100", remaining: "5"}
+    - {id: s2, price: "100", remaining: "5"}

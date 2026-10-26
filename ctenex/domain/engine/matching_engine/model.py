@@ -1,6 +1,6 @@
 import threading
 from functools import wraps
-from typing import Callable, Concatenate, ParamSpec, Type, TypeVar
+from typing import Callable, Concatenate, NamedTuple, ParamSpec, Type, TypeVar
 from uuid import UUID
 
 from loguru import logger
@@ -38,6 +38,14 @@ def _single_thread(
     return guarded
 
 
+class Matched(NamedTuple):
+    """What walking the book produced; the incoming order's fate is decided afterwards."""
+
+    trades: list[Trade]
+    resting: list[Order]  # resting orders the walk changed
+    self_matched: bool  # the walk stopped at the incoming order's own trader
+
+
 class MatchingEngine:
     def __init__(self):
         self.order_books: dict[ContractCode, OrderBook] = {}
@@ -67,18 +75,28 @@ class MatchingEngine:
 
         # Try to match the order first
         if order.side == OrderSide.BUY:
-            trades, resting = self._match_buy_order(order)
+            trades, resting, self_matched = self._match_buy_order(order)
         else:
-            trades, resting = self._match_sell_order(order)
+            trades, resting, self_matched = self._match_sell_order(order)
 
-        # If order still has quantity remaining, add to book
-        # (only for limit orders) <- TODO: review this
-        if order.remaining_quantity > 0 and order.type == OrderType.LIMIT:
-            self.order_books[order.contract_id].add_order(order)
-
+        self._settle_remainder(order, self_matched)
         self.trades.extend(trades)
 
         return AddOrderResult(order, trades, resting)
+
+    def _settle_remainder(self, order: Order, self_matched: bool) -> None:
+        """Decide what becomes of what matching left: nothing, a resting order or a cancel.
+
+        Cancel-newest: an order that reached its own trader's order is cancelled.
+        Immediate-or-cancel: so is whatever a market order could not fill.
+        """
+        assert order.remaining_quantity is not None
+        if order.remaining_quantity == 0:
+            return
+        if self_matched or order.type == OrderType.MARKET:
+            order.status = ProcessedOrderStatus.CANCELLED
+        else:
+            self.order_books[order.contract_id].add_order(order)
 
     @_single_thread
     def get_orders(self, contract_id: ContractCode) -> list[Order]:
@@ -112,9 +130,10 @@ class MatchingEngine:
     def get_trades(self, contract_id: ContractCode) -> list[Trade]:
         return [trade for trade in self.trades if trade.contract_id == contract_id]
 
-    def _match_buy_order(self, buy_order: Order) -> tuple[list[Trade], list[Order]]:
+    def _match_buy_order(self, buy_order: Order) -> Matched:
         trades = []
         resting = []
+        self_match = False
         order_book = self.order_books[buy_order.contract_id]
 
         # Best (lowest) ask price first
@@ -132,9 +151,10 @@ class MatchingEngine:
                 if not buy_order.remaining_quantity:
                     break
 
-                # Never match the trader's own orders (they stay resting)
+                # Cancel-newest: reaching the trader's own order ends the incoming one
                 if sell_order.trader_id == buy_order.trader_id:
-                    continue
+                    self_match = True
+                    break
 
                 # Calculate trade quantity
                 trade_quantity = min(
@@ -169,6 +189,9 @@ class MatchingEngine:
                 else:
                     buy_order.status = OpenOrderStatus.PARTIALLY_FILLED
 
+            if self_match:
+                break
+
             # If ask queue is empty, remove the price level
             if not ask_queue:
                 order_book.ask_queues.pop(best_ask_price)
@@ -180,11 +203,12 @@ class MatchingEngine:
             for trade in trades:
                 logger.debug(trade)
 
-        return trades, resting
+        return Matched(trades, resting, self_match)
 
-    def _match_sell_order(self, sell_order: Order) -> tuple[list[Trade], list[Order]]:
+    def _match_sell_order(self, sell_order: Order) -> Matched:
         trades = []
         resting = []
+        self_match = False
         order_book = self.order_books[sell_order.contract_id]
 
         # Best (highest) bid price first; bids are keyed by negative price
@@ -204,9 +228,10 @@ class MatchingEngine:
                 if not sell_order.remaining_quantity:
                     break
 
-                # Never match the trader's own orders (they stay resting)
+                # Cancel-newest: reaching the trader's own order ends the incoming one
                 if buy_order.trader_id == sell_order.trader_id:
-                    continue
+                    self_match = True
+                    break
 
                 # Calculate trade quantity
                 trade_quantity = min(
@@ -241,6 +266,9 @@ class MatchingEngine:
                 else:
                     sell_order.status = OpenOrderStatus.PARTIALLY_FILLED
 
+            if self_match:
+                break
+
             # If bid queue is empty, remove the price level
             if not bid_queue:
                 order_book.bid_queues.pop(best_bid_price)
@@ -253,4 +281,4 @@ class MatchingEngine:
             for trade in trades:
                 logger.debug(trade)
 
-        return trades, resting
+        return Matched(trades, resting, self_match)

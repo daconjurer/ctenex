@@ -1,0 +1,14 @@
+name: fills at a better level stand when the next level holds the trader's own order
+description: the sell trades with bob's better bid, then reaches alice's own bid at the next level, so only the remainder is cancelled
+steps:
+  - place: {id: b1, trader: bob, side: buy, type: limit, price: "101", quantity: "3"}
+  - place: {id: b2, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+    expect:
+      status: cancelled
+      trades:
+        - {buy: b1, sell: s1, price: "101", quantity: "3"}
+expect_book:
+  bids:
+    - {id: b2, price: "100", remaining: "5"}
+  asks: []

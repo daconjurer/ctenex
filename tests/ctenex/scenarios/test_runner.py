@@ -132,7 +132,7 @@ expect_book: {bids: [], asks: []}
 
         # Validation
         assert "step 2  cancel s1 -> cancelled" in report
-        assert "step 3  bob places BUY market 5 -> open" in report
+        assert "step 3  bob places BUY market 5 -> cancelled" in report
 
     @pytest.mark.parametrize(
         "text",
