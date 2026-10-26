@@ -21,7 +21,8 @@ REST API
 
 The API is served in two flavours with the same routes:
 
-- `/v1/stateless/`: orders and trades are stored in Postgres.
+- `/v1/stateless/`: the same exchange, with every order and trade also stored in Postgres, which the list and lookup routes read.
+  An order is stored before the response is sent.
 - `/v1/stateful/`: an in-memory exchange, reset when the app restarts.
 
 The interactive API docs are served at the root of each one.
@@ -56,9 +57,9 @@ curl -X POST http://localhost:8000/v1/stateless/orders \
 
 An order that matches is filled at the resting order's price.
 A trader's order never matches their own resting orders.
-On the stateful API, an incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
-The stateless API still skips the trader's own orders and matches the next one, or rests.
-On the stateful API a market order never rests: whatever it could not fill is cancelled.
+An incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
+A market order never rests: whatever it could not fill is cancelled.
+On the stateless API, if saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
 
 ### Listing orders
 

@@ -1,4 +1,5 @@
 import asyncio
+from time import perf_counter
 from typing import Awaitable, Callable
 from uuid import UUID
 
@@ -48,11 +49,14 @@ class Dispatcher:
         self._halted: set[ContractCode] = set()
 
     async def submit(self, order: Order) -> AddOrderResult:
+        queued = perf_counter()
         async with self._locks[order.contract_id]:
+            started = perf_counter()
             self._refuse_if_halted(order.contract_id)
             result = self.engine.add_order(order)
             if self.persist:
                 await self._persisted(order.contract_id, self.persist(result))
+            self._log_cycle(order.contract_id, queued, started)
             return result
 
     async def cancel(self, order_id: UUID) -> Order | None:
@@ -65,6 +69,14 @@ class Dispatcher:
             if cancelled and self.persist_cancel:
                 await self._persisted(order.contract_id, self.persist_cancel(cancelled))
             return cancelled
+
+    @staticmethod
+    def _log_cycle(contract: ContractCode, queued: float, started: float) -> None:
+        # The evidence for the lock-versus-queue choice: if lock waits grow, move to a queue
+        logger.info(
+            f"{contract.value} cycle: lock wait {(started - queued) * 1000:.1f} ms, "
+            f"match and persist {(perf_counter() - started) * 1000:.1f} ms"
+        )
 
     def _refuse_if_halted(self, contract: ContractCode) -> None:
         if contract in self._halted:
