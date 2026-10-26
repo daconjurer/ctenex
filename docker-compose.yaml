@@ -29,6 +29,10 @@ services:
   # so it is safe on every `up` (wipe with `just reset-db` instead).
   migrate:
     <<: *app-base
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrations
     command: ["python3", "-m", "ctenex.init_db"]
     depends_on:
       db:
