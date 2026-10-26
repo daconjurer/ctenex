@@ -84,8 +84,8 @@ The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_P
 ### Running the stack
 
 `docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`.
-`migrate` is a one-shot container that runs `python -m ctenex.init_db`: it creates the schema and seeds the reference data (the `GB` country and the supported contracts).
-It only creates what is missing and never updates or deletes existing rows, so it is safe on every `up` and your data survives restarts.
+`migrate` is a one-shot container that runs `python -m ctenex.init_db`: it applies the Alembic migrations (`alembic upgrade head`) and seeds the reference data (the `GB` country and the supported contracts).
+Migrations apply only once and the seed only inserts what is missing, so it is safe on every `up` and your data survives restarts.
 The `app` service starts only after `migrate` has completed successfully.
 
 To wipe the dev database and start from scratch (this destroys all data):
@@ -94,5 +94,16 @@ To wipe the dev database and start from scratch (this destroys all data):
 just reset-db
 ```
 
-This runs `init_db --reset`, which drops every table before recreating and reseeding them.
-The `migrate` service cannot change existing tables, so schema changes need a reset until versioned migrations (for example Alembic) are introduced.
+This runs `init_db --reset`, which drops every table (and the migration history) before migrating and reseeding.
+A database created before Alembic was introduced has no migration history, so it needs this reset once.
+
+### Changing the schema
+
+Schema changes are Alembic migrations in `alembic/versions/`, applied with `alembic upgrade head`.
+After changing a model, generate the migration against a database at the previous head, then review it:
+
+```
+uv run alembic revision --autogenerate -m "describe the change"
+```
+
+`tests/ctenex/test_migrations.py` fails when the migrations and the models disagree, and checks that the schema can be downgraded to empty and migrated again.

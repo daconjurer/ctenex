@@ -77,9 +77,10 @@ class BaseOrder(AbstractBase):
         type_=String,
         nullable=False,
     )
-    price: Mapped[Decimal] = mapped_column(
+    # Market orders have no price
+    price: Mapped[Decimal | None] = mapped_column(
         type_=DECIMAL(precision=5, scale=2),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     quantity: Mapped[Decimal] = mapped_column(

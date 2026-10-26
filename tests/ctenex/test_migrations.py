@@ -1,0 +1,81 @@
+import asyncio
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from alembic import command
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from ctenex.core.db.base import Base
+from ctenex.init_db import alembic_config
+from ctenex.settings.application import get_app_settings
+
+pytestmark = pytest.mark.usefixtures("empty_db")
+
+
+@pytest_asyncio.fixture
+async def engine():
+    # Per test, so its connections belong to the test's own event loop
+    engine = create_async_engine(str(get_app_settings().db.uri), poolclass=NullPool)
+    yield engine
+    await engine.dispose()
+
+
+async def run(action, revision: str) -> None:
+    await asyncio.to_thread(action, alembic_config(), revision)
+
+
+async def is_nullable(engine: AsyncEngine, schema: str, table: str) -> bool:
+    async with engine.connect() as conn:
+        value = await conn.scalar(
+            text(
+                "SELECT is_nullable FROM information_schema.columns "
+                "WHERE table_schema = :s AND table_name = :t AND column_name = 'price'"
+            ),
+            {"s": schema, "t": table},
+        )
+    return value == "YES"
+
+
+class TestMigrations:
+    async def test_head_matches_the_models(self, engine: AsyncEngine):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test
+        async with engine.connect() as conn:
+            diff = await conn.run_sync(
+                lambda c: compare_metadata(
+                    MigrationContext.configure(c, opts={"include_schemas": True}),
+                    Base.metadata,
+                )
+            )
+
+        # validation
+        assert diff == []
+
+    async def test_order_price_is_nullable_only_after_the_second_revision(
+        self, engine: AsyncEngine
+    ):
+        # test
+        await run(command.upgrade, "0001")
+        before = await is_nullable(engine, "book", "orders")
+        await run(command.upgrade, "head")
+        after = await is_nullable(engine, "book", "orders")
+
+        # validation
+        assert (before, after) == (False, True)
+
+    async def test_downgrade_to_empty_and_back(self, engine: AsyncEngine):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test
+        await run(command.downgrade, "base")
+        await run(command.upgrade, "head")
+
+        # validation
+        assert await is_nullable(engine, "book", "orders")

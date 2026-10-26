@@ -8,7 +8,7 @@ from ctenex.domain.contracts import ContractCode
 from ctenex.domain.entities import Contract, Country
 from ctenex.init_db import init_db
 
-pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
+pytestmark = pytest.mark.usefixtures("empty_db")
 
 
 async def count(entity) -> int:

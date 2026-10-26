@@ -25,10 +25,14 @@ services:
       interval: 1s
       timeout: 5s
       retries: 30
-  # One-shot: create the schema and seed reference data, then exit. Idempotent,
+  # One-shot: migrate the schema and seed reference data, then exit. Idempotent,
   # so it is safe on every `up` (wipe with `just reset-db` instead).
   migrate:
     <<: *app-base
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrations
     command: ["python3", "-m", "ctenex.init_db"]
     depends_on:
       db:

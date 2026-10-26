@@ -17,5 +17,5 @@ async def store_order(price: str = "100", side: OrderSide = OrderSide.BUY) -> Or
     return entity
 
 
-def prices(orders: list[Order]) -> list[Decimal]:
+def prices(orders: list[Order]) -> list[Decimal | None]:
     return [o.price for o in orders]
