@@ -64,13 +64,8 @@ class OrderBook:
     async def add_order(self, order: OrderSchema) -> UUID:
         """Add an order to the appropriate side of the book."""
 
-        # For market orders, set price to MAX (buy) or 0 (sell) to ensure matching
-        if order.type == OrderType.MARKET:
-            order.price = (
-                Decimal("999.99") if order.side == OrderSide.BUY else Decimal("0.00")
-            )
-        elif order.price is None:
-            raise ValueError("Order must have a price")
+        if order.type == OrderType.LIMIT and order.price is None:
+            raise ValueError("Limit orders must have a price")
 
         async with self.db() as session:
             entity = Order(**order.model_dump())
@@ -85,9 +80,6 @@ class OrderBook:
         entity = await self.orders_reader.get(self.db, order_id)
         if entity is None:
             return None
-
-        if entity.price is None:
-            raise ValueError("Order cannot be cancelled as it has no price")
 
         entity.status = ProcessedOrderStatus.CANCELLED
         async with self.db() as session:

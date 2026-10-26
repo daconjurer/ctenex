@@ -14,7 +14,7 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.persistence import PostgresPersistence
 from ctenex.domain.entities import Order, OrderSide, ProcessedOrderStatus, Trade
 from ctenex.settings.application import get_app_settings
-from tests.fixtures.domain import limit_order
+from tests.fixtures.domain import limit_order, market_order
 
 
 @pytest_asyncio.fixture
@@ -70,6 +70,21 @@ class TestPostgresPersistence:
         assert orders[buy.id].status == "filled"
         assert (trade.buy_order_id, trade.sell_order_id) == (buy.id, sell.id)
         assert (trade.price, trade.quantity) == (Decimal("100"), Decimal("4"))
+
+    async def test_a_market_order_lands_without_a_price(self, sessions):
+        # Setup
+        dispatcher = _dispatcher(sessions)
+        await dispatcher.submit(limit_order(uuid4(), OrderSide.SELL, "100", "4"))
+        market = market_order(uuid4(), OrderSide.BUY, "10")
+
+        # Test: fills 4 of the 10 against the book, the rest cannot rest
+        await dispatcher.submit(market)
+
+        # Validation
+        row = {o.id: o for o in await _rows(sessions, Order)}[market.id]
+        assert row.price is None
+        assert row.status == ProcessedOrderStatus.CANCELLED
+        assert row.remaining_quantity == Decimal("6")
 
     async def test_a_cancel_lands(self, sessions):
         # Setup
