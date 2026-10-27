@@ -7,9 +7,14 @@ from ctenex.core.db.async_session import get_async_session
 from ctenex.core.utils.filter_sort import SortOrder, SortParams
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
-from ctenex.domain.persistence.reader import OrderFilterParams, orders_reader
+from ctenex.domain.persistence.reader import OrderFilterParams
 from ctenex.domain.persistence.tables import OrderRow
-from tests.ctenex.core.data_access.helpers import orders_writer, prices, store_order
+from tests.ctenex.core.data_access.helpers import (
+    orders_reader,
+    orders_writer,
+    prices,
+    store_order,
+)
 from tests.fixtures.domain import limit_order
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
@@ -35,7 +40,7 @@ class TestSoftDeleteFiltering:
         entity = await self._store(deleted=True)
 
         # Test
-        found = await orders_reader.get(get_async_session, entity.id)
+        found = await orders_reader.get(entity.id)
 
         # Validation
         assert found is None
@@ -46,7 +51,7 @@ class TestSoftDeleteFiltering:
 
         # Test
         found = await orders_reader.get_by(
-            get_async_session, OrderFilterParams(contract_id=entity.contract_id)
+            OrderFilterParams(contract_id=entity.contract_id)
         )
 
         # Validation
@@ -58,7 +63,7 @@ class TestSoftDeleteFiltering:
         await self._store(deleted=True)
 
         # Test
-        found = await orders_reader.get_many(get_async_session)
+        found = await orders_reader.get_many()
 
         # Validation
         assert [o.id for o in found] == [live.id]
@@ -68,15 +73,12 @@ class TestSoftDeleteFiltering:
         entity = await self._store(deleted=True)
 
         # Test
-        by_id = await orders_reader.get(
-            get_async_session, entity.id, include_deleted=True
-        )
+        by_id = await orders_reader.get(entity.id, include_deleted=True)
         by_filter = await orders_reader.get_by(
-            get_async_session,
             OrderFilterParams(contract_id=entity.contract_id),
             include_deleted=True,
         )
-        many = await orders_reader.get_many(get_async_session, include_deleted=True)
+        many = await orders_reader.get_many(include_deleted=True)
 
         # Validation
         assert by_id is not None and by_id.is_deleted
@@ -95,14 +97,14 @@ class TestGenericReader:
         entity = await store_order()
 
         # Test
-        found = await orders_reader.get(get_async_session, entity.id)
+        found = await orders_reader.get(entity.id)
 
         # Validation
         assert found is not None and found.id == entity.id
 
     async def test_get_missing_returns_none(self):
         # Test
-        found = await orders_reader.get(get_async_session, uuid4())
+        found = await orders_reader.get(uuid4())
 
         # Validation
         assert found is None
@@ -112,9 +114,7 @@ class TestGenericReader:
         await store_order()
 
         # Test
-        found = await orders_reader.get_by(
-            get_async_session, OrderFilterParams(price=Decimal("999"))
-        )
+        found = await orders_reader.get_by(OrderFilterParams(price=Decimal("999")))
 
         # Validation
         assert found is None
@@ -123,7 +123,6 @@ class TestGenericReader:
         # Test / Validation
         with pytest.raises(CoreException):
             await orders_reader.get_by(
-                get_async_session,
                 OrderFilterParams(price=Decimal("100"), contract_id="UK-BL-MAR-25"),
             )
 
@@ -137,7 +136,6 @@ class TestGenericReader:
 
         # Test
         found = await orders_reader.get_many(
-            get_async_session,
             sort=SortParams(sort_by="price", sort_order=sort_order),
         )
 
@@ -150,15 +148,9 @@ class TestGenericReader:
         sort = SortParams(sort_by="price", sort_order="asc")
 
         # Test
-        page_1 = await orders_reader.get_many(
-            get_async_session, sort=sort, limit=2, page=1
-        )
-        page_2 = await orders_reader.get_many(
-            get_async_session, sort=sort, limit=2, page=2
-        )
-        page_3 = await orders_reader.get_many(
-            get_async_session, sort=sort, limit=2, page=3
-        )
+        page_1 = await orders_reader.get_many(sort=sort, limit=2, page=1)
+        page_2 = await orders_reader.get_many(sort=sort, limit=2, page=2)
+        page_3 = await orders_reader.get_many(sort=sort, limit=2, page=3)
 
         # Validation
         assert prices(page_1) == [Decimal("100"), Decimal("101")]
@@ -171,9 +163,7 @@ class TestGenericReader:
         sort = SortParams(sort_by="price", sort_order="asc")
 
         # Test
-        found = await orders_reader.get_many(
-            get_async_session, sort=sort, limit=2, page=0
-        )
+        found = await orders_reader.get_many(sort=sort, limit=2, page=0)
 
         # Validation
         assert prices(found) == [Decimal("100"), Decimal("101")]
@@ -185,7 +175,7 @@ class TestGenericReader:
 
         # Test
         found = await orders_reader.get_many(
-            get_async_session, filter=OrderFilterParams(price=Decimal("100"))
+            filter=OrderFilterParams(price=Decimal("100"))
         )
 
         # Validation

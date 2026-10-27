@@ -5,10 +5,9 @@ from uuid import UUID
 from pydantic import field_validator
 
 from ctenex.core.data_access.reader import GenericReader
-from ctenex.core.db.async_session import AsyncSessionStream, get_async_session
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
-from ctenex.domain.engine.models import Order as OrderSchema
+from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
 
@@ -49,51 +48,18 @@ class OrderFilter(OrderFilterParams):
     """Filter parameters for Book orders."""
 
 
-class OrdersReader(GenericReader[OrderRow]):
-    """Reader for Book orders."""
-
-    model = OrderRow
-
-
-orders_reader = OrdersReader()
-
-
 class TradeFilter(TradeFilterParams):
     """Filter parameters for Book trades."""
-
-
-class TradesReader(GenericReader[TradeRow]):
-    """Reader for Book trades."""
-
-    model = TradeRow
-
-
-trades_reader = TradesReader()
-
-
-class ContractsReader(GenericReader[ContractRow]):
-    """Reader for Book contracts."""
-
-    model = ContractRow
-
-
-contracts_reader = ContractsReader()
 
 
 class OrderSortOptions(SortOptions):
     placed_at = "placed_at"
 
 
-class OrderReader:
-    """Read side of the stored orders; writes go through the dispatcher."""
+class OrderReader(GenericReader[OrderRow]):
+    """Reads stored orders; writes go through the dispatcher."""
 
-    orders_reader = orders_reader
-
-    def __init__(
-        self,
-        db: AsyncSessionStream = get_async_session,
-    ):
-        self.db: AsyncSessionStream = db
+    model = OrderRow
 
     async def get_orders(
         self,
@@ -101,25 +67,22 @@ class OrderReader:
         limit: int = 10,
         page: int = 1,
         sort: SortParams | None = None,
-    ) -> list[OrderSchema]:
-        orders = await self.orders_reader.get_many(
-            self.db,
-            filter=filter,
-            limit=limit,
-            page=page,
-            sort=sort,
-        )
-        return [OrderSchema(**get_entity_values(order)) for order in orders]
+    ) -> list[Order]:
+        rows = await self.get_many(filter=filter, limit=limit, page=page, sort=sort)
+        return [Order(**get_entity_values(row)) for row in rows]
 
-    async def get_order(
-        self,
-        order_id: UUID,
-    ) -> OrderSchema | None:
-        order = await self.orders_reader.get(self.db, order_id)
-        if order is None:
-            return None
-
-        return OrderSchema(**get_entity_values(order))
+    async def get_order(self, order_id: UUID) -> Order | None:
+        row = await self.get(order_id)
+        return Order(**get_entity_values(row)) if row else None
 
 
-order_book = OrderReader()
+class TradeReader(GenericReader[TradeRow]):
+    """Reads stored trades."""
+
+    model = TradeRow
+
+
+class ContractReader(GenericReader[ContractRow]):
+    """Reads the supported contracts."""
+
+    model = ContractRow

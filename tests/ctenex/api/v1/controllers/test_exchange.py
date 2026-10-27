@@ -15,7 +15,7 @@ from ctenex.domain.enums import (
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.persistence.reader import contracts_reader
+from ctenex.domain.persistence.reader import ContractReader
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
@@ -512,8 +512,8 @@ class TestOrderValidation:
         def fail(*args, **kwargs):
             raise AssertionError("contracts must come from the startup registry")
 
-        monkeypatch.setattr(contracts_reader, "get_by", fail)
-        monkeypatch.setattr(contracts_reader, "get_many", fail)
+        monkeypatch.setattr(ContractReader, "get_by", fail)
+        monkeypatch.setattr(ContractReader, "get_many", fail)
 
         # test
         response = stateless_client.post(self.url, json=self._order_payload())
@@ -531,8 +531,8 @@ class TestOrderValidation:
         def fail(*args, **kwargs):
             raise AssertionError("contracts must come from the startup registry")
 
-        monkeypatch.setattr(contracts_reader, "get_by", fail)
-        monkeypatch.setattr(contracts_reader, "get_many", fail)
+        monkeypatch.setattr(ContractReader, "get_by", fail)
+        monkeypatch.setattr(ContractReader, "get_many", fail)
 
         # test
         response = stateless_client.post(

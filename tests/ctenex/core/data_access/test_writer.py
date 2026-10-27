@@ -4,8 +4,11 @@ import pytest
 
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.enums import OpenOrderStatus
-from ctenex.domain.persistence.reader import orders_reader
-from tests.ctenex.core.data_access.helpers import orders_writer, store_order
+from tests.ctenex.core.data_access.helpers import (
+    orders_reader,
+    orders_writer,
+    store_order,
+)
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
@@ -17,7 +20,7 @@ class TestGenericWriter:
         entity = await store_order("100")
 
         # Validation
-        found = await orders_reader.get(get_async_session, entity.id)
+        found = await orders_reader.get(entity.id)
         assert found is not None
         assert found.price == Decimal("100")
 
@@ -34,8 +37,8 @@ class TestGenericWriter:
             await session.commit()
 
         # Validation
-        updated = await orders_reader.get(get_async_session, target.id)
-        untouched = await orders_reader.get(get_async_session, other.id)
+        updated = await orders_reader.get(target.id)
+        untouched = await orders_reader.get(other.id)
         assert updated is not None and untouched is not None
         assert updated.remaining_quantity == Decimal("4")
         assert updated.status == OpenOrderStatus.PARTIALLY_FILLED
@@ -52,10 +55,8 @@ class TestGenericWriter:
             await session.commit()
 
         # Validation
-        assert await orders_reader.get(get_async_session, entity.id) is None
-        row = await orders_reader.get(
-            get_async_session, entity.id, include_deleted=True
-        )
+        assert await orders_reader.get(entity.id) is None
+        row = await orders_reader.get(entity.id, include_deleted=True)
         assert row is not None
         assert row.is_deleted is True
         assert row.is_active is False

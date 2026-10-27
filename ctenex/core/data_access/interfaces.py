@@ -4,7 +4,6 @@ from typing import Protocol, TypeVar
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_scoped_session
 
-from ctenex.core.db.async_session import AsyncSessionStream
 from ctenex.core.db.base import AbstractBase
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortParams
 
@@ -16,7 +15,6 @@ class IRead(Protocol[Entity]):
 
     async def get(
         self,
-        db: AsyncSessionStream,
         id: uuid.UUID,
         include_deleted: bool = False,
     ) -> Entity | None:
@@ -25,7 +23,6 @@ class IRead(Protocol[Entity]):
 
     async def get_by(
         self,
-        db: AsyncSessionStream,
         filter: BaseFilterParams,
         include_deleted: bool = False,
     ) -> Entity | None:
@@ -34,7 +31,6 @@ class IRead(Protocol[Entity]):
 
     async def get_many(
         self,
-        db: AsyncSessionStream,
         filter: BaseFilterParams | None = None,
         sort: SortParams | None = None,
         limit: int = 10,

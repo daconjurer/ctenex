@@ -4,6 +4,7 @@ from uuid import uuid4
 from ctenex.core.data_access.writer import GenericWriter
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.enums import OrderSide
+from ctenex.domain.persistence.reader import OrderReader
 from ctenex.domain.persistence.tables import OrderRow
 from tests.fixtures.domain import limit_order
 
@@ -15,6 +16,7 @@ class OrdersWriter(GenericWriter[OrderRow]):
 
 
 orders_writer = OrdersWriter()
+orders_reader = OrderReader(get_async_session)
 
 
 async def store_order(price: str = "100", side: OrderSide = OrderSide.BUY) -> OrderRow:

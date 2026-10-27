@@ -8,6 +8,7 @@ from ctenex.api.v1.lifespan import refresh_contracts
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import Commodity, DeliveryPeriod
+from ctenex.domain.persistence.reader import ContractReader
 from ctenex.domain.persistence.tables import ContractRow
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
@@ -22,7 +23,7 @@ class TestRefreshContracts:
         app = FastAPI()
 
         # test
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
 
         # validation
         assert list(app.state.contracts) == [ContractCode.UK_BL_MAR_25]
@@ -33,7 +34,7 @@ class TestRefreshContracts:
     ):
         # setup
         app = FastAPI()
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
         async with get_async_session() as session:
             session.add(
                 ContractRow(
@@ -50,7 +51,7 @@ class TestRefreshContracts:
             await session.commit()
 
         # test
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
 
         # validation
         assert set(app.state.contracts) == {"UK-BL-MAR-25", "UK-BL-APR-25"}

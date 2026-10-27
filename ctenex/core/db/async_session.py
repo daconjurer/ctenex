@@ -149,14 +149,3 @@ async def get_async_session(
     finally:
         if session is not None:
             await session.close()
-
-
-class AsyncSessionStreamProvider:
-    def __init__(self):
-        self.session_stream: AsyncSessionStream = get_async_session
-
-    def __call__(self):
-        return self.session_stream
-
-
-db = AsyncSessionStreamProvider()
