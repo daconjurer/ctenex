@@ -42,6 +42,7 @@ class Place(_Strict):
 
     id: str
     trader: str
+    contract: ContractCode = CONTRACT  # the book the final `expect_book` describes
     side: OrderSide
     type: OrderType = OrderType.LIMIT
     price: Decimal | None = None
@@ -317,7 +318,7 @@ class _ScenarioRunner:
         result = self.engine.add_order(
             Order(
                 id=order_id,
-                contract_id=CONTRACT,
+                contract_id=p.contract,
                 trader_id=_uid(p.trader),
                 side=p.side,
                 type=p.type,

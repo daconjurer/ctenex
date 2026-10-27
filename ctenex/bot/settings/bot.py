@@ -6,6 +6,7 @@ from ctenex.bot.settings.sqlite import SqliteSettings
 
 
 class BotSettings(CommonSettings):
+    contract_id: str = "UK-BL-MAR-25"
     exchange_api: ExchangeAPISettings = ExchangeAPISettings()
     db: SqliteSettings = SqliteSettings()
 

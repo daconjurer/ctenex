@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 
+from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.result import AddOrderResult
@@ -38,6 +39,53 @@ class TestDispatcher:
         # Validation
         assert peak == 1
         assert persisted == [o.id for o in orders]
+
+    async def test_a_slow_cycle_on_one_contract_does_not_block_another(self):
+        # Setup: persisting a UK order waits for the gate, persisting a DE order does not
+        gate = asyncio.Event()
+
+        async def persist(result: AddOrderResult):
+            if result.order.contract_id == ContractCode.UK_BL_MAR_25:
+                await gate.wait()
+
+        dispatcher = _dispatcher(persist)
+        uk = limit_order(
+            uuid4(), OrderSide.BUY, "100", contract=ContractCode.UK_BL_MAR_25
+        )
+        de = limit_order(
+            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+        )
+        blocked = asyncio.create_task(dispatcher.submit(uk))
+        await asyncio.sleep(0)  # the UK cycle is now holding its lock
+
+        # Test
+        await asyncio.wait_for(dispatcher.submit(de), timeout=1)
+
+        # Validation
+        assert not blocked.done()
+        gate.set()
+        await blocked
+
+    async def test_a_halted_contract_leaves_the_others_running(self):
+        # Setup
+        async def persist(result: AddOrderResult):
+            if result.order.contract_id == ContractCode.UK_BL_MAR_25:
+                raise RuntimeError("db down")
+
+        dispatcher = _dispatcher(persist)
+        with pytest.raises(RuntimeError):
+            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+
+        # Test
+        de = limit_order(
+            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+        )
+        placed = await dispatcher.submit(de)
+
+        # Validation
+        assert placed.order.id == de.id
+        with pytest.raises(ContractHaltedError):
+            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
 
     async def test_an_order_matches_the_book_as_persisted_by_the_previous_cycle(self):
         # Setup: two buys race for one resting sell while each cycle awaits its persist

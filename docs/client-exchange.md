@@ -10,6 +10,14 @@ python3 ctenex/exchange_client/cli.py UK-BL-MAR-25 buy limit 5 100.0
 The arguments are the contract, the side, the order type, the quantity and the price.
 The quantity must be a multiple of the contract size and the price a multiple of the tick size, see [Order validation](#order-validation).
 
+The exchange lists three contracts, each with its own book, so an order only ever trades against orders on the same contract:
+
+| Contract | Delivery | Tick size | Contract size |
+| --- | --- | --- | --- |
+| `UK-BL-MAR-25` | monthly, March 2025, GB | 0.01 | 1 |
+| `DE-BL-MAR-25` | monthly, March 2025, DE | 0.05 | 1 |
+| `UK-BL-Q2-25` | quarterly, April to June 2025, GB | 0.01 | 5 |
+
 To list all the orders, do:
 
 ```

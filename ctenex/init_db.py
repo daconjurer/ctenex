@@ -11,7 +11,7 @@ from ctenex.core.db.async_session import (
     create_custom_engine,
     get_async_session,
 )
-from ctenex.domain.persistence.seed import build_contracts
+from ctenex.domain.persistence.seed import build_contracts, build_countries
 from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
@@ -36,9 +36,8 @@ async def init_db(reset: bool = False):
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
 
     async with get_async_session() as session:
-        existing = await session.scalars(select(Country.country_id))
-        if "GB" not in existing.all():
-            session.add(Country(country_id="GB", name="United Kingdom"))
+        existing = set((await session.scalars(select(Country.country_id))).all())
+        session.add_all(c for c in build_countries() if c.country_id not in existing)
         await session.commit()
 
     async with get_async_session() as session:

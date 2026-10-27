@@ -15,7 +15,7 @@ async def main():
     bot = ExchangeBot(
         trader_id=BOT_TRADER_ID,
         base_url=str(settings.exchange_api.base_url),
-        contract_id="UK-BL-MAR-25",
+        contract_id=settings.contract_id,
     )
     try:
         await bot.validate_contract_id()

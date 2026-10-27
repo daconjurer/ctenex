@@ -54,6 +54,8 @@ expect_book: {bids: [], asks: []}
 
 - A step is either `place` or `cancel` (by order id).
   Orders and traders are names; the runner maps them to stable UUIDs and gives each step an increasing `placed_at`, so time priority follows step order.
+- A `place` step can name its `contract` (default `UK-BL-MAR-25`).
+  `expect_book` describes the default contract's book, so a scenario with orders on other contracts checks those through the `status` and `trades` of their steps.
 - `expect` on a step is optional and checks only the keys you give (`status` of the order after the step, and the `trades` it produced, in order).
 - `expect_book` is optional and lists the resting orders per side, best price first and in time order within a price.
 - Write prices and quantities as quoted strings so they stay exact decimals.

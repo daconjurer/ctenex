@@ -20,6 +20,15 @@ async def pg():
     await engine.dispose()
 
 
+@pytest_asyncio.fixture
+async def other_pg():
+    # A second engine, so a lock leaked on a pooled connection of the first is held by
+    # another database session: the same session would be granted its own lock again
+    engine = create_custom_engine(str(get_app_settings().db.uri))
+    yield engine
+    await engine.dispose()
+
+
 class TestContractOwnership:
     async def test_a_second_owner_is_refused_until_the_first_releases(self, pg):
         # Setup
@@ -35,3 +44,22 @@ class TestContractOwnership:
         # Validation
         assert refused.value.contract == CONTRACTS[0]
         await second.release()
+
+    async def test_a_refused_acquire_releases_the_locks_it_already_took(
+        self, pg, other_pg
+    ):
+        # Setup: someone else owns the last contract, so a full acquire fails after
+        # it has already taken the others
+        last = CONTRACTS[-1]
+        holder, refused = ContractOwnership(pg), ContractOwnership(pg)
+        other = ContractOwnership(other_pg)
+        await holder.acquire([last])
+        with pytest.raises(ContractAlreadyOwnedError):
+            await refused.acquire(CONTRACTS)
+
+        # Test
+        await other.acquire(CONTRACTS[:-1])
+
+        # Validation: the earlier contracts were free again, no release was needed
+        await other.release()
+        await holder.release()

@@ -1,0 +1,10 @@
+name: a market order only takes liquidity from its own contract
+description: with nothing resting on its contract a market order is cancelled, even if another contract has a sell it could fill
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: m1, trader: bob, contract: UK-BL-Q2-25, side: buy, type: market, quantity: "5"}
+    expect: {status: cancelled, trades: []}
+expect_book:
+  bids: []
+  asks:
+    - {id: s1, price: "100", remaining: "5"}

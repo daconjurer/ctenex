@@ -29,7 +29,6 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 
-CONTRACT = ContractCode.UK_BL_MAR_25
 TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common
 
 # A narrow price band, so generated orders cross often
@@ -37,6 +36,8 @@ prices = st.integers(min_value=95, max_value=105).map(Decimal)
 quantities = st.integers(min_value=1, max_value=10).map(Decimal)
 traders = st.sampled_from(TRADERS)
 sides = st.sampled_from([OrderSide.BUY, OrderSide.SELL])
+# Several contracts, so orders on one must never touch the book of another
+contracts = st.sampled_from(list(ContractCode))
 
 
 def remaining(order: Order) -> Decimal:
@@ -60,10 +61,12 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     # Operations
 
-    def _place(self, side: OrderSide, order_type: OrderType, price, quantity, trader):
+    def _place(
+        self, contract, side: OrderSide, order_type: OrderType, price, quantity, trader
+    ):
         order = Order(
             id=uuid4(),
-            contract_id=CONTRACT,
+            contract_id=contract,
             trader_id=trader,
             side=side,
             type=order_type,
@@ -80,31 +83,39 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         self._check_remainder(order)
         self.trades.extend(trades)
 
-    @rule(side=sides, price=prices, quantity=quantities, trader=traders)
-    def place_limit(self, side, price, quantity, trader):
-        self._place(side, OrderType.LIMIT, price, quantity, trader)
+    @rule(
+        contract=contracts,
+        side=sides,
+        price=prices,
+        quantity=quantities,
+        trader=traders,
+    )
+    def place_limit(self, contract, side, price, quantity, trader):
+        self._place(contract, side, OrderType.LIMIT, price, quantity, trader)
 
-    @rule(side=sides, quantity=quantities, trader=traders)
-    def place_market(self, side, quantity, trader):
-        self._place(side, OrderType.MARKET, None, quantity, trader)
+    @rule(contract=contracts, side=sides, quantity=quantities, trader=traders)
+    def place_market(self, contract, side, quantity, trader):
+        self._place(contract, side, OrderType.MARKET, None, quantity, trader)
 
     @precondition(lambda self: self.orders)
     @rule(data=st.data())
     def cancel(self, data):
         order = data.draw(st.sampled_from(list(self.orders.values())))
-        was_resting = order.id in self._book().orders_by_id
+        was_resting = order.id in self._book(order.contract_id).orders_by_id
 
         cancelled = self.engine.cancel_order(order.id)
 
         # Only a resting order can be cancelled
         assert (cancelled is not None) == was_resting
-        assert order.id not in self._book().orders_by_id
+        assert order.id not in self._book(order.contract_id).orders_by_id
 
     # Operation postconditions
 
     def _check_trades(self, incoming: Order, trades: list[Trade]):
         for t in trades:
             buy, sell = self.orders[t.buy_order_id], self.orders[t.sell_order_id]
+            assert buy.contract_id == sell.contract_id == incoming.contract_id
+            assert t.contract_id == incoming.contract_id, "a trade crossed contracts"
             assert buy.trader_id != sell.trader_id, "a trader traded with themselves"
             assert t.quantity > 0
             # Each side's limit price is respected, and the price is the resting one
@@ -135,7 +146,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
             assert resting_keys == sorted(resting_keys, key=lambda k: (-k[0], k[1]))
 
     def _check_remainder(self, order: Order):
-        book = self._book()
+        book = self._book(order.contract_id)
         if remaining(order) == 0:
             assert order.status == ProcessedOrderStatus.FILLED
             return
@@ -166,18 +177,21 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     def _next_counterparty(self, order: Order) -> Order | None:
         """The first resting order on the other side, as the book stands now."""
-        book = self._book()
+        book = self._book(order.contract_id)
         if order.side == OrderSide.BUY:
             return book.ask_queues[next(iter(book.asks))][0] if book.asks else None
         return book.bid_queues[-next(iter(book.bids))][0] if book.bids else None
 
     # State invariants, checked after every step
 
-    def _book(self):
-        return self.engine.order_books[CONTRACT]
+    def _book(self, contract: ContractCode):
+        return self.engine.order_books[contract]
 
-    def _resting(self) -> list[Order]:
-        book = self._book()
+    def _books(self):
+        return [self._book(contract) for contract in ContractCode]
+
+    @staticmethod
+    def _resting(book) -> list[Order]:
         return [
             o for q in (*book.bid_queues.values(), *book.ask_queues.values()) for o in q
         ]
@@ -198,31 +212,36 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     @invariant()
     def only_live_orders_rest_and_the_indexes_agree(self):
-        book = self._book()
-        resting = self._resting()
-        assert {o.id for o in resting} == set(book.orders_by_id)
-        assert len(resting) == len(book.orders_by_id)
-        for o in resting:
-            assert o.type == OrderType.LIMIT
-            assert remaining(o) > 0
-            assert o.status in (OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED)
-        assert set(book.bid_queues) == {-k for k in book.bids}
-        assert set(book.ask_queues) == set(book.asks)
-        assert all(book.bid_queues.values()) and all(book.ask_queues.values())
+        for contract in ContractCode:
+            book = self._book(contract)
+            resting = self._resting(book)
+            assert {o.id for o in resting} == set(book.orders_by_id)
+            assert len(resting) == len(book.orders_by_id)
+            for o in resting:
+                assert o.contract_id == contract, "an order rests in another book"
+                assert o.type == OrderType.LIMIT
+                assert remaining(o) > 0
+                assert o.status in (
+                    OpenOrderStatus.OPEN,
+                    OpenOrderStatus.PARTIALLY_FILLED,
+                )
+            assert set(book.bid_queues) == {-k for k in book.bids}
+            assert set(book.ask_queues) == set(book.asks)
+            assert all(book.bid_queues.values()) and all(book.ask_queues.values())
 
     @invariant()
     def orders_rest_in_arrival_order_within_a_price(self):
-        book = self._book()
-        for queue in (*book.bid_queues.values(), *book.ask_queues.values()):
-            seqs = [self.sequence[o.id] for o in queue]
-            assert seqs == sorted(seqs)
+        for book in self._books():
+            for queue in (*book.bid_queues.values(), *book.ask_queues.values()):
+                seqs = [self.sequence[o.id] for o in queue]
+                assert seqs == sorted(seqs)
 
     @invariant()
     def the_book_is_never_crossed(self):
         # Self-trade prevention cancels the incoming order, so no bid meets an ask
-        book = self._book()
-        if book.bids and book.asks:
-            assert -next(iter(book.bids)) < next(iter(book.asks))
+        for book in self._books():
+            if book.bids and book.asks:
+                assert -next(iter(book.bids)) < next(iter(book.asks))
 
 
 TestMatchingEngineProperties = MatchingEngineMachine.TestCase

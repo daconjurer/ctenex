@@ -20,14 +20,21 @@ from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
+from ctenex.domain.persistence.seed import build_contracts, build_countries
 from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
 
-def limit_order(trader_id: UUID, side: OrderSide, price: str, quantity: str = "10"):
+def limit_order(
+    trader_id: UUID,
+    side: OrderSide,
+    price: str,
+    quantity: str = "10",
+    contract: ContractCode = ContractCode.UK_BL_MAR_25,
+):
     return Order(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=contract,
         trader_id=trader_id,
         side=side,
         type=OrderType.LIMIT,
@@ -37,10 +44,15 @@ def limit_order(trader_id: UUID, side: OrderSide, price: str, quantity: str = "1
     )
 
 
-def market_order(trader_id: UUID, side: OrderSide, quantity: str = "10"):
+def market_order(
+    trader_id: UUID,
+    side: OrderSide,
+    quantity: str = "10",
+    contract: ContractCode = ContractCode.UK_BL_MAR_25,
+):
     return Order(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=contract,
         trader_id=trader_id,
         side=side,
         type=OrderType.MARKET,
@@ -167,6 +179,26 @@ async def supported_contract_gb(setup_and_teardown_db):
 
     await engine.dispose()
     return supported_contract
+
+
+@pytest_asyncio.fixture
+async def supported_contracts(setup_and_teardown_db):
+    """Every contract the exchange lists, with its country, as `init_db` seeds them."""
+    engine = create_custom_engine(str(get_app_settings().db.uri))
+    session_factory = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+    )
+
+    async with session_factory() as session:
+        session.add_all(build_countries())
+        await session.commit()
+    async with session_factory() as session:
+        session.add_all(build_contracts())
+        await session.commit()
+
+    await engine.dispose()
 
 
 # Route testing
