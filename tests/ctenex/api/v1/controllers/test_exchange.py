@@ -680,7 +680,7 @@ class TestOrderLifecycle:
         async def failing_persist(_):
             raise ConnectionError("database is down")
 
-        stateless_client.app.state.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
+        stateless_client.app.state.exchange.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
         with pytest.raises(ConnectionError):
             self._place(stateless_client, OrderSide.BUY)
 

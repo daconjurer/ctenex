@@ -3,6 +3,7 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
+from ctenex.api.v1.service import ExchangeService
 from ctenex.core.db.async_session import db_connection, get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.dispatcher import Dispatcher
@@ -37,7 +38,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
     engine = MatchingEngine()
     engine.start()
     persistence = PostgresPersistence(db_connection.get_session_factory())
-    app.state.dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+    dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+    app.state.exchange = ExchangeService(dispatcher)
     yield
     engine.stop()
     await ownership.release()
