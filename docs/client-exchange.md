@@ -12,11 +12,15 @@ The quantity must be a multiple of the contract size and the price a multiple of
 
 The exchange lists three contracts, each with its own book, so an order only ever trades against orders on the same contract:
 
-| Contract | Delivery | Tick size | Contract size |
-| --- | --- | --- | --- |
-| `UK-BL-MAR-25` | monthly, March 2025, GB | 0.01 | 1 |
-| `DE-BL-MAR-25` | monthly, March 2025, DE | 0.05 | 1 |
-| `UK-BL-Q2-25` | quarterly, April to June 2025, GB | 0.01 | 5 |
+| Contract | Delivery | Tick size | Contract size | Quantity unit | Currency |
+| --- | --- | --- | --- | --- | --- |
+| `UK-BL-MAR-25` | monthly, March 2025, GB | 0.01 | 1 | MW | GBP |
+| `DE-BL-MAR-25` | monthly, March 2025, DE | 0.05 | 1 | MW | EUR |
+| `UK-BL-Q2-25` | quarterly, April to June 2025, GB | 0.01 | 5 | MW | GBP |
+
+The contract size is the lot: quantities are whole multiples of it, in the contract's quantity unit.
+Prices are in the contract's currency, per MWh for power.
+`GET /supported-contracts` returns the unit and the currency of each contract.
 
 To list all the orders, do:
 

@@ -96,6 +96,8 @@ class ContractRow(AbstractBase):
         nullable=False,
     )
     location: Mapped[str] = mapped_column(ForeignKey("metadata.countries.country_id"))
+    quantity_unit: Mapped[str] = mapped_column(ForeignKey("metadata.units.unit_id"))
+    currency: Mapped[str] = mapped_column(ForeignKey("metadata.currencies.currency_id"))
 
 
 class Country(AbstractBase):
@@ -103,6 +105,34 @@ class Country(AbstractBase):
     __table_args__ = {"schema": "metadata"}
 
     country_id: Mapped[str] = mapped_column(
+        type_=String,
+        unique=True,
+    )
+    name: Mapped[str] = mapped_column(
+        type_=String,
+        nullable=False,
+    )
+
+
+class Unit(AbstractBase):
+    __tablename__ = "units"
+    __table_args__ = {"schema": "metadata"}
+
+    unit_id: Mapped[str] = mapped_column(
+        type_=String,
+        unique=True,
+    )
+    name: Mapped[str] = mapped_column(
+        type_=String,
+        nullable=False,
+    )
+
+
+class Currency(AbstractBase):
+    __tablename__ = "currencies"
+    __table_args__ = {"schema": "metadata"}
+
+    currency_id: Mapped[str] = mapped_column(
         type_=String,
         unique=True,
     )

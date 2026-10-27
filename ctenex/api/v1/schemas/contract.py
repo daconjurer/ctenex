@@ -13,3 +13,5 @@ class ContractGetResponse(BaseModel):
     tick_size: Decimal
     contract_size: Decimal
     location: str
+    quantity_unit: str
+    currency: str

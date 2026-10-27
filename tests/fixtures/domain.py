@@ -20,7 +20,12 @@ from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
-from ctenex.domain.persistence.seed import build_contracts, build_countries
+from ctenex.domain.persistence.seed import (
+    build_contracts,
+    build_countries,
+    build_currencies,
+    build_units,
+)
 from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
@@ -158,6 +163,7 @@ async def supported_contract_gb(setup_and_teardown_db):
                 name="United Kingdom",
             )
         )
+        session.add_all([*build_units(), *build_currencies()])
         await session.commit()
 
     supported_contract = ContractRow(
@@ -167,6 +173,8 @@ async def supported_contract_gb(setup_and_teardown_db):
         delivery_period=DeliveryPeriod.HOURLY,
         contract_size=Decimal("1.0"),
         location="GB",
+        quantity_unit="MW",
+        currency="GBP",
         start_date=datetime(2025, 3, 1),
         end_date=datetime(2025, 3, 2),
         tick_size=Decimal("0.01"),
@@ -192,7 +200,7 @@ async def supported_contracts(setup_and_teardown_db):
     )
 
     async with session_factory() as session:
-        session.add_all(build_countries())
+        session.add_all([*build_countries(), *build_units(), *build_currencies()])
         await session.commit()
     async with session_factory() as session:
         session.add_all(build_contracts())

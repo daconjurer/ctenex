@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import Commodity, DeliveryPeriod
-from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
 
 
 def build_countries() -> list[Country]:
@@ -11,6 +11,19 @@ def build_countries() -> list[Country]:
     return [
         Country(country_id="GB", name="United Kingdom"),
         Country(country_id="DE", name="Germany"),
+    ]
+
+
+def build_units() -> list[Unit]:
+    """Fresh (transient) entities for every unit a contract's quantity is in."""
+    return [Unit(unit_id="MW", name="Megawatt")]
+
+
+def build_currencies() -> list[Currency]:
+    """Fresh (transient) entities for every currency a contract's price is in."""
+    return [
+        Currency(currency_id="GBP", name="Pound sterling"),
+        Currency(currency_id="EUR", name="Euro"),
     ]
 
 
@@ -28,6 +41,8 @@ def build_contracts() -> list[ContractRow]:
             tick_size=Decimal("0.01"),
             contract_size=Decimal("1"),
             location="GB",
+            quantity_unit="MW",
+            currency="GBP",
             commodity=Commodity.POWER,
             delivery_period=DeliveryPeriod.MONTHLY,
             start_date=datetime(2025, 3, 1),
@@ -38,6 +53,8 @@ def build_contracts() -> list[ContractRow]:
             tick_size=Decimal("0.05"),
             contract_size=Decimal("1"),
             location="DE",
+            quantity_unit="MW",
+            currency="EUR",
             commodity=Commodity.POWER,
             delivery_period=DeliveryPeriod.MONTHLY,
             start_date=datetime(2025, 3, 1),
@@ -48,6 +65,8 @@ def build_contracts() -> list[ContractRow]:
             tick_size=Decimal("0.01"),
             contract_size=Decimal("5"),
             location="GB",
+            quantity_unit="MW",
+            currency="GBP",
             commodity=Commodity.POWER,
             delivery_period=DeliveryPeriod.QUARTERLY,
             start_date=datetime(2025, 4, 1),

@@ -44,6 +44,8 @@ class TestRefreshContracts:
                     contract_size=Decimal("1"),
                     tick_size=Decimal("0.01"),
                     location="GB",
+                    quantity_unit="MW",
+                    currency="GBP",
                     start_date=datetime(2025, 4, 1),
                     end_date=datetime(2025, 4, 30),
                 )

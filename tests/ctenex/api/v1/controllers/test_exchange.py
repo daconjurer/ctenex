@@ -453,6 +453,8 @@ class TestContractsController:
         assert response.json()[0]["commodity"] == Commodity.POWER
         assert response.json()[0]["delivery_period"] == DeliveryPeriod.HOURLY
         assert response.json()[0]["location"] == "GB"
+        assert response.json()[0]["quantity_unit"] == "MW"
+        assert response.json()[0]["currency"] == "GBP"
         assert response.json()[0]["contract_size"] == "1.00"
         assert response.json()[0]["tick_size"] == "0.01"
         assert response.json()[0]["start_date"] == "2025-03-01T00:00:00"

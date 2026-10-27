@@ -40,6 +40,18 @@ async def is_nullable(engine: AsyncEngine, schema: str, table: str) -> bool:
     return value == "YES"
 
 
+INSERT_COUNTRY = (
+    "INSERT INTO metadata.countries (id, country_id, name, is_deleted, is_active) "
+    "VALUES (gen_random_uuid(), :id, :id, false, true)"
+)
+INSERT_CONTRACT = (
+    "INSERT INTO metadata.contracts (id, contract_id, commodity, delivery_period, "
+    "start_date, end_date, tick_size, contract_size, location, is_deleted, is_active) "
+    "VALUES (gen_random_uuid(), :id, 'power', 'monthly', now(), now(), 0.01, 1, "
+    ":country, false, true)"
+)
+
+
 class TestMigrations:
     async def test_head_matches_the_models(self, engine: AsyncEngine):
         # setup
@@ -79,3 +91,43 @@ class TestMigrations:
 
         # validation
         assert await is_nullable(engine, "book", "orders")
+
+    async def test_contracts_are_backfilled_with_a_unit_and_a_currency(
+        self, engine: AsyncEngine
+    ):
+        # setup: contracts as the second revision left them
+        await run(command.upgrade, "0002")
+        async with engine.begin() as conn:
+            for country in ("GB", "DE"):
+                await conn.execute(text(INSERT_COUNTRY), {"id": country})
+                await conn.execute(
+                    text(INSERT_CONTRACT), {"id": f"C-{country}", "country": country}
+                )
+
+        # test
+        await run(command.upgrade, "head")
+
+        # validation
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text(
+                        "SELECT location, quantity_unit, currency "
+                        "FROM metadata.contracts ORDER BY location"
+                    )
+                )
+            ).all()
+        assert [tuple(r) for r in rows] == [("DE", "MW", "EUR"), ("GB", "MW", "GBP")]
+
+    async def test_a_contract_in_an_unknown_location_stops_the_migration(
+        self, engine: AsyncEngine
+    ):
+        # setup
+        await run(command.upgrade, "0002")
+        async with engine.begin() as conn:
+            await conn.execute(text(INSERT_COUNTRY), {"id": "FR"})
+            await conn.execute(text(INSERT_CONTRACT), {"id": "C-FR", "country": "FR"})
+
+        # test and validation: no currency is guessed
+        with pytest.raises(Exception):
+            await run(command.upgrade, "head")

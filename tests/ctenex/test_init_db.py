@@ -5,11 +5,17 @@ from sqlalchemy import func, select
 
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.persistence.seed import build_contracts, build_countries
-from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.domain.persistence.seed import (
+    build_contracts,
+    build_countries,
+    build_currencies,
+    build_units,
+)
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
 from ctenex.init_db import init_db
 
 COUNTRIES, CONTRACTS = len(build_countries()), len(build_contracts())
+UNITS, CURRENCIES = len(build_units()), len(build_currencies())
 
 pytestmark = pytest.mark.usefixtures("empty_db")
 
@@ -27,6 +33,8 @@ class TestInitDb:
         # validation
         assert await count(Country) == COUNTRIES
         assert await count(ContractRow) == CONTRACTS
+        assert await count(Unit) == UNITS
+        assert await count(Currency) == CURRENCIES
 
     async def test_second_run_adds_no_duplicates(self):
         # setup
