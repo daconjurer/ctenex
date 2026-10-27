@@ -655,3 +655,47 @@ class TestOrderLifecycle:
         assert trades[0]["buy_order_id"] == buy["id"]
         assert trades[0]["sell_order_id"] == sell["id"]
         assert Decimal(trades[0]["quantity"]) == Decimal("10")
+
+    # Self-trade prevention and failure handling, through the dispatcher
+
+    def test_an_order_reaching_the_traders_own_order_is_cancelled(
+        self, stateless_client: TestClient
+    ):
+        # setup
+        own = self._place(stateless_client, OrderSide.SELL)
+
+        # test
+        incoming = self._place(stateless_client, OrderSide.BUY)
+
+        # validation
+        assert incoming["status"] == ProcessedOrderStatus.CANCELLED
+        assert incoming["trades"] == []
+        resting = stateless_client.get(f"/orders/{own['id']}").json()
+        assert resting["status"] == OpenOrderStatus.OPEN
+
+    def test_a_halted_contract_refuses_writes_with_a_503(
+        self, stateless_client: TestClient
+    ):
+        # setup: the next persist fails, as a database outage would make it
+        async def failing_persist(_):
+            raise ConnectionError("database is down")
+
+        stateless_client.app.state.exchange.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
+        with pytest.raises(ConnectionError):
+            self._place(stateless_client, OrderSide.BUY)
+
+        # test
+        response = stateless_client.post(
+            "/orders",
+            json={
+                "contract_id": ContractCode.UK_BL_MAR_25,
+                "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+                "side": OrderSide.BUY,
+                "type": OrderType.LIMIT,
+                "price": "100.00",
+                "quantity": "10",
+            },
+        )
+
+        # validation
+        assert response.status_code == 503

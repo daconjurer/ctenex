@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import Body, Request
 
+from ctenex.api.v1.service import ExchangeService
 from ctenex.domain.order_book.order.schemas import OrderAddRequest
 from ctenex.domain.order_book.order.validation import validate_order
 
@@ -17,3 +18,8 @@ def validated_order(
     """
     validate_order(body, request.app.state.contracts.get(body.contract_id))
     return body
+
+
+def get_exchange(request: Request) -> ExchangeService:
+    """The stateless API's operations, built once by the lifespan."""
+    return request.app.state.exchange

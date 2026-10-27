@@ -53,3 +53,19 @@ class TestRefreshContracts:
 
         # validation
         assert set(app.state.contracts) == {"UK-BL-MAR-25", "UK-BL-APR-25"}
+
+
+class TestOwnership:
+    def test_a_second_stateless_app_cannot_serve_the_same_contracts(self):
+        # setup
+        from fastapi.testclient import TestClient
+
+        from ctenex.api.app_factory import create_app
+        from ctenex.api.v1.lifespan import lifespan
+        from ctenex.domain.engine.ownership import ContractAlreadyOwnedError
+
+        with TestClient(create_app(routers=[], lifespan=lifespan)):
+            # test
+            with pytest.raises(ContractAlreadyOwnedError):
+                with TestClient(create_app(routers=[], lifespan=lifespan)):
+                    pass

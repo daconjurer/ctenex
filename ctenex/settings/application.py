@@ -13,9 +13,8 @@ class AppSettings(CommonSettings):
 
     environment: str = Field(validation_alias="ENVIRONMENT", default="dev")
 
-    # The stateless (Postgres-backed) matching path still has known correctness
-    # bugs (see planning/technical-correctness-fixes). It stays unmounted unless
-    # explicitly enabled.
+    # The stateless (Postgres-backed) API is opt-in: it takes the contracts' ownership
+    # locks in Postgres and needs the migrated schema.
     enable_stateless_api: bool = Field(
         validation_alias="ENABLE_STATELESS_API",
         default=False,
