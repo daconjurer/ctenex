@@ -7,13 +7,13 @@ import pytest
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.entities import (
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.order_book.order.model import Order
 from tests.fixtures.domain import limit_order
 
 

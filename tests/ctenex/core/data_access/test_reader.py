@@ -5,12 +5,11 @@ import pytest
 
 from ctenex.core.db.async_session import get_async_session
 from ctenex.core.utils.filter_sort import SortOrder, SortParams
-from ctenex.domain.entities import Order, OrderSide
+from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
-from ctenex.domain.order_book.order.filter_params import OrderFilterParams
-from ctenex.domain.order_book.order.reader import orders_reader
-from ctenex.domain.order_book.order.writer import orders_writer
-from tests.ctenex.core.data_access.helpers import prices, store_order
+from ctenex.domain.persistence.reader import OrderFilterParams, orders_reader
+from ctenex.domain.persistence.tables import OrderRow
+from tests.ctenex.core.data_access.helpers import orders_writer, prices, store_order
 from tests.fixtures.domain import limit_order
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
@@ -18,10 +17,10 @@ pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestSoftDeleteFiltering:
-    async def _store(self, *, deleted: bool) -> Order:
+    async def _store(self, *, deleted: bool) -> OrderRow:
         schema = limit_order(uuid4(), OrderSide.BUY, "100")
         schema.remaining_quantity = schema.quantity
-        entity = Order(**schema.model_dump())
+        entity = OrderRow(**schema.model_dump())
         async with get_async_session() as session:
             await orders_writer.create(session, entity)
             await session.commit()

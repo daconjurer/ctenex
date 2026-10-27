@@ -100,10 +100,20 @@ A database created before Alembic was introduced has no migration history, so it
 ### Changing the schema
 
 Schema changes are Alembic migrations in `alembic/versions/`, applied with `alembic upgrade head`.
-After changing a model, generate the migration against a database at the previous head, then review it:
+After changing a table in `ctenex/domain/persistence/tables.py`, generate the migration against a database at the previous head, then review it:
 
 ```
 uv run alembic revision --autogenerate -m "describe the change"
 ```
 
 `tests/ctenex/test_migrations.py` fails when the migrations and the models disagree, and checks that the schema can be downgraded to empty and migrated again.
+
+### Where code lives
+
+- `ctenex/domain/engine/` is the matching engine: models, the price-level book, the dispatcher.
+  It is pure and in memory, and never imports SQLAlchemy, the API or `persistence/`.
+- `ctenex/domain/persistence/` is everything that talks to Postgres: the tables (`OrderRow`, `TradeRow`, `ContractRow`), the writer, the readers and contract ownership.
+- `ctenex/api/v1/` holds the request and response schemas, the service the controllers call, and the controllers.
+- "Order book" means the price-level book in `engine/order_book/`, and nothing else.
+
+`tests/ctenex/test_architecture.py` enforces the first rule, and that only `persistence/`, `init_db.py` and Alembic import the table classes.

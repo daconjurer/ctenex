@@ -11,9 +11,10 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
+from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import Order, OrderSide, OrderType, Trade
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
+from ctenex.domain.enums import OrderSide, OrderType
+from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.settings.application import get_app_settings
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db", "supported_contract_gb")
@@ -40,9 +41,11 @@ def _stored() -> tuple[int, int]:
         engine = create_async_engine(str(get_app_settings().db.uri), poolclass=NullPool)
         async with engine.connect() as conn:
             filled = await conn.scalar(
-                select(func.count()).select_from(Order).where(Order.status == "filled")
+                select(func.count())
+                .select_from(OrderRow)
+                .where(OrderRow.status == "filled")
             )
-            trades = await conn.scalar(select(func.count()).select_from(Trade))
+            trades = await conn.scalar(select(func.count()).select_from(TradeRow))
         await engine.dispose()
         return filled or 0, trades or 0
 

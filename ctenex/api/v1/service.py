@@ -1,22 +1,24 @@
 from uuid import UUID
 
-from ctenex.core.db.async_session import AsyncSessionStream
-from ctenex.core.db.utils import get_entity_values
-from ctenex.core.utils.filter_sort import SortParams
-from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.entities import OrderSide
-from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
-from ctenex.domain.order_book.model import OrderBook
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.order.reader import OrderFilter
-from ctenex.domain.order_book.order.schemas import (
+from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
-from ctenex.domain.order_book.trade.filter_params import TradeFilterParams
-from ctenex.domain.order_book.trade.reader import TradesReader
-from ctenex.domain.order_book.trade.schemas import TradeResponse
+from ctenex.api.v1.schemas.trade import TradeResponse
+from ctenex.core.db.async_session import AsyncSessionStream
+from ctenex.core.db.utils import get_entity_values
+from ctenex.core.utils.filter_sort import SortParams
+from ctenex.domain.engine.dispatcher import Dispatcher
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import OrderSide
+from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
+from ctenex.domain.persistence.reader import (
+    OrderFilter,
+    OrderReader,
+    TradeFilterParams,
+    TradesReader,
+)
 
 
 def _order_response(order: Order) -> OrderGetResponse:
@@ -30,7 +32,9 @@ class ExchangeService:
     translate HTTP into these calls.
     """
 
-    def __init__(self, dispatcher: Dispatcher, orders: OrderBook, trades: TradesReader):
+    def __init__(
+        self, dispatcher: Dispatcher, orders: OrderReader, trades: TradesReader
+    ):
         self.dispatcher = dispatcher
         self.orders = orders
         self.trades = trades

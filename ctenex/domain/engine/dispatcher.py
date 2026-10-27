@@ -7,8 +7,8 @@ from loguru import logger
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import Order
 from ctenex.domain.engine.result import AddOrderResult
-from ctenex.domain.order_book.order.model import Order
 
 Persist = Callable[[AddOrderResult], Awaitable[None]]
 PersistCancel = Callable[[Order], Awaitable[None]]

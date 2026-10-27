@@ -6,11 +6,8 @@ import httpx
 import yaml
 from loguru import logger
 
+from ctenex.api.v1.schemas.order import OrderAddRequest, OrderAddResponse
 from ctenex.bot.order_generation.models import OrderGeneratorInput
-from ctenex.domain.order_book.order.schemas import (
-    OrderAddRequest,
-    OrderAddResponse,
-)
 
 BASE_SCENARIO_PATH = Path(__file__).parent / "scenarios"
 

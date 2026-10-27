@@ -8,11 +8,9 @@ from ctenex.core.db.async_session import db_connection, get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.ownership import ContractOwnership
-from ctenex.domain.engine.persistence import PostgresPersistence
-from ctenex.domain.order_book.contract.reader import contracts_reader
-from ctenex.domain.order_book.model import order_book
-from ctenex.domain.order_book.trade.reader import trades_reader
+from ctenex.domain.persistence.ownership import ContractOwnership
+from ctenex.domain.persistence.reader import contracts_reader, order_book, trades_reader
+from ctenex.domain.persistence.writer import PostgresPersistence
 
 
 async def refresh_contracts(app: FastAPI) -> None:

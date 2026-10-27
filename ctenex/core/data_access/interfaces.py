@@ -5,8 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_scoped_session
 
 from ctenex.core.db.async_session import AsyncSessionStream
+from ctenex.core.db.base import AbstractBase
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortParams
-from ctenex.domain.entities import AbstractBase
 
 Entity = TypeVar("Entity", bound=AbstractBase)
 

@@ -21,14 +21,13 @@ from loguru import logger
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.entities import (
+from ctenex.domain.engine.models import Order, Trade
+from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.trade.model import Trade
 
 CONTRACT = ContractCode.UK_BL_MAR_25
 TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common

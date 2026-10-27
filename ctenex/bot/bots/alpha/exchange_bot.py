@@ -8,12 +8,12 @@ from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy import text
 
-from ctenex.bot.db.async_session import AsyncSessionStream, db
-from ctenex.domain.order_book.order.schemas import (
+from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
+from ctenex.bot.db.async_session import AsyncSessionStream, db
 from ctenex.utils.contracts import validate_contract_id
 
 

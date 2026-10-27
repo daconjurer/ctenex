@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from ctenex.domain.order_book.trade.model import Trade
+from ctenex.domain.engine.models import Trade
 
 
 class TestTrade:

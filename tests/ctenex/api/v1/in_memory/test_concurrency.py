@@ -6,9 +6,9 @@ from uuid import uuid4
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
+from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import OrderSide, OrderType
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
+from ctenex.domain.enums import OrderSide, OrderType
 
 RESTING = 200
 CLIENTS = 8

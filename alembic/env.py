@@ -6,7 +6,9 @@ from sqlalchemy.pool import NullPool
 
 from alembic import context
 from ctenex.core.db.base import Base
-from ctenex.domain import entities  # noqa: F401  (registers the tables on Base.metadata)
+from ctenex.domain.persistence import (
+    tables,  # noqa: F401  (registers the tables on Base.metadata)
+)
 from ctenex.settings.application import get_app_settings
 
 

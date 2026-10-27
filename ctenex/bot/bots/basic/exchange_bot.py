@@ -6,13 +6,13 @@ from uuid import UUID
 import httpx
 from loguru import logger
 
-from ctenex.bot.bots.basic.market_maker.orders_generator import BasicOrdersGenerator
-from ctenex.domain.entities import OrderSide, OrderType
-from ctenex.domain.order_book.order.schemas import (
+from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
+from ctenex.bot.bots.basic.market_maker.orders_generator import BasicOrdersGenerator
+from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.settings.application import get_app_settings
 from ctenex.utils.contracts import validate_contract_id
 

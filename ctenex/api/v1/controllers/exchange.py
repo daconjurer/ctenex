@@ -5,20 +5,22 @@ from fastapi import APIRouter, Depends
 
 from ctenex.api.middlewares.filter_sort import parse_sorting
 from ctenex.api.v1.dependencies import get_exchange, validated_order
-from ctenex.api.v1.service import ExchangeService
-from ctenex.core.db.async_session import AsyncSessionStream, db
-from ctenex.core.db.utils import get_entity_values
-from ctenex.core.utils.filter_sort import SortParams
-from ctenex.domain.order_book.contract.reader import contracts_reader
-from ctenex.domain.order_book.contract.schemas import ContractGetResponse
-from ctenex.domain.order_book.model import OrderSortOptions
-from ctenex.domain.order_book.order.reader import OrderFilter
-from ctenex.domain.order_book.order.schemas import (
+from ctenex.api.v1.schemas.contract import ContractGetResponse
+from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
-from ctenex.domain.order_book.trade.schemas import TradeResponse
+from ctenex.api.v1.schemas.trade import TradeResponse
+from ctenex.api.v1.service import ExchangeService
+from ctenex.core.db.async_session import AsyncSessionStream, db
+from ctenex.core.db.utils import get_entity_values
+from ctenex.core.utils.filter_sort import SortParams
+from ctenex.domain.persistence.reader import (
+    OrderFilter,
+    OrderSortOptions,
+    contracts_reader,
+)
 
 router = APIRouter(tags=["exchange"])
 

@@ -2,13 +2,13 @@ import warnings
 
 import pytest
 
-from ctenex.domain.entities import (
+from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.order_book.order.filter_params import OrderFilterParams
+from ctenex.domain.persistence.reader import OrderFilterParams
 
 
 @pytest.mark.parametrize(

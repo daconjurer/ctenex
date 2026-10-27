@@ -1,12 +1,25 @@
-from ctenex.domain.entities import Contract, OrderType
+from decimal import Decimal
+from typing import Protocol
+
+from ctenex.api.v1.schemas.order import OrderAddRequest
+from ctenex.domain.enums import OrderType
 from ctenex.domain.exceptions import CoreException
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
 
 
 class OrderValidationError(CoreException): ...
 
 
-def validate_order(request: OrderAddRequest, contract: Contract | None) -> None:
+class ContractRules(Protocol):
+    """The part of a contract that orders are checked against."""
+
+    @property
+    def tick_size(self) -> Decimal: ...
+
+    @property
+    def contract_size(self) -> Decimal: ...
+
+
+def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> None:
     """Validate an order against its contract (`None` means the contract is unknown)."""
     if contract is None:
         raise OrderValidationError(f"Unknown contract: {request.contract_id}")

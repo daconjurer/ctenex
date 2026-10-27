@@ -3,8 +3,8 @@ from uuid import UUID
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.entities import OrderSide, OrderType
-from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import OrderSide, OrderType
 
 
 def example_match():

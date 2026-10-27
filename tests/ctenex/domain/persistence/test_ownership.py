@@ -3,7 +3,10 @@ import pytest_asyncio
 
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.engine.ownership import ContractAlreadyOwnedError, ContractOwnership
+from ctenex.domain.persistence.ownership import (
+    ContractAlreadyOwnedError,
+    ContractOwnership,
+)
 from ctenex.settings.application import get_app_settings
 
 CONTRACTS = list(ContractCode)

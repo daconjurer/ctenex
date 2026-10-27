@@ -3,10 +3,9 @@ from decimal import Decimal
 import pytest
 
 from ctenex.core.db.async_session import get_async_session
-from ctenex.domain.entities import OpenOrderStatus
-from ctenex.domain.order_book.order.reader import orders_reader
-from ctenex.domain.order_book.order.writer import orders_writer
-from tests.ctenex.core.data_access.helpers import store_order
+from ctenex.domain.enums import OpenOrderStatus
+from ctenex.domain.persistence.reader import orders_reader
+from tests.ctenex.core.data_access.helpers import orders_writer, store_order
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 

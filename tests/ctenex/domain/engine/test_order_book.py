@@ -5,9 +5,9 @@ from uuid import UUID, uuid4
 import pytest
 
 from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.models import Order
 from ctenex.domain.engine.order_book.model import OrderBook
-from ctenex.domain.entities import OrderSide, OrderType, ProcessedOrderStatus
-from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.enums import OrderSide, OrderType, ProcessedOrderStatus
 
 
 @pytest.fixture

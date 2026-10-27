@@ -1,8 +1,8 @@
 from datetime import datetime
 from decimal import Decimal
 
-from ctenex.domain.entities import Commodity, DeliveryPeriod
-from ctenex.domain.order_book.contract.model import Contract
+from ctenex.domain.engine.models import Contract
+from ctenex.domain.enums import Commodity, DeliveryPeriod
 
 
 class TestContract:

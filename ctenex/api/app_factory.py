@@ -4,9 +4,9 @@ from fastapi.responses import JSONResponse
 from starlette.types import StatefulLifespan
 
 from ctenex import __version__
+from ctenex.api.v1.validation import OrderValidationError
 from ctenex.domain.engine.dispatcher import ContractHaltedError
 from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
-from ctenex.domain.order_book.order.validation import OrderValidationError
 from ctenex.settings.application import get_app_settings
 
 settings = get_app_settings()

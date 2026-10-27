@@ -11,8 +11,8 @@ from ctenex.core.db.async_session import (
     create_custom_engine,
     get_async_session,
 )
-from ctenex.domain.contracts import build_contracts
-from ctenex.domain.entities import Contract, Country
+from ctenex.domain.persistence.seed import build_contracts
+from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
 
@@ -42,7 +42,7 @@ async def init_db(reset: bool = False):
         await session.commit()
 
     async with get_async_session() as session:
-        existing = await session.scalars(select(Contract.contract_id))
+        existing = await session.scalars(select(ContractRow.contract_id))
         existing_ids = set(existing.all())
         session.add_all(
             c for c in build_contracts() if c.contract_id not in existing_ids
