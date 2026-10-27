@@ -11,6 +11,8 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.ownership import ContractOwnership
 from ctenex.domain.engine.persistence import PostgresPersistence
 from ctenex.domain.order_book.contract.reader import contracts_reader
+from ctenex.domain.order_book.model import order_book
+from ctenex.domain.order_book.trade.reader import trades_reader
 
 
 async def refresh_contracts(app: FastAPI) -> None:
@@ -39,7 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
     engine.start()
     persistence = PostgresPersistence(db_connection.get_session_factory())
     dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
-    app.state.exchange = ExchangeService(dispatcher)
+    app.state.exchange = ExchangeService(dispatcher, order_book, trades_reader)
     yield
     engine.stop()
     await ownership.release()
