@@ -3,8 +3,8 @@ from decimal import Decimal
 from uuid import UUID
 
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import OpenOrderStatus, OrderSide, OrderType
-from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderType
 
 
 class TestOrder:

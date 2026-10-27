@@ -6,16 +6,15 @@ from uuid import UUID
 from loguru import logger
 
 from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.models import Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.engine.result import AddOrderResult
-from ctenex.domain.entities import (
+from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.trade.model import Trade
 
 P = ParamSpec("P")
 R = TypeVar("R")

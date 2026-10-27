@@ -1,0 +1,88 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import field_validator
+
+from ctenex.core.data_access.reader import GenericReader
+from ctenex.core.db.utils import get_entity_values
+from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
+from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
+
+
+class OrderFilterParams(BaseFilterParams):
+    """Filter parameters for orders."""
+
+    contract_id: str | None = None
+    trader_id: UUID | None = None
+    side: OrderSide | None = None
+    type: OrderType | None = None
+    status: OrderStatus | None = None
+    price: Decimal | None = None
+    quantity: Decimal | None = None
+    placed_at_or_after: datetime | None = None
+    placed_before: datetime | None = None
+
+    @field_validator("placed_before")
+    def validate_placed_before(cls, v, values):
+        placed_at_or_after = values.data.get("placed_at_or_after")
+
+        if placed_at_or_after and v and placed_at_or_after >= v:
+            raise ValueError("Placed before must be after placed at or after")
+        return v
+
+
+class TradeFilterParams(BaseFilterParams):
+    """Filter parameters for orders."""
+
+    contract_id: str | None = None
+    price: Decimal | None = None
+    quantity: Decimal | None = None
+    buy_order_id: UUID | None = None
+    sell_order_id: UUID | None = None
+
+
+class OrderFilter(OrderFilterParams):
+    """Filter parameters for Book orders."""
+
+
+class TradeFilter(TradeFilterParams):
+    """Filter parameters for Book trades."""
+
+
+class OrderSortOptions(SortOptions):
+    placed_at = "placed_at"
+
+
+class OrderReader(GenericReader[OrderRow]):
+    """Reads stored orders; writes go through the dispatcher."""
+
+    model = OrderRow
+
+    async def get_orders(
+        self,
+        filter: OrderFilter,
+        limit: int = 10,
+        page: int = 1,
+        sort: SortParams | None = None,
+    ) -> list[Order]:
+        rows = await self.get_many(filter=filter, limit=limit, page=page, sort=sort)
+        return [Order(**get_entity_values(row)) for row in rows]
+
+    async def get_order(self, order_id: UUID) -> Order | None:
+        row = await self.get(order_id)
+        return Order(**get_entity_values(row)) if row else None
+
+
+class TradeReader(GenericReader[TradeRow]):
+    """Reads stored trades."""
+
+    model = TradeRow
+
+
+class ContractReader(GenericReader[ContractRow]):
+    """Reads the supported contracts."""
+
+    model = ContractRow

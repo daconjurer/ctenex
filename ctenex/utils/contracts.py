@@ -1,8 +1,8 @@
 import httpx
 from loguru import logger
 
+from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.domain.exceptions import InvalidContractIdError
-from ctenex.domain.order_book.contract.schemas import ContractGetResponse
 
 
 def validate_contract_id(contract_id: str, base_url: str) -> ContractGetResponse:

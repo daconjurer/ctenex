@@ -13,6 +13,9 @@ from ctenex.domain.exceptions import CoreException
 class GenericReader(IRead[Entity]):
     model: Type[Entity]
 
+    def __init__(self, db: AsyncSessionStream):
+        self.db = db
+
     def _exclude_deleted(self, statement: Select, include_deleted: bool) -> Select:
         """Hide soft-deleted rows unless the caller opts in (admin use)."""
         if include_deleted:
@@ -21,7 +24,6 @@ class GenericReader(IRead[Entity]):
 
     async def get(
         self,
-        db: AsyncSessionStream,
         id: uuid.UUID,
         include_deleted: bool = False,
     ) -> Entity | None:
@@ -30,7 +32,7 @@ class GenericReader(IRead[Entity]):
         statement = select(self.model).where(column("id") == id)
         statement = self._exclude_deleted(statement, include_deleted)
 
-        async with db() as session:
+        async with self.db() as session:
             result = await session.scalar(statement)
             await session.commit()
 
@@ -38,7 +40,6 @@ class GenericReader(IRead[Entity]):
 
     async def get_by(
         self,
-        db: AsyncSessionStream,
         filter: BaseFilterParams,
         include_deleted: bool = False,
     ) -> Entity | None:
@@ -55,7 +56,7 @@ class GenericReader(IRead[Entity]):
         statement = filter.apply_to_statement(select(self.model), self.model)
         statement = self._exclude_deleted(statement, include_deleted)
 
-        async with db() as session:
+        async with self.db() as session:
             result = await session.scalar(statement)
             await session.commit()
 
@@ -63,7 +64,6 @@ class GenericReader(IRead[Entity]):
 
     async def get_many(
         self,
-        db: AsyncSessionStream,
         filter: BaseFilterParams | None = None,
         sort: SortParams | None = None,
         limit: int = 10,
@@ -99,7 +99,7 @@ class GenericReader(IRead[Entity]):
         # Query
         logger.debug(statement.compile(compile_kwargs={"literal_binds": True}))
 
-        async with db() as session:
+        async with self.db() as session:
             entities = await session.scalars(statement)
             await session.commit()
             result = list(entities.all())

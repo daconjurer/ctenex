@@ -7,7 +7,9 @@ from fastapi import FastAPI
 from ctenex.api.v1.lifespan import refresh_contracts
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import Commodity, Contract, DeliveryPeriod
+from ctenex.domain.enums import Commodity, DeliveryPeriod
+from ctenex.domain.persistence.reader import ContractReader
+from ctenex.domain.persistence.tables import ContractRow
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
@@ -21,7 +23,7 @@ class TestRefreshContracts:
         app = FastAPI()
 
         # test
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
 
         # validation
         assert list(app.state.contracts) == [ContractCode.UK_BL_MAR_25]
@@ -32,10 +34,10 @@ class TestRefreshContracts:
     ):
         # setup
         app = FastAPI()
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
         async with get_async_session() as session:
             session.add(
-                Contract(
+                ContractRow(
                     contract_id="UK-BL-APR-25",
                     commodity=Commodity.POWER,
                     delivery_period=DeliveryPeriod.MONTHLY,
@@ -49,7 +51,7 @@ class TestRefreshContracts:
             await session.commit()
 
         # test
-        await refresh_contracts(app)
+        await refresh_contracts(app, ContractReader(get_async_session))
 
         # validation
         assert set(app.state.contracts) == {"UK-BL-MAR-25", "UK-BL-APR-25"}
@@ -62,7 +64,7 @@ class TestOwnership:
 
         from ctenex.api.app_factory import create_app
         from ctenex.api.v1.lifespan import lifespan
-        from ctenex.domain.engine.ownership import ContractAlreadyOwnedError
+        from ctenex.domain.persistence.ownership import ContractAlreadyOwnedError
 
         with TestClient(create_app(routers=[], lifespan=lifespan)):
             # test

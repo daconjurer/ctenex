@@ -3,7 +3,6 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from enum import Enum
 
 from sqlalchemy import func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -11,43 +10,14 @@ from sqlalchemy.schema import ForeignKey
 from sqlalchemy.types import DECIMAL, UUID, DateTime, String
 
 from ctenex.core.db.base import AbstractBase
-
-
-class Commodity(str, Enum):
-    POWER = "power"
-    NATURAL_GAS = "natural_gas"
-    CRUDE_OIL = "crude_oil"
-
-
-class DeliveryPeriod(str, Enum):
-    HOURLY = "hourly"
-    DAILY = "daily"
-    MONTHLY = "monthly"
-    QUARTERLY = "quarterly"
-    YEARLY = "yearly"
-
-
-class OrderSide(str, Enum):
-    BUY = "buy"
-    SELL = "sell"
-
-
-class OrderType(str, Enum):
-    LIMIT = "limit"
-    MARKET = "market"
-
-
-class OpenOrderStatus(str, Enum):
-    OPEN = "open"
-    PARTIALLY_FILLED = "partially_filled"
-
-
-class ProcessedOrderStatus(str, Enum):
-    FILLED = "filled"
-    CANCELLED = "cancelled"
-
-
-OrderStatus = OpenOrderStatus | ProcessedOrderStatus
+from ctenex.domain.enums import (
+    Commodity,
+    DeliveryPeriod,
+    OpenOrderStatus,
+    OrderSide,
+    OrderStatus,
+    OrderType,
+)
 
 
 class BaseOrder(AbstractBase):
@@ -95,7 +65,7 @@ class BaseOrder(AbstractBase):
     )
 
 
-class Contract(AbstractBase):
+class ContractRow(AbstractBase):
     __tablename__ = "contracts"
     __table_args__ = {"schema": "metadata"}
 
@@ -145,7 +115,7 @@ class Country(AbstractBase):
 # Book aggregate
 
 
-class Order(BaseOrder):
+class OrderRow(BaseOrder):
     __tablename__ = "orders"
     __table_args__ = {"schema": "book"}
 
@@ -188,15 +158,15 @@ class BaseTrade(AbstractBase):
     )
 
 
-class Trade(BaseTrade):
+class TradeRow(BaseTrade):
     __tablename__ = "trades"
     __table_args__ = {"schema": "book"}
 
     buy_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
     sell_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
 
-    bid = relationship(Order, foreign_keys=[buy_order_id])
-    ask = relationship(Order, foreign_keys=[sell_order_id])
+    bid = relationship(OrderRow, foreign_keys=[buy_order_id])
+    ask = relationship(OrderRow, foreign_keys=[sell_order_id])
 
 
 # History aggregate

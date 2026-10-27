@@ -1,10 +1,10 @@
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ctenex.domain.engine.models import Order
 from ctenex.domain.engine.result import AddOrderResult
-from ctenex.domain.entities import Order as OrderEntity
-from ctenex.domain.entities import Trade as TradeEntity
-from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.persistence.tables import OrderRow as OrderEntity
+from ctenex.domain.persistence.tables import TradeRow as TradeEntity
 
 
 class PostgresPersistence:

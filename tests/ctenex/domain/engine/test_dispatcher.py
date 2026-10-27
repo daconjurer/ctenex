@@ -6,7 +6,7 @@ import pytest
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.result import AddOrderResult
-from ctenex.domain.entities import OrderSide, ProcessedOrderStatus
+from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from tests.fixtures.domain import limit_order
 
 

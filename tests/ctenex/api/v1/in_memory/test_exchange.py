@@ -5,14 +5,14 @@ import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
+from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import (
+from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
 
 
 class TestOrdersController:

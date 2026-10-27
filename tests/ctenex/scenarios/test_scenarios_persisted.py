@@ -17,8 +17,9 @@ from sqlalchemy.pool import NullPool
 from ctenex.core.db.async_session import DatabaseManager
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.persistence import PostgresPersistence
-from ctenex.domain.entities import OpenOrderStatus, Order, Trade
+from ctenex.domain.enums import OpenOrderStatus
+from ctenex.domain.persistence.tables import OrderRow, TradeRow
+from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
 from tests.fixtures.scenario_runner import CONTRACT, run_scenario
 
@@ -53,11 +54,11 @@ def test_scenario_through_postgres(path: Path):
         async def stored():
             async with sessions() as session:
                 live = await session.execute(
-                    select(Order.id, Order.remaining_quantity).where(
-                        Order.status.in_(LIVE)
+                    select(OrderRow.id, OrderRow.remaining_quantity).where(
+                        OrderRow.status.in_(LIVE)
                     )
                 )
-                trades = await session.execute(select(Trade.id))
+                trades = await session.execute(select(TradeRow.id))
                 return {r.id: r.remaining_quantity for r in live}, len(trades.all())
 
         live, trade_count = runner.run(stored())

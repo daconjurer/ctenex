@@ -1,7 +1,6 @@
 from typing import NamedTuple, Sequence
 
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.trade.model import Trade
+from ctenex.domain.engine.models import Order, Trade
 
 
 class AddOrderResult(NamedTuple):

@@ -2,11 +2,7 @@ from decimal import Decimal
 from random import randrange
 from uuid import UUID
 
-from ctenex.domain.order_book.order.schemas import (
-    OrderAddRequest,
-    OrderSide,
-    OrderType,
-)
+from ctenex.api.v1.schemas.order import OrderAddRequest, OrderSide, OrderType
 
 
 class BasicOrdersGenerator:

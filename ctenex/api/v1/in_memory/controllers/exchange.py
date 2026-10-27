@@ -4,10 +4,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ctenex.api.v1.dependencies import validated_order
+from ctenex.api.v1.schemas.order import OrderAddRequest, OrderAddResponse
+from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.order.schemas import OrderAddRequest, OrderAddResponse
-from ctenex.domain.order_book.trade.schemas import TradeResponse
+from ctenex.domain.engine.models import Order
 
 router = APIRouter(tags=["exchange"])
 

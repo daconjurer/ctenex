@@ -2,9 +2,9 @@ from typing import Annotated
 
 from fastapi import Body, Request
 
+from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.service import ExchangeService
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
-from ctenex.domain.order_book.order.validation import validate_order
+from ctenex.api.v1.validation import validate_order
 
 
 def validated_order(

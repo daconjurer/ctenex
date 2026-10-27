@@ -1,17 +1,22 @@
+from dataclasses import dataclass
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
 
+from ctenex.api.v1.schemas.order import OrderAddRequest
+from ctenex.api.v1.validation import OrderValidationError, validate_order
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import Contract, OrderSide, OrderType
-from ctenex.domain.order_book.order.schemas import OrderAddRequest
-from ctenex.domain.order_book.order.validation import (
-    OrderValidationError,
-    validate_order,
-)
+from ctenex.domain.enums import OrderSide, OrderType
 
-contract = Contract(tick_size=Decimal("0.05"), contract_size=Decimal("5"))
+
+@dataclass
+class Rules:
+    tick_size: Decimal
+    contract_size: Decimal
+
+
+contract = Rules(tick_size=Decimal("0.05"), contract_size=Decimal("5"))
 
 
 def make_request(**overrides) -> OrderAddRequest:

@@ -18,15 +18,9 @@ from ctenex.api.v1.in_memory.lifespan import lifespan
 from ctenex.api.v1.lifespan import lifespan as stateless_lifespan
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.entities import (
-    Commodity,
-    Contract,
-    Country,
-    DeliveryPeriod,
-    OrderSide,
-    OrderType,
-)
-from ctenex.domain.order_book.order.model import Order
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
+from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
 
@@ -154,7 +148,7 @@ async def supported_contract_gb(setup_and_teardown_db):
         )
         await session.commit()
 
-    supported_contract = Contract(
+    supported_contract = ContractRow(
         id=uuid4(),
         contract_id=ContractCode.UK_BL_MAR_25,
         commodity=Commodity.POWER,

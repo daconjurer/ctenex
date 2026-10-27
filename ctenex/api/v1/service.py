@@ -1,22 +1,25 @@
 from uuid import UUID
 
-from ctenex.core.db.async_session import AsyncSessionStream
-from ctenex.core.db.utils import get_entity_values
-from ctenex.core.utils.filter_sort import SortParams
-from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.entities import OrderSide
-from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
-from ctenex.domain.order_book.model import OrderBook
-from ctenex.domain.order_book.order.model import Order
-from ctenex.domain.order_book.order.reader import OrderFilter
-from ctenex.domain.order_book.order.schemas import (
+from ctenex.api.v1.schemas.contract import ContractGetResponse
+from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
-from ctenex.domain.order_book.trade.filter_params import TradeFilterParams
-from ctenex.domain.order_book.trade.reader import TradesReader
-from ctenex.domain.order_book.trade.schemas import TradeResponse
+from ctenex.api.v1.schemas.trade import TradeResponse
+from ctenex.core.db.utils import get_entity_values
+from ctenex.core.utils.filter_sort import SortParams
+from ctenex.domain.engine.dispatcher import Dispatcher
+from ctenex.domain.engine.models import Order
+from ctenex.domain.enums import OrderSide
+from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
+from ctenex.domain.persistence.reader import (
+    ContractReader,
+    OrderFilter,
+    OrderReader,
+    TradeFilterParams,
+    TradeReader,
+)
 
 
 def _order_response(order: Order) -> OrderGetResponse:
@@ -30,10 +33,17 @@ class ExchangeService:
     translate HTTP into these calls.
     """
 
-    def __init__(self, dispatcher: Dispatcher, orders: OrderBook, trades: TradesReader):
+    def __init__(
+        self,
+        dispatcher: Dispatcher,
+        orders: OrderReader,
+        trades: TradeReader,
+        contracts: ContractReader,
+    ):
         self.dispatcher = dispatcher
         self.orders = orders
         self.trades = trades
+        self.contracts = contracts
 
     async def place_order(self, body: OrderAddRequest) -> OrderAddResponse:
         placed, trades, _ = await self.dispatcher.submit(Order(**body.model_dump()))
@@ -71,9 +81,7 @@ class ExchangeService:
             raise OrderNotFoundError("Order not found")
         return _order_response(order)
 
-    async def get_trades(
-        self, order_id: UUID, db: AsyncSessionStream
-    ) -> list[TradeResponse]:
+    async def get_trades(self, order_id: UUID) -> list[TradeResponse]:
         order = await self.orders.get_order(order_id)
         if order is None:
             raise OrderNotFoundError("Order not found")
@@ -81,5 +89,11 @@ class ExchangeService:
             filter = TradeFilterParams(buy_order_id=order_id)
         else:
             filter = TradeFilterParams(sell_order_id=order_id)
-        trades = await self.trades.get_many(db, filter=filter)
+        trades = await self.trades.get_many(filter=filter)
         return [TradeResponse(**get_entity_values(trade)) for trade in trades]
+
+    async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
+        contracts = await self.contracts.get_many(limit=limit, page=page)
+        return [
+            ContractGetResponse(**get_entity_values(contract)) for contract in contracts
+        ]

@@ -11,8 +11,9 @@ from sqlalchemy.pool import NullPool
 from ctenex.core.db.async_session import DatabaseManager, create_custom_engine
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.persistence import PostgresPersistence
-from ctenex.domain.entities import Order, OrderSide, ProcessedOrderStatus, Trade
+from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
+from ctenex.domain.persistence.tables import OrderRow, TradeRow
+from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
 from tests.fixtures.domain import limit_order, market_order
 
@@ -63,8 +64,8 @@ class TestPostgresPersistence:
         await dispatcher.submit(buy)
 
         # Validation
-        orders = {o.id: o for o in await _rows(sessions, Order)}
-        (trade,) = await _rows(sessions, Trade)
+        orders = {o.id: o for o in await _rows(sessions, OrderRow)}
+        (trade,) = await _rows(sessions, TradeRow)
         assert orders[sell.id].remaining_quantity == Decimal("6")
         assert orders[sell.id].status == "partially_filled"
         assert orders[buy.id].status == "filled"
@@ -81,7 +82,7 @@ class TestPostgresPersistence:
         await dispatcher.submit(market)
 
         # Validation
-        row = {o.id: o for o in await _rows(sessions, Order)}[market.id]
+        row = {o.id: o for o in await _rows(sessions, OrderRow)}[market.id]
         assert row.price is None
         assert row.status == ProcessedOrderStatus.CANCELLED
         assert row.remaining_quantity == Decimal("6")
@@ -96,7 +97,7 @@ class TestPostgresPersistence:
         await dispatcher.cancel(sell.id)
 
         # Validation
-        (row,) = await _rows(sessions, Order)
+        (row,) = await _rows(sessions, OrderRow)
         assert row.status == ProcessedOrderStatus.CANCELLED
 
     async def test_a_failed_cycle_leaves_no_partial_state_and_halts_the_contract(
@@ -112,7 +113,7 @@ class TestPostgresPersistence:
             await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
 
         # Validation
-        assert await _rows(sessions, Order) == []
-        assert await _rows(sessions, Trade) == []
+        assert await _rows(sessions, OrderRow) == []
+        assert await _rows(sessions, TradeRow) == []
         with pytest.raises(ContractHaltedError):
             await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))

@@ -4,8 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from ctenex.domain.entities import OrderSide, OrderStatus, OrderType
-from ctenex.domain.order_book.trade.schemas import TradeResponse
+from ctenex.api.v1.schemas.trade import TradeResponse
+from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
 
 
 class OrderAddRequest(BaseModel):

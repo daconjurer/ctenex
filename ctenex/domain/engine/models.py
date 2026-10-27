@@ -1,0 +1,92 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from uuid import UUID
+
+from pydantic import ConfigDict, Field
+
+from ctenex.domain.base_model import BaseDomainModel
+from ctenex.domain.contracts import ContractCode
+from ctenex.domain.enums import (
+    Commodity,
+    DeliveryPeriod,
+    OpenOrderStatus,
+    OrderSide,
+    OrderStatus,
+    OrderType,
+)
+
+
+class Order(BaseDomainModel):
+    contract_id: ContractCode
+    trader_id: UUID
+    side: OrderSide
+    type: OrderType
+    price: Decimal | None = Field(
+        default=None, description="Required for limit orders, ignored for market orders"
+    )
+    quantity: Decimal
+    status: OrderStatus = Field(default=OpenOrderStatus.OPEN)
+    remaining_quantity: Decimal | None = Field(default=None)
+    placed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+
+class Trade(BaseDomainModel):
+    contract_id: str
+    buy_order_id: UUID
+    sell_order_id: UUID
+    price: Decimal
+    quantity: Decimal
+    generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "contract_id": "UK-POWER-MAR-2025",
+                "buy_order_id": "a15e9c9f-8dce-4ae0-8a7a-5ca1aa0498e2",
+                "sell_order_id": "b23f8d7e-5c1a-4b89-9d2e-7a5fb1234567",
+                "price": 152.25,
+                "quantity": 3.0,
+            }
+        }
+    )
+
+    def __str__(self) -> str:
+        return (
+            "Trade("
+            f"id={self.id}, "
+            f"contract_id={self.contract_id}, "
+            f"buy_order_id={self.buy_order_id}, "
+            f"sell_order_id={self.sell_order_id}, "
+            f"price={self.price}, "
+            f"quantity={self.quantity}, "
+            f"generated_at={self.generated_at}"
+            ")"
+        )
+
+
+class Contract(BaseDomainModel):
+    external_id: str = Field(description="Unique identifier for the contract")
+    commodity: Commodity
+    delivery_period: DeliveryPeriod
+    start_date: datetime
+    end_date: datetime
+    location: str = Field(description="Delivery location code (e.g., 'GB', 'DE')")
+    tick_size: Decimal = Field(description="Minimum price movement")
+    contract_size: Decimal = Field(
+        description="Size of one contract unit in MW or equivalent"
+    )
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "id": "UK-POWER-MAR-2025",
+                "commodity": "power",
+                "delivery_period": "monthly",
+                "start_date": "2025-03-01T00:00:00",
+                "end_date": "2025-03-31T23:59:59",
+                "location": "GB",
+                "tick_size": 0.01,
+                "contract_size": 1.0,
+            }
+        }
+    )
