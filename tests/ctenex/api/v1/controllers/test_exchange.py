@@ -323,6 +323,44 @@ class TestOrdersController:
         assert stored.status_code == 200
         assert stored.json()["price"] is None
 
+    def test_price_filter_leaves_out_orders_without_a_price(
+        self,
+        stateless_client: TestClient,
+    ):
+        # setup: a limit sell at 100 and a market buy that fills against it
+        for trader, side, type, price in (
+            (
+                "391d8651-5ef8-4d17-9a0c-43c96c29b213",
+                OrderSide.SELL,
+                OrderType.LIMIT,
+                "100.00",
+            ),
+            (
+                "fe4f4479-6740-4103-9fb4-13f562b52b85",
+                OrderSide.BUY,
+                OrderType.MARKET,
+                None,
+            ),
+        ):
+            payload = {
+                "contract_id": ContractCode.UK_BL_MAR_25,
+                "trader_id": trader,
+                "side": side,
+                "type": type,
+                "quantity": "10",
+            }
+            if price:
+                payload["price"] = price
+            assert stateless_client.post(self.url, json=payload).status_code == 200
+
+        # test
+        everything = stateless_client.get(self.url).json()
+        priced = stateless_client.get(self.url, params={"price": "100.00"}).json()
+
+        # validation
+        assert {o["price"] for o in everything} == {"100.00", None}
+        assert [o["price"] for o in priced] == ["100.00"]
+
     def test_get_orders_filtered_by_trader(
         self,
         stateless_client: TestClient,
