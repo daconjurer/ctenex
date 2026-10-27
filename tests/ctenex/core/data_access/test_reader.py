@@ -3,19 +3,16 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.core.db.async_session import get_async_session
 from ctenex.core.utils.filter_sort import SortOrder, SortParams
-from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.persistence.reader import OrderFilterParams
 from ctenex.domain.persistence.tables import OrderRow
 from tests.ctenex.core.data_access.helpers import (
     orders_reader,
-    orders_writer,
     prices,
+    soft_delete,
     store_order,
 )
-from tests.fixtures.domain import limit_order
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
@@ -23,16 +20,9 @@ pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestSoftDeleteFiltering:
     async def _store(self, *, deleted: bool) -> OrderRow:
-        schema = limit_order(uuid4(), OrderSide.BUY, "100")
-        schema.remaining_quantity = schema.quantity
-        entity = OrderRow(**schema.model_dump())
-        async with get_async_session() as session:
-            await orders_writer.create(session, entity)
-            await session.commit()
+        entity = await store_order()
         if deleted:
-            async with get_async_session() as session:
-                await orders_writer.delete(session, entity)
-                await session.commit()
+            await soft_delete(entity)
         return entity
 
     async def test_get_excludes_soft_deleted(self):

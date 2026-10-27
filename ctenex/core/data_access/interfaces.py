@@ -2,7 +2,6 @@ import uuid
 from typing import Protocol, TypeVar
 
 from pydantic import BaseModel
-from sqlalchemy.ext.asyncio import AsyncSession, async_scoped_session
 
 from ctenex.core.db.base import AbstractBase
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortParams
@@ -38,34 +37,6 @@ class IRead(Protocol[Entity]):
         include_deleted: bool = False,
     ) -> list[Entity]:
         """Get multiple entities using a filter, sort, limit, and page."""
-        ...
-
-
-class IWrite(Protocol[Entity]):
-    """Interface for operations that change the state of the database."""
-
-    async def create(
-        self,
-        session: async_scoped_session[AsyncSession],
-        entity: Entity,
-    ) -> Entity:
-        """Create an entity."""
-        ...
-
-    async def update(
-        self,
-        session: async_scoped_session[AsyncSession],
-        entity: Entity,
-    ) -> Entity:
-        """Update an entity."""
-        ...
-
-    async def delete(
-        self,
-        session: async_scoped_session[AsyncSession],
-        entity: Entity,
-    ) -> Entity:
-        """Delete an entity."""
         ...
 
 
