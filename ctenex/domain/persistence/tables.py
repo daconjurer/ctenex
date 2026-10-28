@@ -4,13 +4,14 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func
+from sqlalchemy import CheckConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.schema import ForeignKey
 from sqlalchemy.types import DECIMAL, UUID, DateTime, String
 
 from ctenex.core.db.base import AbstractBase
 from ctenex.domain.enums import (
+    CancelReason,
     Commodity,
     DeliveryPeriod,
     OpenOrderStatus,
@@ -147,7 +148,13 @@ class Currency(AbstractBase):
 
 class OrderRow(BaseOrder):
     __tablename__ = "orders"
-    __table_args__ = {"schema": "book"}
+    __table_args__ = (
+        CheckConstraint(
+            "(status = 'cancelled') = (cancel_reason IS NOT NULL)",
+            name="ck_orders_cancel_reason_iff_cancelled",
+        ),
+        {"schema": "book"},
+    )
 
     remaining_quantity: Mapped[Decimal] = mapped_column(
         type_=DECIMAL(precision=5, scale=2),
@@ -157,6 +164,11 @@ class OrderRow(BaseOrder):
         type_=String,
         nullable=False,
         default=OpenOrderStatus.OPEN,
+    )
+    # Set exactly when the status is cancelled; a CHECK constraint in the schema keeps it so
+    cancel_reason: Mapped[CancelReason | None] = mapped_column(
+        type_=String,
+        nullable=True,
     )
 
 

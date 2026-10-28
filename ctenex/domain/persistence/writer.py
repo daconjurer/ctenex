@@ -40,6 +40,7 @@ class PostgresPersistence:
             .values(
                 remaining_quantity=order.remaining_quantity,
                 status=order.status,
+                cancel_reason=order.cancel_reason,
                 updated_at=func.now(),
             )
         )

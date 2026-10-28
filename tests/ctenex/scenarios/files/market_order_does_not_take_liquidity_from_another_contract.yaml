@@ -3,7 +3,7 @@ description: with nothing resting on its contract a market order is cancelled, e
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: m1, trader: bob, contract: UK-BL-Q2-25, side: buy, type: market, quantity: "5"}
-    expect: {status: cancelled, trades: []}
+    expect: {status: cancelled, cancel_reason: market_remainder, trades: []}
 expect_book:
   bids: []
   asks:

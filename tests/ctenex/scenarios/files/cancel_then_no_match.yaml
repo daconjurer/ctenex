@@ -3,7 +3,7 @@ description: a cancelled order leaves the book and can no longer be matched
 steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - cancel: s1
-    expect: {status: cancelled}
+    expect: {status: cancelled, cancel_reason: user}
   - place: {id: b1, trader: bob, side: buy, type: limit, price: "100", quantity: "5"}
     expect: {status: open, trades: []}
 expect_book:

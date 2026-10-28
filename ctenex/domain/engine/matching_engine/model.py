@@ -10,6 +10,7 @@ from ctenex.domain.engine.models import Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import (
+    CancelReason,
     OpenOrderStatus,
     OrderSide,
     OrderType,
@@ -94,6 +95,11 @@ class MatchingEngine:
             return
         if self_matched or order.type == OrderType.MARKET:
             order.status = ProcessedOrderStatus.CANCELLED
+            order.cancel_reason = (
+                CancelReason.SELF_TRADE
+                if self_matched
+                else CancelReason.MARKET_REMAINDER
+            )
         else:
             self.order_books[order.contract_id].add_order(order)
 

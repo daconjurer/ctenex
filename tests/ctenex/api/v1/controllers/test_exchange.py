@@ -634,6 +634,9 @@ class TestOrderLifecycle:
         # validation
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
+        assert response.json()["cancel_reason"] == "user"
+        stored = stateless_client.get(f"/orders/{placed['id']}").json()
+        assert stored["cancel_reason"] == "user"
 
     def test_cancelled_order_is_not_matched(self, stateless_client: TestClient):
         # setup
@@ -710,8 +713,12 @@ class TestOrderLifecycle:
         # validation
         assert incoming["status"] == ProcessedOrderStatus.CANCELLED
         assert incoming["trades"] == []
+        assert incoming["cancel_reason"] == "self_trade"
+        stored = stateless_client.get(f"/orders/{incoming['id']}").json()
+        assert stored["cancel_reason"] == "self_trade"
         resting = stateless_client.get(f"/orders/{own['id']}").json()
         assert resting["status"] == OpenOrderStatus.OPEN
+        assert resting["cancel_reason"] is None
 
     def test_a_halted_contract_refuses_writes_with_a_503(
         self, stateless_client: TestClient

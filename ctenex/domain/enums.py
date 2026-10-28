@@ -35,4 +35,10 @@ class ProcessedOrderStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class CancelReason(str, Enum):
+    USER = "user"
+    SELF_TRADE = "self_trade"
+    MARKET_REMAINDER = "market_remainder"
+
+
 OrderStatus = OpenOrderStatus | ProcessedOrderStatus

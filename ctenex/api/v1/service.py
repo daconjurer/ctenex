@@ -52,6 +52,7 @@ class ExchangeService:
             id=placed.id,
             status=placed.status,
             remaining_quantity=placed.remaining_quantity,
+            cancel_reason=placed.cancel_reason,
             trades=[TradeResponse(**trade.model_dump()) for trade in trades],
         )
 

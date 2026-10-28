@@ -2,5 +2,5 @@ name: a market order on an empty book does not trade and does not rest
 description: a market order with nothing to trade against produces no trade, is cancelled and leaves no order behind
 steps:
   - place: {id: m1, trader: alice, side: buy, type: market, quantity: "5"}
-    expect: {status: cancelled, trades: []}
+    expect: {status: cancelled, cancel_reason: market_remainder, trades: []}
 expect_book: {bids: [], asks: []}

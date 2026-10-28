@@ -4,7 +4,7 @@ steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: s2, trader: bob, side: sell, type: limit, price: "100", quantity: "5"}
   - place: {id: b1, trader: alice, side: buy, type: limit, price: "100", quantity: "5"}
-    expect: {status: cancelled, trades: []}
+    expect: {status: cancelled, cancel_reason: self_trade, trades: []}
 expect_book:
   bids: []
   asks:
