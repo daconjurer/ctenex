@@ -112,7 +112,7 @@ uv run alembic revision --autogenerate -m "describe the change"
 
 ### Where code lives
 
-- `ctenex/domain/engine/` is the matching engine: models, the price-level book, the dispatcher.
+- `ctenex/domain/engine/` is the matching engine: models, the price-level book, the dispatcher and the startup rebuild of the books (`recovery.py`).
   It is pure and in memory, and never imports SQLAlchemy, the API or `persistence/`.
 - `ctenex/domain/persistence/` is everything that talks to Postgres: the tables (`OrderRow`, `TradeRow`, `ContractRow`), the writer, the readers and contract ownership.
 - `ctenex/api/v1/` holds the request and response schemas, the service the controllers call, and the controllers.

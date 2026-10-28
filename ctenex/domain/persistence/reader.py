@@ -3,12 +3,13 @@ from decimal import Decimal
 from uuid import UUID
 
 from pydantic import field_validator
+from sqlalchemy import select
 
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
 from ctenex.domain.engine.models import Order
-from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
+from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
 
 
@@ -74,6 +75,14 @@ class OrderReader(GenericReader[OrderRow]):
     async def get_order(self, order_id: UUID) -> Order | None:
         row = await self.get(order_id)
         return Order(**get_entity_values(row)) if row else None
+
+    async def get_live_orders(self) -> list[Order]:
+        """Every open and partially filled order, of every contract: the books' content."""
+        statement = select(OrderRow).where(OrderRow.status.in_(list(OpenOrderStatus)))
+        statement = self._exclude_deleted(statement, include_deleted=False)
+        async with self.db() as session:
+            rows = (await session.scalars(statement)).all()
+        return [Order(**get_entity_values(row)) for row in rows]
 
 
 class TradeReader(GenericReader[TradeRow]):

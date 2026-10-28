@@ -8,6 +8,7 @@ from ctenex.core.db.async_session import db_connection, get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.recovery import rebuild
 from ctenex.domain.persistence.ownership import ContractOwnership
 from ctenex.domain.persistence.reader import ContractReader, OrderReader, TradeReader
 from ctenex.domain.persistence.writer import PostgresPersistence
@@ -40,9 +41,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
     engine.start()
     persistence = PostgresPersistence(db_connection.get_session_factory())
     dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+    # Owned first, so no other process changes the orders while they load
+    order_reader = OrderReader(get_async_session)
+    rebuild(dispatcher, await order_reader.get_live_orders())
     app.state.exchange = ExchangeService(
         dispatcher,
-        OrderReader(get_async_session),
+        order_reader,
         TradeReader(get_async_session),
         contract_reader,
     )
