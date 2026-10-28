@@ -1,0 +1,10 @@
+name: a trader's orders on two contracts are not a self-trade
+description: self-trade prevention is per book, so the same trader can sell on one contract and buy on another at the same price
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: alice, contract: DE-BL-MAR-25, side: buy, type: limit, price: "100", quantity: "5"}
+    expect: {status: open, trades: []}
+expect_book:
+  bids: []
+  asks:
+    - {id: s1, price: "100", remaining: "5"}

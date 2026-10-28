@@ -21,7 +21,7 @@ from ctenex.domain.enums import OpenOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
-from tests.fixtures.scenario_runner import CONTRACT, run_scenario
+from tests.fixtures.scenario_runner import run_scenario
 
 SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))
 LIVE = [OpenOrderStatus.OPEN, OpenOrderStatus.PARTIALLY_FILLED]
@@ -64,7 +64,8 @@ def test_scenario_through_postgres(path: Path):
         live, trade_count = runner.run(stored())
         book = {
             o.id: o.remaining_quantity
-            for o in engine.order_books[CONTRACT].get_orders()
+            for contract_book in engine.order_books.values()
+            for o in contract_book.get_orders()
         }
         runner.run(DatabaseManager.drop_db(pg))
         runner.run(pg.dispose())

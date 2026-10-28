@@ -1,0 +1,10 @@
+name: a buy on one contract does not match a sell on another
+description: each contract has its own book, so a crossing price across contracts trades nothing and both orders rest
+steps:
+  - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
+  - place: {id: b1, trader: bob, contract: DE-BL-MAR-25, side: buy, type: limit, price: "100", quantity: "5"}
+    expect: {status: open, trades: []}
+expect_book:
+  bids: []
+  asks:
+    - {id: s1, price: "100", remaining: "5"}

@@ -8,6 +8,7 @@ from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import OrderSide, OrderType
+from ctenex.domain.persistence.seed import build_contracts
 
 
 @dataclass
@@ -60,3 +61,32 @@ def test_invalid_order_is_rejected(overrides: dict):
 def test_missing_contract_is_rejected():
     with pytest.raises(OrderValidationError):
         validate_order(make_request(), None)
+
+
+SEEDED = {
+    c.contract_id: Rules(tick_size=c.tick_size, contract_size=c.contract_size)
+    for c in build_contracts()
+}
+
+
+@pytest.mark.parametrize(
+    "price, quantity, accepted",
+    [
+        # 100.01 is a tick of the UK contracts but not of the German one (0.05)
+        ("100.01", "5", {ContractCode.UK_BL_MAR_25, ContractCode.UK_BL_Q2_25}),
+        # 3 is a multiple of the March contracts' size (1) but not of the Q2 one (5)
+        ("100.05", "3", {ContractCode.UK_BL_MAR_25, ContractCode.DE_BL_MAR_25}),
+    ],
+)
+def test_an_order_is_checked_against_the_rules_of_its_own_contract(
+    price: str, quantity: str, accepted: set[ContractCode]
+):
+    for code, seeded in SEEDED.items():
+        request = make_request(
+            contract_id=code, price=Decimal(price), quantity=Decimal(quantity)
+        )
+        if code in accepted:
+            validate_order(request, seeded)
+        else:
+            with pytest.raises(OrderValidationError):
+                validate_order(request, seeded)

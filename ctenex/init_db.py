@@ -11,8 +11,13 @@ from ctenex.core.db.async_session import (
     create_custom_engine,
     get_async_session,
 )
-from ctenex.domain.persistence.seed import build_contracts
-from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.domain.persistence.seed import (
+    build_contracts,
+    build_countries,
+    build_currencies,
+    build_units,
+)
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
 from ctenex.settings.application import get_app_settings
 
 
@@ -35,18 +40,18 @@ async def init_db(reset: bool = False):
     # Alembic runs its own event loop, so it goes to a thread
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
 
-    async with get_async_session() as session:
-        existing = await session.scalars(select(Country.country_id))
-        if "GB" not in existing.all():
-            session.add(Country(country_id="GB", name="United Kingdom"))
-        await session.commit()
+    # Reference rows come first: contracts point at them
+    await seed(Country, "country_id", build_countries())
+    await seed(Unit, "unit_id", build_units())
+    await seed(Currency, "currency_id", build_currencies())
+    await seed(ContractRow, "contract_id", build_contracts())
 
+
+async def seed(model, key: str, rows) -> None:
+    """Insert the rows whose `key` is not stored yet; stored rows are never updated."""
     async with get_async_session() as session:
-        existing = await session.scalars(select(ContractRow.contract_id))
-        existing_ids = set(existing.all())
-        session.add_all(
-            c for c in build_contracts() if c.contract_id not in existing_ids
-        )
+        existing = set((await session.scalars(select(getattr(model, key)))).all())
+        session.add_all(r for r in rows if getattr(r, key) not in existing)
         await session.commit()
 
 

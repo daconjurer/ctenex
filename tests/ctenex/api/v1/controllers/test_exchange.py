@@ -453,6 +453,8 @@ class TestContractsController:
         assert response.json()[0]["commodity"] == Commodity.POWER
         assert response.json()[0]["delivery_period"] == DeliveryPeriod.HOURLY
         assert response.json()[0]["location"] == "GB"
+        assert response.json()[0]["quantity_unit"] == "MW"
+        assert response.json()[0]["currency"] == "GBP"
         assert response.json()[0]["contract_size"] == "1.00"
         assert response.json()[0]["tick_size"] == "0.01"
         assert response.json()[0]["start_date"] == "2025-03-01T00:00:00"
@@ -737,3 +739,80 @@ class TestOrderLifecycle:
 
         # validation
         assert response.status_code == 503
+
+
+@pytest.mark.usefixtures("supported_contracts")
+class TestSeveralContracts:
+    def _post(self, client: TestClient, contract: ContractCode, side, price, quantity):
+        return client.post(
+            "/orders",
+            json={
+                "contract_id": contract,
+                "trader_id": str(uuid4()),
+                "side": side,
+                "type": OrderType.LIMIT,
+                "price": price,
+                "quantity": quantity,
+            },
+        )
+
+    def test_a_crossing_order_on_another_contract_does_not_trade(
+        self, stateless_client: TestClient
+    ):
+        # setup
+        sell = self._post(
+            stateless_client, ContractCode.UK_BL_MAR_25, OrderSide.SELL, "100.00", "5"
+        )
+
+        # test
+        buy = self._post(
+            stateless_client, ContractCode.DE_BL_MAR_25, OrderSide.BUY, "100.00", "5"
+        )
+
+        # validation
+        assert buy.status_code == 200
+        assert buy.json()["trades"] == []
+        assert buy.json()["status"] == OpenOrderStatus.OPEN
+        resting = stateless_client.get(
+            "/orders", params={"contract_id": ContractCode.UK_BL_MAR_25.value}
+        ).json()
+        assert [o["id"] for o in resting] == [sell.json()["id"]]
+
+    def test_each_contract_enforces_its_own_tick_and_size(
+        self, stateless_client: TestClient
+    ):
+        # test: 100.01 is a tick for the UK contracts only, 3 is a lot for the March ones
+        statuses = {
+            "tick on UK": self._post(
+                stateless_client,
+                ContractCode.UK_BL_MAR_25,
+                OrderSide.BUY,
+                "100.01",
+                "5",
+            ).status_code,
+            "tick on DE": self._post(
+                stateless_client,
+                ContractCode.DE_BL_MAR_25,
+                OrderSide.BUY,
+                "100.01",
+                "5",
+            ).status_code,
+            "size on Q2": self._post(
+                stateless_client, ContractCode.UK_BL_Q2_25, OrderSide.BUY, "100.05", "3"
+            ).status_code,
+            "size on DE": self._post(
+                stateless_client,
+                ContractCode.DE_BL_MAR_25,
+                OrderSide.BUY,
+                "100.05",
+                "3",
+            ).status_code,
+        }
+
+        # validation
+        assert statuses == {
+            "tick on UK": 200,
+            "tick on DE": 422,
+            "size on Q2": 422,
+            "size on DE": 200,
+        }
