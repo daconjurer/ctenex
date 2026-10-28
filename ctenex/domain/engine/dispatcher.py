@@ -18,6 +18,10 @@ Clock = Callable[[], datetime]
 TICK = timedelta(microseconds=1)  # Postgres timestamps resolve to the microsecond
 
 
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
 class ContractHaltedError(Exception):
     """A persist failed after the book changed, so memory and Postgres disagree."""
 
@@ -49,7 +53,7 @@ class Dispatcher:
         engine: MatchingEngine,
         persist: Persist | None = None,
         persist_cancel: PersistCancel | None = None,
-        clock: Clock = lambda: datetime.now(UTC),
+        clock: Clock = utc_now,
     ):
         self.engine = engine
         self.persist = persist

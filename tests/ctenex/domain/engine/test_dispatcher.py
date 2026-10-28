@@ -5,17 +5,24 @@ from uuid import uuid4
 import pytest
 
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
+from ctenex.domain.engine.dispatcher import (
+    Clock,
+    ContractHaltedError,
+    Dispatcher,
+    utc_now,
+)
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from tests.fixtures.domain import limit_order
 
 
-def _dispatcher(persist=None, persist_cancel=None, **kwargs) -> Dispatcher:
+def _dispatcher(
+    persist=None, persist_cancel=None, clock: Clock = utc_now
+) -> Dispatcher:
     engine = MatchingEngine()
     engine.start()
-    return Dispatcher(engine, persist, persist_cancel, **kwargs)
+    return Dispatcher(engine, persist, persist_cancel, clock)
 
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
