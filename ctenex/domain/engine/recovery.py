@@ -1,4 +1,4 @@
-from typing import Iterable
+from typing import AsyncIterable
 
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.dispatcher import Dispatcher
@@ -21,19 +21,37 @@ class CrossedBookError(Exception):
         self.contract = contract
 
 
-def rebuild(dispatcher: Dispatcher, orders: Iterable[Order]) -> None:
-    """Load the live orders from Postgres into the books in time priority, without matching.
+class UnorderedRebuildError(Exception):
+    """The live orders did not arrive in time priority, so the queues would be wrong."""
 
-    Matching them again would trade resting quantity that already traded. Each
-    contract's stamping continues after its newest loaded `placed_at`, so new orders
-    queue behind the rebuilt ones whatever the wall clock says.
+    def __init__(self, order: Order, previous: Order):
+        super().__init__(
+            f"contract {order.contract_id.value}: order {order.id} placed at "
+            f"{order.placed_at} arrived after order {previous.id} placed at "
+            f"{previous.placed_at}"
+        )
+
+
+async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
+    """Load the live orders from Postgres into the books, without matching.
+
+    Matching them again would trade resting quantity that already traded. The orders
+    are streamed, so they must arrive in time priority, (`placed_at`, `id`) ascending;
+    the rebuild fails if they do not, rather than queue them wrongly. Each contract's
+    stamping continues after its newest loaded `placed_at`, so new orders queue behind
+    the rebuilt ones whatever the wall clock says.
     """
     books = dispatcher.engine.order_books
-    # Stamps are unique per contract since the dispatcher took them over; the id only
-    # makes older ties replay the same way every time
-    for order in sorted(orders, key=lambda o: (o.placed_at, o.id)):
+    previous: dict[ContractCode, Order] = {}
+    async for order in orders:
+        last = previous.get(order.contract_id)
+        # Stamps are unique per contract since the dispatcher took them over; the id
+        # only orders older ties the same way every time
+        if last and (order.placed_at, order.id) < (last.placed_at, last.id):
+            raise UnorderedRebuildError(order, last)
         books[order.contract_id].add_order(order)
         dispatcher.continue_after(order.contract_id, order.placed_at)
+        previous[order.contract_id] = order
     for book in books.values():
         _refuse_if_crossed(book)
 

@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import AsyncIterator
 from uuid import UUID
 
 from pydantic import field_validator
@@ -11,6 +12,8 @@ from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortPar
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
+
+LIVE_ORDERS_BATCH = 10_000
 
 
 class OrderFilterParams(BaseFilterParams):
@@ -76,13 +79,24 @@ class OrderReader(GenericReader[OrderRow]):
         row = await self.get(order_id)
         return Order(**get_entity_values(row)) if row else None
 
-    async def get_live_orders(self) -> list[Order]:
-        """Every open and partially filled order, of every contract: the books' content."""
-        statement = select(OrderRow).where(OrderRow.status.in_(list(OpenOrderStatus)))
+    async def stream_live_orders(self) -> AsyncIterator[Order]:
+        """Every open and partially filled order, of every contract, in time priority.
+
+        Streamed in batches of plain columns rather than loaded as ORM rows, so the
+        peak memory of a rebuild stays close to the size of the books themselves.
+        """
+        statement = (
+            select(*OrderRow.__table__.columns)
+            .where(OrderRow.status.in_(list(OpenOrderStatus)))
+            .order_by(OrderRow.placed_at, OrderRow.id)
+            .execution_options(yield_per=LIVE_ORDERS_BATCH)
+        )
         statement = self._exclude_deleted(statement, include_deleted=False)
         async with self.db() as session:
-            rows = (await session.scalars(statement)).all()
-        return [Order(**get_entity_values(row)) for row in rows]
+            result = await session.stream(statement)
+            async for batch in result.partitions():
+                for row in batch:
+                    yield Order(**row._mapping)
 
 
 class TradeReader(GenericReader[TradeRow]):

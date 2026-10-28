@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
     dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
     # Owned first, so no other process changes the orders while they load
     order_reader = OrderReader(get_async_session)
-    rebuild(dispatcher, await order_reader.get_live_orders())
+    await rebuild(dispatcher, order_reader.stream_live_orders())
     app.state.exchange = ExchangeService(
         dispatcher,
         order_reader,
