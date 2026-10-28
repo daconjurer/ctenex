@@ -53,8 +53,8 @@ stateless_app_url = f"{base_url}{stateless_app_path[1:]}"
 
 if settings.enable_stateless_api:
     logger.warning(
-        "Stateless (Postgres-backed) API is ENABLED. It starts with an empty book: "
-        "open orders already in Postgres are not loaded into it."
+        "Stateless (Postgres-backed) API is ENABLED. It rebuilds its books from the "
+        "open orders in Postgres at startup."
     )
     app.mount(stateless_app_path, stateless_app)
     mounted_apps.append(stateless_app)

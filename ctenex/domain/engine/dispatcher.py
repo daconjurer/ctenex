@@ -86,6 +86,11 @@ class Dispatcher:
                 await self._persisted(order.contract_id, self.persist_cancel(cancelled))
             return cancelled
 
+    def continue_after(self, contract: ContractCode, placed_at: datetime) -> None:
+        """Stamp the contract's next order after `placed_at`, one already in its book."""
+        last = self._last_placed.get(contract, placed_at)
+        self._last_placed[contract] = max(last, placed_at)
+
     def _next_placed_at(self, contract: ContractCode) -> datetime:
         now = self._clock()
         last = self._last_placed.get(contract)

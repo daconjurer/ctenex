@@ -1,15 +1,19 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import AsyncIterator
 from uuid import UUID
 
 from pydantic import field_validator
+from sqlalchemy import select
 
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
 from ctenex.domain.engine.models import Order
-from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
+from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
+
+LIVE_ORDERS_BATCH = 10_000
 
 
 class OrderFilterParams(BaseFilterParams):
@@ -74,6 +78,25 @@ class OrderReader(GenericReader[OrderRow]):
     async def get_order(self, order_id: UUID) -> Order | None:
         row = await self.get(order_id)
         return Order(**get_entity_values(row)) if row else None
+
+    async def stream_live_orders(self) -> AsyncIterator[Order]:
+        """Every open and partially filled order, of every contract, in time priority.
+
+        Streamed in batches of plain columns rather than loaded as ORM rows, so the
+        peak memory of a rebuild stays close to the size of the books themselves.
+        """
+        statement = (
+            select(*OrderRow.__table__.columns)
+            .where(OrderRow.status.in_(list(OpenOrderStatus)))
+            .order_by(OrderRow.placed_at, OrderRow.id)
+            .execution_options(yield_per=LIVE_ORDERS_BATCH)
+        )
+        statement = self._exclude_deleted(statement, include_deleted=False)
+        async with self.db() as session:
+            result = await session.stream(statement)
+            async for batch in result.partitions():
+                for row in batch:
+                    yield Order(**row._mapping)
 
 
 class TradeReader(GenericReader[TradeRow]):

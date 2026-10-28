@@ -35,6 +35,7 @@ The API is served in two flavours with the same routes:
 
 - `/v1/stateless/`: the same exchange, with every order and trade also stored in Postgres, which the list and lookup routes read.
   An order is stored before the response is sent.
+  At startup it rebuilds its books from the open and partially filled orders in Postgres, so resting orders keep their remaining quantity and time priority across restarts.
 - `/v1/stateful/`: an in-memory exchange, reset when the app restarts.
 
 The interactive API docs are served at the root of each one.
@@ -73,6 +74,7 @@ An incoming order that reaches one of its own trader's resting orders is cancell
 A market order never rests: whatever it could not fill is cancelled.
 A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for `DELETE /orders/{order_id}`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
 On the stateless API, if saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
+The restart rebuilds the book from Postgres.
 
 ### Listing orders
 
