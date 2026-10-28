@@ -6,6 +6,7 @@ steps:
   - place: {id: s1, trader: alice, side: sell, type: limit, price: "100", quantity: "5"}
     expect:
       status: cancelled
+      cancel_reason: self_trade
       trades:
         - {buy: b1, sell: s1, price: "101", quantity: "3"}
 expect_book:

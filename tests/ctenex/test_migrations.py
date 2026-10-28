@@ -1,8 +1,10 @@
 import asyncio
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -49,6 +51,13 @@ INSERT_CONTRACT = (
     "start_date, end_date, tick_size, contract_size, location, is_deleted, is_active) "
     "VALUES (gen_random_uuid(), :id, 'power', 'monthly', now(), now(), 0.01, 1, "
     ":country, false, true)"
+)
+
+
+INSERT_ORDER = (
+    "INSERT INTO book.orders (id, contract_id, trader_id, side, type, price, quantity, "
+    "remaining_quantity, status, is_deleted, is_active) "
+    "VALUES (:id, 'C', gen_random_uuid(), 'buy', 'limit', 100, 1, 1, :status, false, true)"
 )
 
 
@@ -131,3 +140,41 @@ class TestMigrations:
         # test and validation: no currency is guessed
         with pytest.raises(Exception):
             await run(command.upgrade, "head")
+
+    async def test_cancelled_orders_are_backfilled_with_the_user_reason(
+        self, engine: AsyncEngine
+    ):
+        # setup: a cancelled and an open order as the third revision left them
+        await run(command.upgrade, "0003")
+        async with engine.begin() as conn:
+            for status in ("cancelled", "open"):
+                await conn.execute(
+                    text(INSERT_ORDER), {"id": uuid4(), "status": status}
+                )
+
+        # test
+        await run(command.upgrade, "head")
+
+        # validation
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text(
+                        "SELECT status, cancel_reason FROM book.orders ORDER BY status"
+                    )
+                )
+            ).all()
+        assert [tuple(r) for r in rows] == [("cancelled", "user"), ("open", None)]
+
+    async def test_the_migrated_schema_rejects_a_cancelled_order_without_a_reason(
+        self, engine: AsyncEngine
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test and validation
+        with pytest.raises(IntegrityError, match="ck_orders_cancel_reason"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(INSERT_ORDER), {"id": uuid4(), "status": "cancelled"}
+                )

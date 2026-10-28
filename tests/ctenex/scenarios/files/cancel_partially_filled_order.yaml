@@ -7,7 +7,7 @@ steps:
       trades:
         - {buy: b1, sell: s1, price: "100", quantity: "4"}
   - cancel: s1
-    expect: {status: cancelled}
+    expect: {status: cancelled, cancel_reason: user}
   - place: {id: b2, trader: carol, side: buy, type: limit, price: "100", quantity: "6"}
     expect: {status: open, trades: []}
 expect_book:

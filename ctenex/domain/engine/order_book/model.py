@@ -5,7 +5,12 @@ from uuid import UUID
 from sortedcontainers import SortedDict
 
 from ctenex.domain.engine.models import Order
-from ctenex.domain.enums import OrderSide, OrderType, ProcessedOrderStatus
+from ctenex.domain.enums import (
+    CancelReason,
+    OrderSide,
+    OrderType,
+    ProcessedOrderStatus,
+)
 
 
 class OrderBook:
@@ -78,4 +83,5 @@ class OrderBook:
         del self.orders_by_id[order_id]
 
         order.status = ProcessedOrderStatus.CANCELLED
+        order.cancel_reason = CancelReason.USER
         return order

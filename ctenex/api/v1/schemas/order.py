@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from ctenex.api.v1.schemas.trade import TradeResponse
-from ctenex.domain.enums import OrderSide, OrderStatus, OrderType
+from ctenex.domain.enums import CancelReason, OrderSide, OrderStatus, OrderType
 
 
 class OrderAddRequest(BaseModel):
@@ -27,6 +27,7 @@ class OrderAddResponse(BaseModel):
     quantity: Decimal
     status: OrderStatus
     remaining_quantity: Decimal | None = None
+    cancel_reason: CancelReason | None = None
     trades: list[TradeResponse] = Field(default_factory=list)
 
 
@@ -40,4 +41,5 @@ class OrderGetResponse(BaseModel):
     quantity: Decimal
     status: OrderStatus
     remaining_quantity: Decimal | None = None
+    cancel_reason: CancelReason | None = None
     placed_at: datetime

@@ -71,6 +71,7 @@ An order that matches is filled at the resting order's price.
 A trader's order never matches their own resting orders.
 An incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
 A market order never rests: whatever it could not fill is cancelled.
+A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for `DELETE /orders/{order_id}`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
 On the stateless API, if saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
 
 ### Listing orders

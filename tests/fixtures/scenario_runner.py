@@ -62,6 +62,7 @@ class Expect(_Strict):
     """What a step must produce; unset fields are not checked."""
 
     status: str | None = None
+    cancel_reason: str | None = None
     trades: list[ExpectedTrade] | None = None
 
 
@@ -112,6 +113,7 @@ class TradeOutcome(TypedDict):
 
 class StepOutcome(TypedDict, total=False):
     status: Required[str]
+    cancel_reason: str | None
     trades: list[TradeOutcome]
 
 
@@ -260,6 +262,10 @@ def _resting(order_name: str, price: Decimal, remaining: Decimal) -> RestingOutc
     return {"id": order_name, "price": _num(price), "remaining": _num(remaining)}
 
 
+def _reason(order: Order) -> str | None:
+    return order.cancel_reason.value if order.cancel_reason else None
+
+
 def _book_line(book: BookOutcome) -> str:
     def side(orders: list[RestingOutcome]) -> str:
         return (
@@ -303,7 +309,11 @@ class _ScenarioRunner:
         expect = step.expect or Expect()
         checks = [
             c
-            for check in (self._check_status, self._check_trades)
+            for check in (
+                self._check_status,
+                self._check_cancel_reason,
+                self._check_trades,
+            )
             if (c := check(no, expect, outcome))
         ]
         return StepRun(no, action, outcome, self._snapshot(), checks)
@@ -334,6 +344,7 @@ class _ScenarioRunner:
         )
         return action, {
             "status": result.order.status.value,
+            "cancel_reason": _reason(result.order),
             "trades": [
                 _trade(
                     self.names[t.buy_order_id],
@@ -349,7 +360,10 @@ class _ScenarioRunner:
         cancelled = self.engine.cancel_order(_uid(order))
         if cancelled is None:
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
-        return f"cancel {order}", {"status": cancelled.status.value}
+        return f"cancel {order}", {
+            "status": cancelled.status.value,
+            "cancel_reason": _reason(cancelled),
+        }
 
     def _snapshot(self) -> BookOutcome:
         book = self.engine.order_books[CONTRACT]
@@ -378,6 +392,22 @@ class _ScenarioRunner:
             "status",
             f"expect status {expect.status}",
             expect.status,
+            got,
+            f"got {got}",
+        )
+
+    @staticmethod
+    def _check_cancel_reason(
+        no: int, expect: Expect, outcome: StepOutcome
+    ) -> Check | None:
+        if expect.cancel_reason is None:
+            return None
+        got = outcome.get("cancel_reason")
+        return Check(
+            no,
+            "cancel_reason",
+            f"expect cancel_reason {expect.cancel_reason}",
+            expect.cancel_reason,
             got,
             f"got {got}",
         )

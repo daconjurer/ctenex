@@ -147,6 +147,10 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     def _check_remainder(self, order: Order):
         book = self._book(order.contract_id)
+        # A reason is recorded exactly when the order is cancelled
+        assert (order.cancel_reason is not None) == (
+            order.status == ProcessedOrderStatus.CANCELLED
+        )
         if remaining(order) == 0:
             assert order.status == ProcessedOrderStatus.FILLED
             return

@@ -11,7 +11,7 @@ from sqlalchemy.pool import NullPool
 from ctenex.core.db.async_session import DatabaseManager, create_custom_engine
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
+from ctenex.domain.enums import CancelReason, OrderSide, ProcessedOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
@@ -86,6 +86,22 @@ class TestPostgresPersistence:
         assert row.price is None
         assert row.status == ProcessedOrderStatus.CANCELLED
         assert row.remaining_quantity == Decimal("6")
+        assert row.cancel_reason == CancelReason.MARKET_REMAINDER
+
+    async def test_a_self_match_cancel_lands_with_its_reason(self, sessions):
+        # Setup
+        dispatcher = _dispatcher(sessions)
+        trader = uuid4()
+        await dispatcher.submit(limit_order(trader, OrderSide.SELL, "100"))
+        buy = limit_order(trader, OrderSide.BUY, "100")
+
+        # Test
+        await dispatcher.submit(buy)
+
+        # Validation
+        row = {o.id: o for o in await _rows(sessions, OrderRow)}[buy.id]
+        assert row.status == ProcessedOrderStatus.CANCELLED
+        assert row.cancel_reason == CancelReason.SELF_TRADE
 
     async def test_a_cancel_lands(self, sessions):
         # Setup
@@ -99,6 +115,21 @@ class TestPostgresPersistence:
         # Validation
         (row,) = await _rows(sessions, OrderRow)
         assert row.status == ProcessedOrderStatus.CANCELLED
+        assert row.cancel_reason == CancelReason.USER
+
+    async def test_the_schema_rejects_a_cancelled_order_without_a_reason(
+        self, sessions
+    ):
+        # Setup
+        order = limit_order(uuid4(), OrderSide.SELL, "100")
+        row = OrderRow(**{**order.model_dump(), "remaining_quantity": order.quantity})
+        row.status = ProcessedOrderStatus.CANCELLED
+
+        # Test and validation
+        with pytest.raises(IntegrityError) as e:
+            async with sessions.begin() as session:
+                session.add(row)
+        assert "ck_orders_cancel_reason_iff_cancelled" in str(e.value)
 
     async def test_a_failed_cycle_leaves_no_partial_state_and_halts_the_contract(
         self, sessions

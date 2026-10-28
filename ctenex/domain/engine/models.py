@@ -7,6 +7,7 @@ from pydantic import ConfigDict, Field
 from ctenex.domain.base_model import BaseDomainModel
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import (
+    CancelReason,
     Commodity,
     DeliveryPeriod,
     OpenOrderStatus,
@@ -27,6 +28,9 @@ class Order(BaseDomainModel):
     quantity: Decimal
     status: OrderStatus = Field(default=OpenOrderStatus.OPEN)
     remaining_quantity: Decimal | None = Field(default=None)
+    cancel_reason: CancelReason | None = Field(
+        default=None, description="Set exactly when the status is cancelled"
+    )
     placed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
 

@@ -5,6 +5,7 @@ steps:
   - place: {id: m1, trader: bob, side: buy, type: market, quantity: "8"}
     expect:
       status: cancelled
+      cancel_reason: market_remainder
       trades:
         - {buy: m1, sell: s1, price: "100", quantity: "5"}
 expect_book: {bids: [], asks: []}
