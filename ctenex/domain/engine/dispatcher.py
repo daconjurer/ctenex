@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from time import perf_counter
 from typing import Awaitable, Callable
 from uuid import UUID
@@ -12,6 +13,13 @@ from ctenex.domain.engine.result import AddOrderResult
 
 Persist = Callable[[AddOrderResult], Awaitable[None]]
 PersistCancel = Callable[[Order], Awaitable[None]]
+Clock = Callable[[], datetime]
+
+TICK = timedelta(microseconds=1)  # Postgres timestamps resolve to the microsecond
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class ContractHaltedError(Exception):
@@ -34,6 +42,10 @@ class Dispatcher:
     it cannot undo that. If `persist` fails, the contract is halted: its writes are
     refused, so no order ever matches against a book Postgres does not have. Rebuilding
     the book from Postgres (a restart) is the recovery.
+
+    Time priority: each cycle stamps its order's `placed_at` under the lock, strictly
+    increasing per contract, so `placed_at` order is the book's queue order whatever
+    the wall clock does. Recovery replays the book in that order.
     """
 
     def __init__(
@@ -41,10 +53,13 @@ class Dispatcher:
         engine: MatchingEngine,
         persist: Persist | None = None,
         persist_cancel: PersistCancel | None = None,
+        clock: Clock = utc_now,
     ):
         self.engine = engine
         self.persist = persist
         self.persist_cancel = persist_cancel
+        self._clock = clock
+        self._last_placed: dict[ContractCode, datetime] = {}
         self._locks = {contract: asyncio.Lock() for contract in ContractCode}
         self._halted: set[ContractCode] = set()
 
@@ -53,6 +68,7 @@ class Dispatcher:
         async with self._locks[order.contract_id]:
             started = perf_counter()
             self._refuse_if_halted(order.contract_id)
+            order.placed_at = self._next_placed_at(order.contract_id)
             result = self.engine.add_order(order)
             if self.persist:
                 await self._persisted(order.contract_id, self.persist(result))
@@ -69,6 +85,13 @@ class Dispatcher:
             if cancelled and self.persist_cancel:
                 await self._persisted(order.contract_id, self.persist_cancel(cancelled))
             return cancelled
+
+    def _next_placed_at(self, contract: ContractCode) -> datetime:
+        now = self._clock()
+        last = self._last_placed.get(contract)
+        placed = now if last is None else max(now, last + TICK)
+        self._last_placed[contract] = placed
+        return placed
 
     @staticmethod
     def _log_cycle(contract: ContractCode, queued: float, started: float) -> None:

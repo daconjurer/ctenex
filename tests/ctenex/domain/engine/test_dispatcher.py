@@ -1,20 +1,31 @@
 import asyncio
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 
 from ctenex.domain.contracts import ContractCode
-from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
+from ctenex.domain.engine.dispatcher import (
+    Clock,
+    ContractHaltedError,
+    Dispatcher,
+    utc_now,
+)
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from tests.fixtures.domain import limit_order
 
 
-def _dispatcher(persist=None, persist_cancel=None) -> Dispatcher:
+def _dispatcher(
+    persist=None, persist_cancel=None, clock: Clock = utc_now
+) -> Dispatcher:
     engine = MatchingEngine()
     engine.start()
-    return Dispatcher(engine, persist, persist_cancel)
+    return Dispatcher(engine, persist, persist_cancel, clock)
+
+
+NOW = datetime(2025, 1, 1, tzinfo=UTC)
 
 
 class TestDispatcher:
@@ -153,3 +164,56 @@ class TestDispatcher:
 
         # Validation
         assert persisted == [sell.id]
+
+    async def test_placed_at_follows_the_order_cycles_run_in(self):
+        # Setup: built in one order, submitted in the other
+        first_built = limit_order(uuid4(), OrderSide.BUY, "100")
+        second_built = limit_order(uuid4(), OrderSide.BUY, "100")
+        dispatcher = _dispatcher()
+
+        # Test
+        await dispatcher.submit(second_built)
+        await dispatcher.submit(first_built)
+
+        # Validation: recovery replays by placed_at, so it must match the queue
+        assert second_built.placed_at < first_built.placed_at
+        queue = dispatcher.engine.get_orders(ContractCode.UK_BL_MAR_25)
+        assert [o.id for o in queue] == [second_built.id, first_built.id]
+
+    @pytest.mark.parametrize(
+        "clock_readings",
+        [[NOW, NOW, NOW], [NOW, NOW - timedelta(seconds=1), NOW]],
+        ids=["clock-stalls", "clock-steps-back"],
+    )
+    async def test_placed_at_strictly_increases_whatever_the_clock_does(
+        self, clock_readings
+    ):
+        # Setup
+        readings = iter(clock_readings)
+        dispatcher = _dispatcher(clock=lambda: next(readings))
+        orders = [limit_order(uuid4(), OrderSide.BUY, "100") for _ in clock_readings]
+
+        # Test
+        for order in orders:
+            await dispatcher.submit(order)
+
+        # Validation
+        stamps = [o.placed_at for o in orders]
+        assert all(a < b for a, b in zip(stamps, stamps[1:]))
+        assert stamps[0] == NOW
+
+    async def test_placed_at_is_per_contract(self):
+        # Setup: a DE cycle far in the future does not push UK stamps forward
+        readings = iter([NOW + timedelta(days=1), NOW])
+        dispatcher = _dispatcher(clock=lambda: next(readings))
+        de = limit_order(
+            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+        )
+        uk = limit_order(uuid4(), OrderSide.BUY, "100")
+
+        # Test
+        await dispatcher.submit(de)
+        await dispatcher.submit(uk)
+
+        # Validation
+        assert uk.placed_at == NOW
