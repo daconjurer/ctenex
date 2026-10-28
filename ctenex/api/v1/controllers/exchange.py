@@ -19,7 +19,7 @@ from ctenex.domain.persistence.reader import (
     OrderSortOptions,
 )
 
-router = APIRouter(tags=["exchange"])
+router = APIRouter(prefix="/v1", tags=["exchange"])
 
 Exchange = Annotated[ExchangeService, Depends(get_exchange)]
 

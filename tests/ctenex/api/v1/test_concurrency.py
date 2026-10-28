@@ -32,7 +32,7 @@ def _post(client: TestClient, side: OrderSide, order_type: OrderType, price=None
         price=price,
         quantity=Decimal("1.00"),
     )
-    return client.post("/orders", json=jsonable_encoder(request))
+    return client.post("/v1/orders", json=jsonable_encoder(request))
 
 
 def _stored() -> tuple[int, int]:
@@ -53,17 +53,17 @@ def _stored() -> tuple[int, int]:
 
 
 def test_concurrent_market_buys_never_fill_a_resting_order_twice(
-    stateless_client: TestClient,
+    client: TestClient,
 ):
     # Setup
     for _ in range(RESTING):
-        _post(stateless_client, OrderSide.SELL, OrderType.LIMIT, Decimal("100.00"))
+        _post(client, OrderSide.SELL, OrderType.LIMIT, Decimal("100.00"))
 
     # Test: as many market buys as resting sells, from several clients at once
     with ThreadPoolExecutor(CLIENTS) as pool:
         responses = list(
             pool.map(
-                lambda _: _post(stateless_client, OrderSide.BUY, OrderType.MARKET),
+                lambda _: _post(client, OrderSide.BUY, OrderType.MARKET),
                 range(RESTING),
             )
         )

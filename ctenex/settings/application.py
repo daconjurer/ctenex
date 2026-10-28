@@ -13,12 +13,6 @@ class AppSettings(CommonSettings):
 
     environment: str = Field(validation_alias="ENVIRONMENT", default="dev")
 
-    # The stateless (Postgres-backed) API is opt-in: it takes the contracts' ownership
-    # locks in Postgres and needs the migrated schema.
-    enable_stateless_api: bool = Field(
-        validation_alias="ENABLE_STATELESS_API",
-        default=False,
-    )
     project_name: str = "CTENEX (Commodity Trading Exchange)"
     project_description: str = "A FastAPI-based API for commodity trading exchange."
 

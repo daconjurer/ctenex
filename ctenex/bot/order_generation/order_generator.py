@@ -40,7 +40,7 @@ class OrderGenerator:
 
     async def place_order(self, order: OrderAddRequest) -> OrderAddResponse:
         response = await self.exchange_client.post(
-            url="/v1/stateless/orders", json=order.model_dump(mode="json")
+            url="/v1/orders", json=order.model_dump(mode="json")
         )
         response.raise_for_status()
 

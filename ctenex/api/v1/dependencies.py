@@ -13,13 +13,13 @@ def validated_order(
 ) -> OrderAddRequest:
     """Reject orders that break the rules of their contract (a 422).
 
-    Both APIs hold their supported contracts in `app.state.contracts`, loaded at
-    startup, so an unknown contract id never reaches the database.
+    The supported contracts are held in `app.state.contracts`, loaded at startup,
+    so an unknown contract id never reaches the database.
     """
     validate_order(body, request.app.state.contracts.get(body.contract_id))
     return body
 
 
 def get_exchange(request: Request) -> ExchangeService:
-    """The stateless API's operations, built once by the lifespan."""
+    """The exchange's operations, built once by the lifespan."""
     return request.app.state.exchange

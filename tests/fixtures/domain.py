@@ -8,14 +8,7 @@ import pytest_asyncio
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from ctenex.api.app_factory import create_app
-from ctenex.api.controllers.status import router as status_router
-from ctenex.api.v1.controllers.exchange import router as stateless_exchange_router
-from ctenex.api.v1.in_memory.controllers.exchange import (
-    router as stateful_exchange_router,
-)
-from ctenex.api.v1.in_memory.lifespan import lifespan
-from ctenex.api.v1.lifespan import lifespan as stateless_lifespan
+from ctenex.api.main import app
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.models import Order
@@ -213,22 +206,7 @@ async def supported_contracts(setup_and_teardown_db):
 
 
 @pytest.fixture
-def stateful_client() -> Iterator[TestClient]:
-    with TestClient(
-        app=create_app(
-            lifespan=lifespan,
-            routers=[status_router, stateful_exchange_router],
-        )
-    ) as client:
-        yield client
-
-
-@pytest.fixture
-def stateless_client(setup_and_teardown_db) -> Iterator[TestClient]:
-    with TestClient(
-        app=create_app(
-            lifespan=stateless_lifespan,
-            routers=[status_router, stateless_exchange_router],
-        )
-    ) as client:
+def client(setup_and_teardown_db) -> Iterator[TestClient]:
+    """The app as `ctenex.api.main` serves it, against the test database."""
+    with TestClient(app) as client:
         yield client

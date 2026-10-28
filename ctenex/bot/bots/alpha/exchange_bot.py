@@ -89,7 +89,7 @@ class ExchangeBot:
             query_parameters["placed_before"] = str(end_time)
 
         response = await self.exchange_client.get(
-            url="/v1/stateless/orders",
+            url="/v1/orders",
             params=query_parameters,
         )
         response.raise_for_status()
@@ -104,7 +104,7 @@ class ExchangeBot:
         """
 
         response = await self.exchange_client.post(
-            url="/v1/stateless/orders", json=order.model_dump(mode="json")
+            url="/v1/orders", json=order.model_dump(mode="json")
         )
         response.raise_for_status()
         logger.info(f"Placed order: {response.json()}")

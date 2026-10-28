@@ -9,7 +9,7 @@ def validate_contract_id(contract_id: str, base_url: str) -> ContractGetResponse
     # Validate contract ID exists
     try:
         with httpx.Client() as client:
-            response = client.get(f"{base_url}v1/stateless/supported-contracts")
+            response = client.get(f"{base_url}v1/supported-contracts")
             response.raise_for_status()
             supported_contracts = response.json()
 
