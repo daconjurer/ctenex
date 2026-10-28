@@ -122,13 +122,14 @@ class TestPostgresPersistence:
     ):
         # Setup
         order = limit_order(uuid4(), OrderSide.SELL, "100")
-        row = OrderRow(**order.model_dump())
+        row = OrderRow(**{**order.model_dump(), "remaining_quantity": order.quantity})
         row.status = ProcessedOrderStatus.CANCELLED
 
         # Test and validation
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError) as e:
             async with sessions.begin() as session:
                 session.add(row)
+        assert "ck_orders_cancel_reason_iff_cancelled" in str(e.value)
 
     async def test_a_failed_cycle_leaves_no_partial_state_and_halts_the_contract(
         self, sessions

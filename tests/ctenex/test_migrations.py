@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -164,3 +165,16 @@ class TestMigrations:
                 )
             ).all()
         assert [tuple(r) for r in rows] == [("cancelled", "user"), ("open", None)]
+
+    async def test_the_migrated_schema_rejects_a_cancelled_order_without_a_reason(
+        self, engine: AsyncEngine
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test and validation
+        with pytest.raises(IntegrityError, match="ck_orders_cancel_reason"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(INSERT_ORDER), {"id": uuid4(), "status": "cancelled"}
+                )
