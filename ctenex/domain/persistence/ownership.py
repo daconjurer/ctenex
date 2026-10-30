@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Iterable
+from typing import AsyncGenerator, Iterable
 
 from loguru import logger
 from sqlalchemy import text
@@ -43,7 +43,9 @@ class ContractOwnership:
         self._conn = conn
 
     @asynccontextmanager
-    async def owning(self, contracts: Iterable[ContractCode]) -> AsyncIterator[None]:
+    async def owning(
+        self, contracts: Iterable[ContractCode]
+    ) -> AsyncGenerator[None, None]:
         """Hold every contract's lock for the `async with` body, released on any exit."""
         await self.acquire(contracts)
         try:

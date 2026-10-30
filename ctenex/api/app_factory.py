@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from starlette.types import StatefulLifespan
+from starlette.types import Lifespan
 
 from ctenex import __version__
 from ctenex.api.v1.validation import OrderValidationError
@@ -14,7 +14,7 @@ settings = get_app_settings()
 
 def create_app(
     routers: list[APIRouter],
-    lifespan: StatefulLifespan[FastAPI] | None = None,
+    lifespan: Lifespan[FastAPI] | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title=settings.project_name,

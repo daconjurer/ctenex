@@ -1,5 +1,5 @@
 from contextlib import aclosing, asynccontextmanager
-from typing import AsyncIterator
+from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -42,12 +42,15 @@ async def open_exchange(
     orders = OrderReader(get_async_session)
     await rebuild(dispatcher, orders.stream_live_orders())
     return ExchangeService(
-        dispatcher, orders, TradeReader(get_async_session), contracts
+        dispatcher,
+        orders,
+        TradeReader(get_async_session),
+        contracts,
     )
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Each scope is released on shutdown and on a failed startup alike (a crossed
     # book, a database error), so a process that survives the failure can start again.
     async with aclosing(db_connection):
@@ -62,6 +65,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
         # are released before the pool closes.
         async with ContractOwnership(db_connection.get_engine()).owning(ContractCode):
             app.state.exchange = await open_exchange(
-                db_connection.get_session_factory(), contracts
+                db_connection.get_session_factory(),
+                contracts,
             )
             yield
