@@ -7,7 +7,7 @@ There are 3 Postgres schemas: `metadata`, `book` and `history`.
 For now, a symbolic list of contracts and countries they belong to.
 
 - **Book** contains the tables that provide the core business logic: `orders`
-and `trades`. See the core behaviour explanation [here]().
+and `trades`. See the core behaviour explanation [here](./architecture.md).
 
 - **History** is meant to represent the entry point for data pipelines that operate
 on the historic data; for instance to support business analysts interested in the
