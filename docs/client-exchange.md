@@ -20,7 +20,7 @@ The exchange lists three contracts, each with its own book, so an order only eve
 
 The contract size is the lot: quantities are whole multiples of it, in the contract's quantity unit.
 Prices are in the contract's currency, per MWh for power.
-`GET /supported-contracts` returns the unit and the currency of each contract.
+`GET /v1/supported-contracts` returns the unit and the currency of each contract.
 
 To list all the orders, do:
 
@@ -31,18 +31,18 @@ python3 ctenex/exchange_client/cli.py list-orders
 REST API
 ========
 
-The API is served in two flavours with the same routes:
+The exchange routes are served under `/v1/`, for example `http://localhost:8000/v1/orders`.
+`GET /status` (unversioned) reports that the app is up, and the interactive API docs are served at the root, `http://localhost:8000/`.
 
-- `/v1/stateless/`: the same exchange, with every order and trade also stored in Postgres, which the list and lookup routes read.
-  An order is stored before the response is sent.
-  At startup it rebuilds its books from the open and partially filled orders in Postgres, so resting orders keep their remaining quantity and time priority across restarts.
-- `/v1/stateful/`: an in-memory exchange, reset when the app restarts.
-
-The interactive API docs are served at the root of each one.
+Orders are matched in memory, and every order and trade is also stored in Postgres, which the list and lookup routes read.
+An order is stored before the response is sent.
+At startup the app rebuilds its books from the open and partially filled orders in Postgres, so resting orders keep their remaining quantity and time priority across restarts.
 Enum values are lowercase strings: `buy` or `sell` for the side, `limit` or `market` for the type.
 
 Endpoints
 ---------
+
+Paths are relative to `/v1/`.
 
 | Method | Path | Description |
 |---|---|---|
@@ -51,12 +51,12 @@ Endpoints
 | `GET` | `/orders/{order_id}` | Get one order. |
 | `DELETE` | `/orders/{order_id}` | Cancel an order. |
 | `GET` | `/trades?order_id=...` | List the trades of an order. |
-| `GET` | `/supported-contracts` | List the contracts (stateless only). |
+| `GET` | `/supported-contracts` | List the contracts. |
 
 ### Placing an order
 
 ```
-curl -X POST http://localhost:8000/v1/stateless/orders \
+curl -X POST http://localhost:8000/v1/orders \
   -H "Content-Type: application/json" \
   -d '{
     "contract_id": "UK-BL-MAR-25",
@@ -73,13 +73,12 @@ A trader's order never matches their own resting orders.
 An incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
 A market order never rests: whatever it could not fill is cancelled.
 A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for `DELETE /orders/{order_id}`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
-On the stateless API, if saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
+If saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
 The restart rebuilds the book from Postgres.
 
 ### Listing orders
 
-The stateless `GET /orders` accepts these optional query parameters: `contract_id`, `trader_id`, `side`, `type`, `status`, `price`, `quantity`, `placed_at_or_after`, `placed_before`, `sort_by`, `sort_order`, `limit` and `page`.
-The stateful `GET /orders` requires `contract_id` and returns the orders resting in that contract's book.
+`GET /orders` accepts these optional query parameters: `contract_id`, `trader_id`, `side`, `type`, `status`, `price`, `quantity`, `placed_at_or_after`, `placed_before`, `sort_by`, `sort_order`, `limit` and `page`.
 
 ### Getting an order
 
@@ -93,14 +92,13 @@ A cancelled order is no longer matched.
 | Status | When |
 |---|---|
 | `200` | The order was open or partially filled and is now cancelled. |
-| `404` | The order does not exist. On the stateful API this also covers filled orders, because only resting orders are kept. |
-| `409` | Stateless only: the order is already filled or cancelled. |
+| `404` | The order does not exist. |
+| `409` | The order is already filled or cancelled. |
 
 ### Listing the trades of an order
 
 `GET /trades?order_id=<id>` returns the trades in which the order took part, as buyer or as seller.
-The stateless API answers `404` if the order does not exist.
-The stateful API returns an empty list for an order it has no trades for.
+It answers `404` if the order does not exist.
 
 Order validation
 ----------------

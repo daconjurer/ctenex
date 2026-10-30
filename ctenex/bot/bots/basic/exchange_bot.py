@@ -59,7 +59,7 @@ class ExchangeBot:
         logger.info(f"Polling {status} orders for contract {contract_id}")
 
         response = await self.exchange_client.get(
-            url="/v1/stateless/orders",
+            url="/v1/orders",
             params={
                 "contract_id": contract_id,
                 "status": status,
@@ -72,7 +72,7 @@ class ExchangeBot:
 
     async def place_order(self, order: OrderAddRequest) -> OrderAddResponse:
         response = await self.exchange_client.post(
-            url="/v1/stateless/orders", json=order.model_dump(mode="json")
+            url="/v1/orders", json=order.model_dump(mode="json")
         )
         response.raise_for_status()
         logger.info(f"Placed order: {response.json()}")

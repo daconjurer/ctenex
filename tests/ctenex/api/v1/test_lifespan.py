@@ -82,20 +82,20 @@ class TestRestart:
             }
 
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
-            first = client.post("/orders", json=order("buy", "100", "10")).json()
-            second = client.post("/orders", json=order("buy", "100", "10")).json()
-            client.post("/orders", json=order("sell", "100", "4"))  # first: 6 left
-            ask = client.post("/orders", json=order("sell", "105", "5")).json()
-            cancelled = client.post("/orders", json=order("sell", "101", "5")).json()
-            client.delete(f"/orders/{cancelled['id']}")
+            first = client.post("/v1/orders", json=order("buy", "100", "10")).json()
+            second = client.post("/v1/orders", json=order("buy", "100", "10")).json()
+            client.post("/v1/orders", json=order("sell", "100", "4"))  # first: 6 left
+            ask = client.post("/v1/orders", json=order("sell", "105", "5")).json()
+            cancelled = client.post("/v1/orders", json=order("sell", "101", "5")).json()
+            client.delete(f"/v1/orders/{cancelled['id']}")
 
         # test
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
-            probe = client.post("/orders", json=order("sell", "100", "10")).json()
-            lifted = client.post("/orders", json=order("buy", "105", "5")).json()
+            probe = client.post("/v1/orders", json=order("sell", "100", "10")).json()
+            lifted = client.post("/v1/orders", json=order("buy", "105", "5")).json()
             placed = {
                 o["id"]: datetime.fromisoformat(o["placed_at"])
-                for o in client.get("/orders").json()
+                for o in client.get("/v1/orders").json()
             }
 
         # validation: time priority and remaining quantities survived the restart,
@@ -109,7 +109,7 @@ class TestRestart:
 
 
 class TestOwnership:
-    def test_a_second_stateless_app_cannot_serve_the_same_contracts(self):
+    def test_a_second_app_cannot_serve_the_same_contracts(self):
         # setup
         from fastapi.testclient import TestClient
 

@@ -23,13 +23,13 @@ pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestOrdersController:
     def setup_method(self):
-        self.url = "/orders"
+        self.url = "/v1/orders"
 
     # POST /orders
 
     def test_add_limit_buy_order(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -42,7 +42,7 @@ class TestOrdersController:
         )
 
         # test
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -65,7 +65,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -78,7 +78,7 @@ class TestOrdersController:
         )
 
         # test
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -101,7 +101,7 @@ class TestOrdersController:
 
     def test_add_market_buy_order(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -113,7 +113,7 @@ class TestOrdersController:
         )
 
         # test
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -136,7 +136,7 @@ class TestOrdersController:
 
     def test_add_market_sell_order(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         order_request = OrderAddRequest(
@@ -148,7 +148,7 @@ class TestOrdersController:
         )
 
         # test
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request),
         )
@@ -171,7 +171,7 @@ class TestOrdersController:
 
     def test_add_limit_sell_order_matches_existing_buy_order(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         buy_request = OrderAddRequest(
@@ -192,10 +192,8 @@ class TestOrdersController:
         )
 
         # test
-        stateless_client.post(url=self.url, json=jsonable_encoder(buy_request))
-        response = stateless_client.post(
-            url=self.url, json=jsonable_encoder(sell_request)
-        )
+        client.post(url=self.url, json=jsonable_encoder(buy_request))
+        response = client.post(url=self.url, json=jsonable_encoder(sell_request))
 
         # validation
         payload = response.json()
@@ -211,7 +209,7 @@ class TestOrdersController:
 
     def test_get_orders(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         order_request_1 = OrderAddRequest(
@@ -242,23 +240,23 @@ class TestOrdersController:
 
         # 2 limit buy orders, with the second one having a higher price
         # therefore becoming the top of the book (best bid)
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request_1),
         )
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request_2),
         )
 
         # 1 market sell order, matched with the top of the book (best bid)
         # for 10 MW and with the second best bid for the remaining 2 MW
-        response = stateless_client.post(
+        response = client.post(
             url=self.url,
             json=jsonable_encoder(order_request_3),
         )
 
-        response = stateless_client.get(
+        response = client.get(
             url=self.url,
             params={"contract_id": "UK-BL-MAR-25"},
         )
@@ -304,7 +302,7 @@ class TestOrdersController:
 
     def test_market_order_is_stored_without_a_price(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         market_order = OrderAddRequest(
@@ -316,8 +314,8 @@ class TestOrdersController:
         )
 
         # test
-        posted = stateless_client.post(self.url, json=jsonable_encoder(market_order))
-        stored = stateless_client.get(f"{self.url}/{posted.json()['id']}")
+        posted = client.post(self.url, json=jsonable_encoder(market_order))
+        stored = client.get(f"{self.url}/{posted.json()['id']}")
 
         # validation
         assert stored.status_code == 200
@@ -325,7 +323,7 @@ class TestOrdersController:
 
     def test_price_filter_leaves_out_orders_without_a_price(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup: a limit sell at 100 and a market buy that fills against it
         for trader, side, type, price in (
@@ -351,11 +349,11 @@ class TestOrdersController:
             }
             if price:
                 payload["price"] = price
-            assert stateless_client.post(self.url, json=payload).status_code == 200
+            assert client.post(self.url, json=payload).status_code == 200
 
         # test
-        everything = stateless_client.get(self.url).json()
-        priced = stateless_client.get(self.url, params={"price": "100.00"}).json()
+        everything = client.get(self.url).json()
+        priced = client.get(self.url, params={"price": "100.00"}).json()
 
         # validation
         assert {o["price"] for o in everything} == {"100.00", None}
@@ -363,13 +361,13 @@ class TestOrdersController:
 
     def test_get_orders_filtered_by_trader(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         trader_1 = "391d8651-5ef8-4d17-9a0c-43c96c29b213"
         trader_2 = "fe4f4479-6740-4103-9fb4-13f562b52b85"
         for trader, price in ((trader_1, "100.00"), (trader_2, "90.00")):
-            response = stateless_client.post(
+            response = client.post(
                 self.url,
                 json={
                     "contract_id": ContractCode.UK_BL_MAR_25,
@@ -383,7 +381,7 @@ class TestOrdersController:
             assert response.status_code == 200
 
         # test
-        response = stateless_client.get(self.url, params={"trader_id": trader_1})
+        response = client.get(self.url, params={"trader_id": trader_1})
 
         # validation
         assert response.status_code == 200
@@ -402,14 +400,14 @@ class TestOrdersController:
     )
     def test_get_orders_filtered_by_enum(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
         param: str,
         value: str,
     ):
         # setup
         trader = "391d8651-5ef8-4d17-9a0c-43c96c29b213"
         for side in (OrderSide.BUY, OrderSide.SELL):
-            response = stateless_client.post(
+            response = client.post(
                 self.url,
                 json={
                     "contract_id": ContractCode.UK_BL_MAR_25,
@@ -423,7 +421,7 @@ class TestOrdersController:
             assert response.status_code == 200
 
         # test
-        response = stateless_client.get(self.url, params={param: value})
+        response = client.get(self.url, params={param: value})
 
         # validation
         assert response.status_code == 200
@@ -436,14 +434,14 @@ class TestOrdersController:
 
 class TestContractsController:
     def setup_method(self):
-        self.url = "/supported-contracts"
+        self.url = "/v1/supported-contracts"
 
     async def test_get_supported_contracts_one_element(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
         supported_contract_gb,
     ):
-        response = stateless_client.get(
+        response = client.get(
             url=self.url,
         )
 
@@ -462,9 +460,9 @@ class TestContractsController:
 
     async def test_get_supported_contracts_empty(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
-        response = stateless_client.get(
+        response = client.get(
             url=self.url,
         )
 
@@ -474,7 +472,7 @@ class TestContractsController:
 
 class TestOrderValidation:
     def setup_method(self):
-        self.url = "/orders"
+        self.url = "/v1/orders"
 
     def _order_payload(self, **overrides) -> dict:
         payload = {
@@ -502,14 +500,14 @@ class TestOrderValidation:
     )
     def test_invalid_order_is_rejected(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
         overrides: dict,
     ):
         # setup
         payload = self._order_payload(**overrides)
 
         # test
-        response = stateless_client.post(self.url, json=payload)
+        response = client.post(self.url, json=payload)
 
         # validation
         assert response.status_code == 422
@@ -517,13 +515,13 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_is_rejected(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         payload = self._order_payload(contract_id="NOPE")
 
         # test
-        response = stateless_client.post(self.url, json=payload)
+        response = client.post(self.url, json=payload)
 
         # validation
         assert response.status_code == 422
@@ -531,13 +529,13 @@ class TestOrderValidation:
 
     def test_contract_missing_from_db_is_rejected(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
     ):
         # setup
         payload = self._order_payload()
 
         # test
-        response = stateless_client.post(self.url, json=payload)
+        response = client.post(self.url, json=payload)
 
         # validation
         assert response.status_code == 422
@@ -545,7 +543,7 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_order_does_not_query_contracts(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
@@ -556,7 +554,7 @@ class TestOrderValidation:
         monkeypatch.setattr(ContractReader, "get_many", fail)
 
         # test
-        response = stateless_client.post(self.url, json=self._order_payload())
+        response = client.post(self.url, json=self._order_payload())
 
         # validation
         assert response.status_code == 200
@@ -564,7 +562,7 @@ class TestOrderValidation:
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_does_not_query_contracts(
         self,
-        stateless_client: TestClient,
+        client: TestClient,
         monkeypatch: pytest.MonkeyPatch,
     ):
         # setup
@@ -575,9 +573,7 @@ class TestOrderValidation:
         monkeypatch.setattr(ContractReader, "get_many", fail)
 
         # test
-        response = stateless_client.post(
-            self.url, json=self._order_payload(contract_id="NOPE")
-        )
+        response = client.post(self.url, json=self._order_payload(contract_id="NOPE"))
 
         # validation
         assert response.status_code == 422
@@ -585,11 +581,9 @@ class TestOrderValidation:
 
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestOrderLifecycle:
-    def _place(
-        self, stateless_client, side, price="100.00", quantity="10", trader=None
-    ):
-        response = stateless_client.post(
-            "/orders",
+    def _place(self, client, side, price="100.00", quantity="10", trader=None):
+        response = client.post(
+            "/v1/orders",
             json={
                 "contract_id": ContractCode.UK_BL_MAR_25,
                 "trader_id": trader or "391d8651-5ef8-4d17-9a0c-43c96c29b213",
@@ -604,48 +598,48 @@ class TestOrderLifecycle:
 
     # GET /orders/{order_id}
 
-    def test_get_order(self, stateless_client: TestClient):
+    def test_get_order(self, client: TestClient):
         # setup
-        placed = self._place(stateless_client, OrderSide.BUY)
+        placed = self._place(client, OrderSide.BUY)
 
         # test
-        response = stateless_client.get(f"/orders/{placed['id']}")
+        response = client.get(f"/v1/orders/{placed['id']}")
 
         # validation
         assert response.status_code == 200
         assert response.json()["id"] == placed["id"]
 
-    def test_get_unknown_order(self, stateless_client: TestClient):
+    def test_get_unknown_order(self, client: TestClient):
         # test
-        response = stateless_client.get(f"/orders/{uuid4()}")
+        response = client.get(f"/v1/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
     # DELETE /orders/{order_id}
 
-    def test_cancel_order(self, stateless_client: TestClient):
+    def test_cancel_order(self, client: TestClient):
         # setup
-        placed = self._place(stateless_client, OrderSide.BUY)
+        placed = self._place(client, OrderSide.BUY)
 
         # test
-        response = stateless_client.delete(f"/orders/{placed['id']}")
+        response = client.delete(f"/v1/orders/{placed['id']}")
 
         # validation
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
         assert response.json()["cancel_reason"] == "user"
-        stored = stateless_client.get(f"/orders/{placed['id']}").json()
+        stored = client.get(f"/v1/orders/{placed['id']}").json()
         assert stored["cancel_reason"] == "user"
 
-    def test_cancelled_order_is_not_matched(self, stateless_client: TestClient):
+    def test_cancelled_order_is_not_matched(self, client: TestClient):
         # setup
-        placed = self._place(stateless_client, OrderSide.BUY)
-        stateless_client.delete(f"/orders/{placed['id']}")
+        placed = self._place(client, OrderSide.BUY)
+        client.delete(f"/v1/orders/{placed['id']}")
 
         # test
         sell = self._place(
-            stateless_client,
+            client,
             OrderSide.SELL,
             trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
@@ -654,42 +648,42 @@ class TestOrderLifecycle:
         assert sell["trades"] == []
         assert sell["status"] == OpenOrderStatus.OPEN
 
-    def test_cancel_unknown_order(self, stateless_client: TestClient):
+    def test_cancel_unknown_order(self, client: TestClient):
         # test
-        response = stateless_client.delete(f"/orders/{uuid4()}")
+        response = client.delete(f"/v1/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
 
-    def test_cancel_filled_order_is_rejected(self, stateless_client: TestClient):
+    def test_cancel_filled_order_is_rejected(self, client: TestClient):
         # setup
-        buy = self._place(stateless_client, OrderSide.BUY)
+        buy = self._place(client, OrderSide.BUY)
         self._place(
-            stateless_client,
+            client,
             OrderSide.SELL,
             trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
 
         # test
-        response = stateless_client.delete(f"/orders/{buy['id']}")
+        response = client.delete(f"/v1/orders/{buy['id']}")
 
         # validation
         assert response.status_code == 409
-        assert stateless_client.get("/trades", params={"order_id": buy["id"]}).json()
+        assert client.get("/v1/trades", params={"order_id": buy["id"]}).json()
 
     # GET /trades
 
-    def test_get_trades_by_order(self, stateless_client: TestClient):
+    def test_get_trades_by_order(self, client: TestClient):
         # setup
-        buy = self._place(stateless_client, OrderSide.BUY)
+        buy = self._place(client, OrderSide.BUY)
         sell = self._place(
-            stateless_client,
+            client,
             OrderSide.SELL,
             trader="fe4f4479-6740-4103-9fb4-13f562b52b85",
         )
 
         # test
-        response = stateless_client.get("/trades", params={"order_id": sell["id"]})
+        response = client.get("/v1/trades", params={"order_id": sell["id"]})
 
         # validation
         assert response.status_code == 200
@@ -702,38 +696,36 @@ class TestOrderLifecycle:
     # Self-trade prevention and failure handling, through the dispatcher
 
     def test_an_order_reaching_the_traders_own_order_is_cancelled(
-        self, stateless_client: TestClient
+        self, client: TestClient
     ):
         # setup
-        own = self._place(stateless_client, OrderSide.SELL)
+        own = self._place(client, OrderSide.SELL)
 
         # test
-        incoming = self._place(stateless_client, OrderSide.BUY)
+        incoming = self._place(client, OrderSide.BUY)
 
         # validation
         assert incoming["status"] == ProcessedOrderStatus.CANCELLED
         assert incoming["trades"] == []
         assert incoming["cancel_reason"] == "self_trade"
-        stored = stateless_client.get(f"/orders/{incoming['id']}").json()
+        stored = client.get(f"/v1/orders/{incoming['id']}").json()
         assert stored["cancel_reason"] == "self_trade"
-        resting = stateless_client.get(f"/orders/{own['id']}").json()
+        resting = client.get(f"/v1/orders/{own['id']}").json()
         assert resting["status"] == OpenOrderStatus.OPEN
         assert resting["cancel_reason"] is None
 
-    def test_a_halted_contract_refuses_writes_with_a_503(
-        self, stateless_client: TestClient
-    ):
+    def test_a_halted_contract_refuses_writes_with_a_503(self, client: TestClient):
         # setup: the next persist fails, as a database outage would make it
         async def failing_persist(_):
             raise ConnectionError("database is down")
 
-        stateless_client.app.state.exchange.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
+        client.app.state.exchange.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
         with pytest.raises(ConnectionError):
-            self._place(stateless_client, OrderSide.BUY)
+            self._place(client, OrderSide.BUY)
 
         # test
-        response = stateless_client.post(
-            "/orders",
+        response = client.post(
+            "/v1/orders",
             json={
                 "contract_id": ContractCode.UK_BL_MAR_25,
                 "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
@@ -752,7 +744,7 @@ class TestOrderLifecycle:
 class TestSeveralContracts:
     def _post(self, client: TestClient, contract: ContractCode, side, price, quantity):
         return client.post(
-            "/orders",
+            "/v1/orders",
             json={
                 "contract_id": contract,
                 "trader_id": str(uuid4()),
@@ -764,51 +756,49 @@ class TestSeveralContracts:
         )
 
     def test_a_crossing_order_on_another_contract_does_not_trade(
-        self, stateless_client: TestClient
+        self, client: TestClient
     ):
         # setup
         sell = self._post(
-            stateless_client, ContractCode.UK_BL_MAR_25, OrderSide.SELL, "100.00", "5"
+            client, ContractCode.UK_BL_MAR_25, OrderSide.SELL, "100.00", "5"
         )
 
         # test
         buy = self._post(
-            stateless_client, ContractCode.DE_BL_MAR_25, OrderSide.BUY, "100.00", "5"
+            client, ContractCode.DE_BL_MAR_25, OrderSide.BUY, "100.00", "5"
         )
 
         # validation
         assert buy.status_code == 200
         assert buy.json()["trades"] == []
         assert buy.json()["status"] == OpenOrderStatus.OPEN
-        resting = stateless_client.get(
-            "/orders", params={"contract_id": ContractCode.UK_BL_MAR_25.value}
+        resting = client.get(
+            "/v1/orders", params={"contract_id": ContractCode.UK_BL_MAR_25.value}
         ).json()
         assert [o["id"] for o in resting] == [sell.json()["id"]]
 
-    def test_each_contract_enforces_its_own_tick_and_size(
-        self, stateless_client: TestClient
-    ):
+    def test_each_contract_enforces_its_own_tick_and_size(self, client: TestClient):
         # test: 100.01 is a tick for the UK contracts only, 3 is a lot for the March ones
         statuses = {
             "tick on UK": self._post(
-                stateless_client,
+                client,
                 ContractCode.UK_BL_MAR_25,
                 OrderSide.BUY,
                 "100.01",
                 "5",
             ).status_code,
             "tick on DE": self._post(
-                stateless_client,
+                client,
                 ContractCode.DE_BL_MAR_25,
                 OrderSide.BUY,
                 "100.01",
                 "5",
             ).status_code,
             "size on Q2": self._post(
-                stateless_client, ContractCode.UK_BL_Q2_25, OrderSide.BUY, "100.05", "3"
+                client, ContractCode.UK_BL_Q2_25, OrderSide.BUY, "100.05", "3"
             ).status_code,
             "size on DE": self._post(
-                stateless_client,
+                client,
                 ContractCode.DE_BL_MAR_25,
                 OrderSide.BUY,
                 "100.05",

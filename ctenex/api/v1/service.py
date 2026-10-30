@@ -27,7 +27,7 @@ def _order_response(order: Order) -> OrderGetResponse:
 
 
 class ExchangeService:
-    """What the stateless API does with orders.
+    """What the exchange API does with orders.
 
     Writes go through the dispatcher, reads come from Postgres. The controllers only
     translate HTTP into these calls.

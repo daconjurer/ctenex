@@ -55,7 +55,7 @@ def place_order(
 
     try:
         with httpx.Client() as client:
-            response = client.post(f"{base_url}v1/stateless/orders", json=order_data)
+            response = client.post(f"{base_url}v1/orders", json=order_data)
             response.raise_for_status()
             order_response = response.json()
 
