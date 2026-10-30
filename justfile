@@ -16,7 +16,7 @@ format diff="":
     uv run ruff format $flag {{ dirs }}
 
 type-check:
-    uv run pyright {{ dirs }}
+    uv run basedpyright {{ dirs }}
 
 # Static checks in CI mode (no autofix): lint, format, type-check.
 static:

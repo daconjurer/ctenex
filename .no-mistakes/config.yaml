@@ -10,7 +10,7 @@
 allow_repo_commands: true
 
 commands:
-  # Static checks (ruff lint, ruff format check, pyright), same as
+  # Static checks (ruff lint, ruff format check, basedpyright), same as
   # .github/actions/pre-test.
   lint: just static
 
