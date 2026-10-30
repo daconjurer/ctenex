@@ -20,7 +20,7 @@ async def async_session(session_generator=get_async_session):
 async def engine():
     engine = create_custom_engine(str(db_settings.uri))
     yield engine
-    engine.sync_engine.dispose()
+    await engine.dispose()
 
 
 @pytest_asyncio.fixture
