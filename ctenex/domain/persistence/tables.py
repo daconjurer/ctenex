@@ -239,10 +239,10 @@ class HistoricTrade(BaseTrade):
     __table_args__ = {"schema": "history"}
 
     buy_order_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("history.historic_orders.id")
+        ForeignKey("history.historic_orders.id"),
     )
     sell_order_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("history.historic_orders.id")
+        ForeignKey("history.historic_orders.id"),
     )
 
     bid = relationship(HistoricOrder, foreign_keys=[buy_order_id])

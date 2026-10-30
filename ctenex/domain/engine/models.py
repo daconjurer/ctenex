@@ -23,13 +23,15 @@ class Order(BaseDomainModel):
     side: OrderSide
     type: OrderType
     price: Decimal | None = Field(
-        default=None, description="Required for limit orders, ignored for market orders"
+        default=None,
+        description="Required for limit orders, ignored for market orders",
     )
     quantity: Decimal
     status: OrderStatus = Field(default=OpenOrderStatus.OPEN)
     remaining_quantity: Decimal | None = Field(default=None)
     cancel_reason: CancelReason | None = Field(
-        default=None, description="Set exactly when the status is cancelled"
+        default=None,
+        description="Set exactly when the status is cancelled",
     )
     placed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -50,8 +52,8 @@ class Trade(BaseDomainModel):
                 "sell_order_id": "b23f8d7e-5c1a-4b89-9d2e-7a5fb1234567",
                 "price": 152.25,
                 "quantity": 3.0,
-            }
-        }
+            },
+        },
     )
 
     def __str__(self) -> str:
@@ -77,7 +79,7 @@ class Contract(BaseDomainModel):
     location: str = Field(description="Delivery location code (e.g., 'GB', 'DE')")
     tick_size: Decimal = Field(description="Minimum price movement")
     contract_size: Decimal = Field(
-        description="Size of one contract unit in MW or equivalent"
+        description="Size of one contract unit in MW or equivalent",
     )
 
     model_config = ConfigDict(
@@ -91,6 +93,6 @@ class Contract(BaseDomainModel):
                 "location": "GB",
                 "tick_size": 0.01,
                 "contract_size": 1.0,
-            }
-        }
+            },
+        },
     )

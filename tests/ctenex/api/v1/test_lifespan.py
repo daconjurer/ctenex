@@ -54,7 +54,7 @@ class TestRefreshContracts:
                     currency="GBP",
                     start_date=datetime(2025, 4, 1),
                     end_date=datetime(2025, 4, 30),
-                )
+                ),
             )
             await session.commit()
 
@@ -168,7 +168,7 @@ class TestOwnership:
             ask = client.post("/v1/orders", json=order("sell", "105")).json()
         # A book the engine never produces, so the next startup refuses it
         asyncio.run(
-            execute("UPDATE book.orders SET price = 99 WHERE id = :id", id=ask["id"])
+            execute("UPDATE book.orders SET price = 99 WHERE id = :id", id=ask["id"]),
         )
         with pytest.raises(CrossedBookError):
             with TestClient(create_app(routers=[router], lifespan=lifespan)):

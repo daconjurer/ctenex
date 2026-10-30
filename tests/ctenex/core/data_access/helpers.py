@@ -32,6 +32,6 @@ async def soft_delete(entity: OrderRow) -> None:
         await session.execute(
             update(OrderRow)
             .where(OrderRow.id == entity.id)
-            .values(is_deleted=True, is_active=False, deleted_at=datetime.now(UTC))
+            .values(is_deleted=True, is_active=False, deleted_at=datetime.now(UTC)),
         )
         await session.commit()

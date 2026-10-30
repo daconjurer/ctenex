@@ -103,7 +103,7 @@ class Dispatcher:
         # The evidence for the lock-versus-queue choice: if lock waits grow, move to a queue
         logger.info(
             f"{contract.value} cycle: lock wait {(started - queued) * 1000:.1f} ms, "
-            f"match and persist {(perf_counter() - started) * 1000:.1f} ms"
+            f"match and persist {(perf_counter() - started) * 1000:.1f} ms",
         )
 
     def _refuse_if_halted(self, contract: ContractCode) -> None:

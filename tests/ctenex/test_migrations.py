@@ -35,7 +35,7 @@ async def is_nullable(engine: AsyncEngine, schema: str, table: str) -> bool:
         value = await conn.scalar(
             text(
                 "SELECT is_nullable FROM information_schema.columns "
-                "WHERE table_schema = :s AND table_name = :t AND column_name = 'price'"
+                "WHERE table_schema = :s AND table_name = :t AND column_name = 'price'",
             ),
             {"s": schema, "t": table},
         )
@@ -72,14 +72,15 @@ class TestMigrations:
                 lambda c: compare_metadata(
                     MigrationContext.configure(c, opts={"include_schemas": True}),
                     Base.metadata,
-                )
+                ),
             )
 
         # validation
         assert diff == []
 
     async def test_order_price_is_nullable_only_after_the_second_revision(
-        self, engine: AsyncEngine
+        self,
+        engine: AsyncEngine,
     ):
         # test
         await run(command.upgrade, "0001")
@@ -102,7 +103,8 @@ class TestMigrations:
         assert await is_nullable(engine, "book", "orders")
 
     async def test_contracts_are_backfilled_with_a_unit_and_a_currency(
-        self, engine: AsyncEngine
+        self,
+        engine: AsyncEngine,
     ):
         # setup: contracts as the second revision left them
         await run(command.upgrade, "0002")
@@ -110,7 +112,8 @@ class TestMigrations:
             for country in ("GB", "DE"):
                 await conn.execute(text(INSERT_COUNTRY), {"id": country})
                 await conn.execute(
-                    text(INSERT_CONTRACT), {"id": f"C-{country}", "country": country}
+                    text(INSERT_CONTRACT),
+                    {"id": f"C-{country}", "country": country},
                 )
 
         # test
@@ -122,14 +125,15 @@ class TestMigrations:
                 await conn.execute(
                     text(
                         "SELECT location, quantity_unit, currency "
-                        "FROM metadata.contracts ORDER BY location"
-                    )
+                        "FROM metadata.contracts ORDER BY location",
+                    ),
                 )
             ).all()
         assert [tuple(r) for r in rows] == [("DE", "MW", "EUR"), ("GB", "MW", "GBP")]
 
     async def test_a_contract_in_an_unknown_location_stops_the_migration(
-        self, engine: AsyncEngine
+        self,
+        engine: AsyncEngine,
     ):
         # setup
         await run(command.upgrade, "0002")
@@ -142,14 +146,16 @@ class TestMigrations:
             await run(command.upgrade, "head")
 
     async def test_cancelled_orders_are_backfilled_with_the_user_reason(
-        self, engine: AsyncEngine
+        self,
+        engine: AsyncEngine,
     ):
         # setup: a cancelled and an open order as the third revision left them
         await run(command.upgrade, "0003")
         async with engine.begin() as conn:
             for status in ("cancelled", "open"):
                 await conn.execute(
-                    text(INSERT_ORDER), {"id": uuid4(), "status": status}
+                    text(INSERT_ORDER),
+                    {"id": uuid4(), "status": status},
                 )
 
         # test
@@ -160,14 +166,15 @@ class TestMigrations:
             rows = (
                 await conn.execute(
                     text(
-                        "SELECT status, cancel_reason FROM book.orders ORDER BY status"
-                    )
+                        "SELECT status, cancel_reason FROM book.orders ORDER BY status",
+                    ),
                 )
             ).all()
         assert [tuple(r) for r in rows] == [("cancelled", "user"), ("open", None)]
 
     async def test_the_migrated_schema_rejects_a_cancelled_order_without_a_reason(
-        self, engine: AsyncEngine
+        self,
+        engine: AsyncEngine,
     ):
         # setup
         await run(command.upgrade, "head")
@@ -176,5 +183,6 @@ class TestMigrations:
         with pytest.raises(IntegrityError, match="ck_orders_cancel_reason"):
             async with engine.begin() as conn:
                 await conn.execute(
-                    text(INSERT_ORDER), {"id": uuid4(), "status": "cancelled"}
+                    text(INSERT_ORDER),
+                    {"id": uuid4(), "status": "cancelled"},
                 )

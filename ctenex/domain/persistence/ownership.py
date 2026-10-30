@@ -44,7 +44,8 @@ class ContractOwnership:
 
     @asynccontextmanager
     async def owning(
-        self, contracts: Iterable[ContractCode]
+        self,
+        contracts: Iterable[ContractCode],
     ) -> AsyncGenerator[None, None]:
         """Hold every contract's lock for the `async with` body, released on any exit."""
         await self.acquire(contracts)

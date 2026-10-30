@@ -18,7 +18,9 @@ from tests.fixtures.domain import limit_order
 
 
 def _dispatcher(
-    persist=None, persist_cancel=None, clock: Clock = utc_now
+    persist=None,
+    persist_cancel=None,
+    clock: Clock = utc_now,
 ) -> Dispatcher:
     engine = MatchingEngine()
     engine.start()
@@ -61,10 +63,16 @@ class TestDispatcher:
 
         dispatcher = _dispatcher(persist)
         uk = limit_order(
-            uuid4(), OrderSide.BUY, "100", contract=ContractCode.UK_BL_MAR_25
+            uuid4(),
+            OrderSide.BUY,
+            "100",
+            contract=ContractCode.UK_BL_MAR_25,
         )
         de = limit_order(
-            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+            uuid4(),
+            OrderSide.BUY,
+            "100",
+            contract=ContractCode.DE_BL_MAR_25,
         )
         blocked = asyncio.create_task(dispatcher.submit(uk))
         await asyncio.sleep(0)  # the UK cycle is now holding its lock
@@ -89,7 +97,10 @@ class TestDispatcher:
 
         # Test
         de = limit_order(
-            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+            uuid4(),
+            OrderSide.BUY,
+            "100",
+            contract=ContractCode.DE_BL_MAR_25,
         )
         placed = await dispatcher.submit(de)
 
@@ -186,7 +197,8 @@ class TestDispatcher:
         ids=["clock-stalls", "clock-steps-back"],
     )
     async def test_placed_at_strictly_increases_whatever_the_clock_does(
-        self, clock_readings
+        self,
+        clock_readings,
     ):
         # Setup
         readings = iter(clock_readings)
@@ -207,7 +219,10 @@ class TestDispatcher:
         readings = iter([NOW + timedelta(days=1), NOW])
         dispatcher = _dispatcher(clock=lambda: next(readings))
         de = limit_order(
-            uuid4(), OrderSide.BUY, "100", contract=ContractCode.DE_BL_MAR_25
+            uuid4(),
+            OrderSide.BUY,
+            "100",
+            contract=ContractCode.DE_BL_MAR_25,
         )
         uk = limit_order(uuid4(), OrderSide.BUY, "100")
 

@@ -103,16 +103,18 @@ class BaseFilterParams(BaseModel):
         # Apply filters
         for key, value in filters.items():
             if key.endswith(TIMESTAMP_BEFORE_FILTER_SUFFIX) and isinstance(
-                value, datetime
+                value,
+                datetime,
             ):
                 statement = statement.where(
-                    column(timestamp_column_names_from_valid_filters[key]) < value
+                    column(timestamp_column_names_from_valid_filters[key]) < value,
                 )
             elif key.endswith(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX) and isinstance(
-                value, datetime
+                value,
+                datetime,
             ):
                 statement = statement.where(
-                    column(timestamp_column_names_from_valid_filters[key]) >= value
+                    column(timestamp_column_names_from_valid_filters[key]) >= value,
                 )
             else:
                 statement = statement.where(column(key) == value)

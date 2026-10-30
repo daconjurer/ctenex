@@ -47,7 +47,9 @@ class TestContractOwnership:
         await second.release()
 
     async def test_a_refused_acquire_releases_the_locks_it_already_took(
-        self, pg, other_pg
+        self,
+        pg,
+        other_pg,
     ):
         # Setup: someone else owns the last contract, so a full acquire fails after
         # it has already taken the others
@@ -79,7 +81,9 @@ class TestContractOwnership:
         await other.release()
 
     async def test_owning_exits_cleanly_when_its_connection_was_killed(
-        self, pg, other_pg
+        self,
+        pg,
+        other_pg,
     ):
         # Setup
         other = ContractOwnership(other_pg)
@@ -90,8 +94,8 @@ class TestContractOwnership:
                 await conn.execute(
                     text(
                         "SELECT pg_terminate_backend(pid) FROM pg_locks "
-                        "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()"
-                    )
+                        "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
+                    ),
                 )
 
         # Validation: the locks went with the session, and the exit did not raise

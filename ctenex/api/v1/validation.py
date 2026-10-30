@@ -29,7 +29,7 @@ def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> 
 
     if request.quantity % contract.contract_size != 0:
         raise OrderValidationError(
-            f"Quantity must be a multiple of the contract size ({contract.contract_size})"
+            f"Quantity must be a multiple of the contract size ({contract.contract_size})",
         )
 
     if request.type == OrderType.LIMIT:
@@ -39,5 +39,5 @@ def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> 
             raise OrderValidationError("Price must be positive")
         if request.price % contract.tick_size != 0:
             raise OrderValidationError(
-                f"Price must be a multiple of the tick size ({contract.tick_size})"
+                f"Price must be a multiple of the tick size ({contract.tick_size})",
             )

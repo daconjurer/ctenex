@@ -62,7 +62,13 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     # Operations
 
     def _place(
-        self, contract, side: OrderSide, order_type: OrderType, price, quantity, trader
+        self,
+        contract,
+        side: OrderSide,
+        order_type: OrderType,
+        price,
+        quantity,
+        trader,
     ):
         order = Order(
             id=uuid4(),

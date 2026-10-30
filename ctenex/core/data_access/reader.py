@@ -88,7 +88,7 @@ class GenericReader(IRead[Entity]):
             statement = statement.order_by(
                 column(sort.sort_by).asc()
                 if sort.sort_order == "asc"
-                else column(sort.sort_by).desc()
+                else column(sort.sort_by).desc(),
             )
 
         # Apply pagination

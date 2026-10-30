@@ -28,13 +28,14 @@ def _row(seconds: int, status: OrderStatus = OpenOrderStatus.OPEN, **overrides):
     if status == ProcessedOrderStatus.CANCELLED:
         order.cancel_reason = CancelReason.USER
     return OrderRow(
-        **{**order.model_dump(), "remaining_quantity": order.quantity, **overrides}
+        **{**order.model_dump(), "remaining_quantity": order.quantity, **overrides},
     )
 
 
 class TestStreamLiveOrders:
     async def test_streams_only_live_orders_in_time_priority_across_batches(
-        self, monkeypatch
+        self,
+        monkeypatch,
     ):
         # Setup: stored out of time order, with orders that must not come back
         monkeypatch.setattr(reader, "LIVE_ORDERS_BATCH", 2)
@@ -50,7 +51,7 @@ class TestStreamLiveOrders:
                     _row(0, ProcessedOrderStatus.FILLED),
                     _row(0, ProcessedOrderStatus.CANCELLED),
                     _row(0, is_deleted=True),
-                ]
+                ],
             )
             await session.commit()
 

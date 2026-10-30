@@ -16,7 +16,7 @@ class CrossedBookError(Exception):
     def __init__(self, contract: ContractCode, bid: Order, ask: Order):
         super().__init__(
             f"contract {contract.value} rebuilt crossed: bid {bid.id} at {bid.price} "
-            f">= ask {ask.id} at {ask.price}"
+            f">= ask {ask.id} at {ask.price}",
         )
         self.contract = contract
 
@@ -28,7 +28,7 @@ class UnorderedRebuildError(Exception):
         super().__init__(
             f"contract {order.contract_id.value}: order {order.id} placed at "
             f"{order.placed_at} arrived after order {previous.id} placed at "
-            f"{previous.placed_at}"
+            f"{previous.placed_at}",
         )
 
 

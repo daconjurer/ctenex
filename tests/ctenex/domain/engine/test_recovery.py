@@ -28,7 +28,11 @@ def _dispatcher(clock=lambda: NOW) -> Dispatcher:
 
 
 def _resting(
-    side: OrderSide, price: str, seconds: int, remaining: str = "10", contract=UK
+    side: OrderSide,
+    price: str,
+    seconds: int,
+    remaining: str = "10",
+    contract=UK,
 ):
     order = limit_order(uuid4(), side, price, contract=contract)
     order.placed_at = NOW + timedelta(seconds=seconds)
