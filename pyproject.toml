@@ -49,8 +49,11 @@ bot = [
 
 [tool.ruff.lint]
 # Keep the defaults and add: a `noqa` must name its rules and still suppress something,
-# and `type: ignore` must name its rules.
-extend-select = ["RUF100", "PGH003", "PGH004"]
+# `type: ignore` must name its rules, and multi-line lists end with a trailing comma
+# (COM812), which the formatter keeps but never adds to arguments that fit on one
+# indented line. `ruff format` warns that COM812 may conflict with it; checked: the
+# fixes and the formatter agree, so the warning is expected.
+extend-select = ["RUF100", "PGH003", "PGH004", "COM812"]
 
 [tool.basedpyright]
 # The defaults of pyright, so the switch changes the tool and not the rules

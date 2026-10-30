@@ -13,6 +13,10 @@ just coverage
 > Note: `just check` runs everything; `just static` runs just the read-only
 > checks (lint, format, type-check) that CI and the no-mistakes gate use.
 
+Multi-line argument lists, collections and signatures end with a trailing comma, so the formatter keeps them one item per line.
+The formatter cannot add that comma itself, so `just lint` adds it (ruff rule `COM812`) and CI fails without it; run `just lint` before `just format`.
+The rule is set in `pyproject.toml`, so editors running ruff flag a missing comma too; `ruff format` prints a warning that `COM812` may conflict with it, which is expected (the two were checked to agree).
+
 ### DB-backed tests
 
 The matching engine and order book tests run against a real Postgres. Start a
