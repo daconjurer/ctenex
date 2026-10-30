@@ -13,10 +13,7 @@ from ctenex.api.v1.schemas.order import (
 )
 from ctenex.bot.bots.basic.market_maker.orders_generator import BasicOrdersGenerator
 from ctenex.domain.enums import OrderSide, OrderType
-from ctenex.settings.application import get_app_settings
 from ctenex.utils.contracts import validate_contract_id
-
-settings = get_app_settings()
 
 
 class ExchangeBot:

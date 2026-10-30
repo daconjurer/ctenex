@@ -8,10 +8,11 @@ import typer
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.exchange_client.db.connection import get_db_connection
 from ctenex.exchange_client.db.init import init_db
-from ctenex.settings.application import get_app_settings
+from ctenex.settings.api import APISettings
 from ctenex.utils.contracts import validate_contract_id
 
-settings = get_app_settings()
+# Only the API settings: the client talks to the exchange over HTTP, never to Postgres
+settings = APISettings()
 
 app = typer.Typer()
 
@@ -25,7 +26,7 @@ def place_order(
     price: float = typer.Argument(..., help="Order price (2 decimal places precision)"),
 ):
     """Place a new order through the exchange API."""
-    base_url = str(settings.api.base_url)
+    base_url = str(settings.base_url)
 
     contract = validate_contract_id(contract_id, base_url)
     tick_size = contract.tick_size
