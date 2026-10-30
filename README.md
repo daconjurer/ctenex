@@ -70,7 +70,7 @@ The system exposes its functionality through a FastAPI REST API, allowing:
 - Listing the trades of an order
 - Checking contract specifications
 
-See the [REST API section](./docs/client-exchange.md#rest-api) for the endpoints and the validation rules.
+See the [REST API section](./docs/client-exchange.md#rest-api) for the endpoints and the validation rules, and [Architecture](./docs/architecture.md) for how the app matches in memory and journals to Postgres.
 
 ## Exchange client
 
