@@ -64,15 +64,22 @@ class ExchangeService:
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
-                f"Order {order_id} is {stored.status} and cannot be cancelled"
+                f"Order {order_id} is {stored.status} and cannot be cancelled",
             )
         return _order_response(order)
 
     async def get_orders(
-        self, filter: OrderFilter, sort: SortParams, limit: int, page: int
+        self,
+        filter: OrderFilter,
+        sort: SortParams,
+        limit: int,
+        page: int,
     ) -> list[OrderGetResponse]:
         orders = await self.orders.get_orders(
-            filter=filter, page=page, limit=limit, sort=sort
+            filter=filter,
+            page=page,
+            limit=limit,
+            sort=sort,
         )
         return [_order_response(order) for order in orders]
 

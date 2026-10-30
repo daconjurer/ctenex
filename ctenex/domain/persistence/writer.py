@@ -42,5 +42,5 @@ class PostgresPersistence:
                 status=order.status,
                 cancel_reason=order.cancel_reason,
                 updated_at=func.now(),
-            )
+            ),
         )

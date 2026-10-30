@@ -102,7 +102,7 @@ class AsyncDatabaseConnection:
 
 
 db_connection = AsyncDatabaseConnection(
-    engine=create_custom_engine(str(db_settings.db_path))
+    engine=create_custom_engine(str(db_settings.db_path)),
 )
 
 

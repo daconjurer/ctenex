@@ -42,25 +42,29 @@ def register_cors(app: FastAPI) -> None:
 def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(OrderValidationError)
     async def order_validation_error_handler(
-        _: Request, exc: OrderValidationError
+        _: Request,
+        exc: OrderValidationError,
     ) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
 
     @app.exception_handler(OrderNotCancellableError)
     async def order_not_cancellable_error_handler(
-        _: Request, exc: OrderNotCancellableError
+        _: Request,
+        exc: OrderNotCancellableError,
     ) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(exc)})
 
     @app.exception_handler(OrderNotFoundError)
     async def order_not_found_error_handler(
-        _: Request, exc: OrderNotFoundError
+        _: Request,
+        exc: OrderNotFoundError,
     ) -> JSONResponse:
         return JSONResponse(status_code=404, content={"detail": str(exc)})
 
     @app.exception_handler(ContractHaltedError)
     async def contract_halted_error_handler(
-        _: Request, exc: ContractHaltedError
+        _: Request,
+        exc: ContractHaltedError,
     ) -> JSONResponse:
         return JSONResponse(status_code=503, content={"detail": str(exc)})
 

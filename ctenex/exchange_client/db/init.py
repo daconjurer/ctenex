@@ -15,7 +15,7 @@ def init_db():
                     status TEXT,
                     created_at TIMESTAMP
                 )
-            """
+            """,
         )
 
 

@@ -104,7 +104,8 @@ class ExchangeBot:
         """
 
         response = await self.exchange_client.post(
-            url="/v1/orders", json=order.model_dump(mode="json")
+            url="/v1/orders",
+            json=order.model_dump(mode="json"),
         )
         response.raise_for_status()
         logger.info(f"Placed order: {response.json()}")
@@ -137,7 +138,7 @@ class ExchangeBot:
 
         logger.debug(
             f"Processing {len(orders)} orders for contract {self.contract_id}. "
-            f"Batch interval: [{first_order_timestamp} - {last_order_timestamp}]"
+            f"Batch interval: [{first_order_timestamp} - {last_order_timestamp}]",
         )
 
         price_moments = []
@@ -180,7 +181,7 @@ class ExchangeBot:
 
         logger.info(
             f"Processed {processing_result.number_of_orders_processed} orders for contract {self.contract_id}. "
-            f"Interval: [{first_order_timestamp} - {last_order_timestamp}]"
+            f"Interval: [{first_order_timestamp} - {last_order_timestamp}]",
         )
 
         return processing_result
@@ -211,7 +212,7 @@ class ExchangeBot:
                         :best_bid,
                         :best_ask
                     )
-                    """
+                    """,
                 ),
                 price_moments,
             )
@@ -224,14 +225,14 @@ class ExchangeBot:
 
         current_timestamp = datetime.now(timezone.utc)
         start_timestamp = current_timestamp - timedelta(
-            milliseconds=int(self.base_drift_in_ms)
+            milliseconds=int(self.base_drift_in_ms),
         )
         end_timestamp = start_timestamp + timedelta(
-            milliseconds=int(self.sample_interval_in_ms)
+            milliseconds=int(self.sample_interval_in_ms),
         )
 
         logger.debug(
-            f"Getting orders for interval [{start_timestamp} - {end_timestamp}]"
+            f"Getting orders for interval [{start_timestamp} - {end_timestamp}]",
         )
         orders_in_exchange = await self.get_orders(
             contract_id=self.contract_id,
@@ -246,10 +247,10 @@ class ExchangeBot:
 
             start_timestamp = end_timestamp
             end_timestamp = start_timestamp + timedelta(
-                milliseconds=int(self.sample_interval_in_ms)
+                milliseconds=int(self.sample_interval_in_ms),
             )
             drift_error_in_ms = (current_timestamp - start_timestamp) / timedelta(
-                milliseconds=1
+                milliseconds=1,
             )
 
             ### Use the error to adjust the period and keep the drift constant
@@ -263,7 +264,7 @@ class ExchangeBot:
             await asyncio.sleep(adjusted_period_in_millis / 1000)
 
             logger.debug(
-                f"Getting orders for interval [{start_timestamp} - {end_timestamp}]"
+                f"Getting orders for interval [{start_timestamp} - {end_timestamp}]",
             )
             orders_in_exchange = await self.get_orders(
                 contract_id=self.contract_id,

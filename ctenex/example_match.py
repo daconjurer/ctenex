@@ -20,7 +20,7 @@ def example_match():
             type=OrderType.LIMIT,
             price=Decimal("100"),
             quantity=Decimal("100"),
-        )
+        ),
     )
 
     # Add a limit sell order for contract MAR_100_MW
@@ -32,7 +32,7 @@ def example_match():
             type=OrderType.LIMIT,
             price=Decimal("101.50"),
             quantity=Decimal("100"),
-        )
+        ),
     )
 
     # Add a market buy order for contract MAR_100_MW
@@ -43,7 +43,7 @@ def example_match():
             side=OrderSide.BUY,
             type=OrderType.MARKET,
             quantity=Decimal("100"),
-        )
+        ),
     )
 
     # Add a limit sell order for contract MAR_100_MW
@@ -55,11 +55,11 @@ def example_match():
             type=OrderType.LIMIT,
             price=Decimal("99.50"),
             quantity=Decimal("100"),
-        )
+        ),
     )
 
     print(
-        f"Total orders in {ContractCode.UK_BL_MAR_25} book: {len(matching_engine.get_orders(ContractCode.UK_BL_MAR_25))}"
+        f"Total orders in {ContractCode.UK_BL_MAR_25} book: {len(matching_engine.get_orders(ContractCode.UK_BL_MAR_25))}",
     )
 
 

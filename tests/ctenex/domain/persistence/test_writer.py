@@ -52,7 +52,8 @@ async def _rows(sessions, model):
 
 class TestPostgresPersistence:
     async def test_a_cycle_lands_the_order_the_resting_update_and_the_trade(
-        self, sessions
+        self,
+        sessions,
     ):
         # Setup
         dispatcher = _dispatcher(sessions)
@@ -118,7 +119,8 @@ class TestPostgresPersistence:
         assert row.cancel_reason == CancelReason.USER
 
     async def test_the_schema_rejects_a_cancelled_order_without_a_reason(
-        self, sessions
+        self,
+        sessions,
     ):
         # Setup
         order = limit_order(uuid4(), OrderSide.SELL, "100")
@@ -132,7 +134,8 @@ class TestPostgresPersistence:
         assert "ck_orders_cancel_reason_iff_cancelled" in str(e.value)
 
     async def test_a_failed_cycle_leaves_no_partial_state_and_halts_the_contract(
-        self, sessions
+        self,
+        sessions,
     ):
         # Setup: the resting sell never reached Postgres, so the trade's foreign key fails
         # after the incoming order's insert and the resting update were already issued

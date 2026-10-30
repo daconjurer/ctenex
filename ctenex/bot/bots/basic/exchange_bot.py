@@ -69,7 +69,8 @@ class ExchangeBot:
 
     async def place_order(self, order: OrderAddRequest) -> OrderAddResponse:
         response = await self.exchange_client.post(
-            url="/v1/orders", json=order.model_dump(mode="json")
+            url="/v1/orders",
+            json=order.model_dump(mode="json"),
         )
         response.raise_for_status()
         logger.info(f"Placed order: {response.json()}")
@@ -81,7 +82,7 @@ class ExchangeBot:
             return
 
         logger.info(
-            f"Processing {len(orders)} {status} order(s) for contract {self.contract_id}"
+            f"Processing {len(orders)} {status} order(s) for contract {self.contract_id}",
         )
 
         for order in orders:
@@ -174,7 +175,8 @@ class ExchangeBot:
                 if order.trader_id != self.trader_id
             ]
             await self.process_orders(
-                partially_filled_orders, status="partially_filled"
+                partially_filled_orders,
+                status="partially_filled",
             )
 
             await asyncio.sleep(self.poll_interval)

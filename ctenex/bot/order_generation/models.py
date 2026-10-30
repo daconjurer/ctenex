@@ -34,7 +34,7 @@ class OrderSpecification(BaseModel):
     @property
     def placed_at(self) -> datetime:
         return self.timestamp_reference + timedelta(
-            milliseconds=self.placed_at_absolute_timedelta_in_ms
+            milliseconds=self.placed_at_absolute_timedelta_in_ms,
         )
 
 

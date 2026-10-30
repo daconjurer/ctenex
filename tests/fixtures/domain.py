@@ -154,7 +154,7 @@ async def supported_contract_gb(setup_and_teardown_db):
             Country(
                 country_id="GB",
                 name="United Kingdom",
-            )
+            ),
         )
         session.add_all([*build_units(), *build_currencies()])
         await session.commit()

@@ -183,7 +183,8 @@ class TestOrderBook:
 
         # Test and validation
         with pytest.raises(
-            ValueError, match="Order cannot be cancelled as it has no price"
+            ValueError,
+            match="Order cannot be cancelled as it has no price",
         ):
             self.order_book.cancel_order(order.id)
 

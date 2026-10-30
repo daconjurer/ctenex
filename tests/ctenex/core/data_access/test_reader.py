@@ -41,7 +41,7 @@ class TestSoftDeleteFiltering:
 
         # Test
         found = await orders_reader.get_by(
-            OrderFilterParams(contract_id=entity.contract_id)
+            OrderFilterParams(contract_id=entity.contract_id),
         )
 
         # Validation
@@ -165,7 +165,7 @@ class TestGenericReader:
 
         # Test
         found = await orders_reader.get_many(
-            filter=OrderFilterParams(price=Decimal("100"))
+            filter=OrderFilterParams(price=Decimal("100")),
         )
 
         # Validation

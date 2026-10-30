@@ -204,7 +204,8 @@ class ScenarioResult:
             else:
                 steps.setdefault(f"step {c.step}", {})[c.name] = pick(c)
         return cast(
-            Outcome, {"steps": steps, **({"book": book} if book is not None else {})}
+            Outcome,
+            {"steps": steps, **({"book": book} if book is not None else {})},
         )
 
     @property
@@ -217,7 +218,7 @@ class ScenarioResult:
                 fromfile=f"{self.name} (expected)",
                 tofile=f"{self.name} (actual)",
                 n=10_000,
-            )
+            ),
         )
 
     @property
@@ -335,7 +336,7 @@ class _ScenarioRunner:
                 price=p.price,
                 quantity=p.quantity,
                 placed_at=START + timedelta(milliseconds=no),
-            )
+            ),
         )
         price = f" @ {_num(p.price)}" if p.price is not None else ""
         action = (
@@ -398,7 +399,9 @@ class _ScenarioRunner:
 
     @staticmethod
     def _check_cancel_reason(
-        no: int, expect: Expect, outcome: StepOutcome
+        no: int,
+        expect: Expect,
+        outcome: StepOutcome,
     ) -> Check | None:
         if expect.cancel_reason is None:
             return None

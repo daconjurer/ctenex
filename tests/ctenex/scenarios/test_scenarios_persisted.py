@@ -55,8 +55,8 @@ def test_scenario_through_postgres(path: Path):
             async with sessions() as session:
                 live = await session.execute(
                     select(OrderRow.id, OrderRow.remaining_quantity).where(
-                        OrderRow.status.in_(LIVE)
-                    )
+                        OrderRow.status.in_(LIVE),
+                    ),
                 )
                 trades = await session.execute(select(TradeRow.id))
                 return {r.id: r.remaining_quantity for r in live}, len(trades.all())

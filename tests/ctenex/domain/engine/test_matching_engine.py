@@ -64,7 +64,7 @@ class TestMatchingEngine:
         assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert limit_buy_order.remaining_quantity == limit_buy_order.quantity
         assert limit_buy_order in self.matching_engine.get_orders(
-            ContractCode.UK_BL_MAR_25
+            ContractCode.UK_BL_MAR_25,
         )
 
     def test_add_limit_sell_order_no_match(
@@ -84,7 +84,7 @@ class TestMatchingEngine:
         assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert limit_sell_order.remaining_quantity == limit_sell_order.quantity
         assert limit_sell_order in self.matching_engine.get_orders(
-            ContractCode.UK_BL_MAR_25
+            ContractCode.UK_BL_MAR_25,
         )
 
     def test_match_limit_orders_exact_quantity(
@@ -124,7 +124,7 @@ class TestMatchingEngine:
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
         placed_order, _, _ = self.matching_engine.add_order(
-            limit_sell_order
+            limit_sell_order,
         )  # Quantity: 5.0
 
         # Validation
@@ -152,7 +152,7 @@ class TestMatchingEngine:
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
         placed_order, _, _ = self.matching_engine.add_order(
-            second_limit_sell_order
+            second_limit_sell_order,
         )  # Quantity: 15.0
 
         # Validation
@@ -433,7 +433,8 @@ class TestSelfMatchPrevention:
 
     @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
     def test_order_reaching_its_own_trader_is_cancelled_and_does_not_rest(
-        self, side: OrderSide
+        self,
+        side: OrderSide,
     ):
         # Setup
         trader = uuid4()
@@ -496,7 +497,10 @@ class TestSelfMatchPrevention:
         ],
     )
     def test_own_order_at_best_price_blocks_the_next_price_level(
-        self, side: OrderSide, best_price: str, next_price: str
+        self,
+        side: OrderSide,
+        best_price: str,
+        next_price: str,
     ):
         # Setup: the only order at the best price is the trader's own
         trader = uuid4()

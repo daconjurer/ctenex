@@ -79,11 +79,15 @@ SEEDED = {
     ],
 )
 def test_an_order_is_checked_against_the_rules_of_its_own_contract(
-    price: str, quantity: str, accepted: set[ContractCode]
+    price: str,
+    quantity: str,
+    accepted: set[ContractCode],
 ):
     for code, seeded in SEEDED.items():
         request = make_request(
-            contract_id=code, price=Decimal(price), quantity=Decimal(quantity)
+            contract_id=code,
+            price=Decimal(price),
+            quantity=Decimal(quantity),
         )
         if code in accepted:
             validate_order(request, seeded)

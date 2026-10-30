@@ -43,7 +43,8 @@ class TestRunScenario:
     def test_wrong_trade_price_fails_with_readable_diff(self, tmp_path, engine):
         # Setup
         text = PASSING.replace(
-            '- {buy: b1, sell: s1, price: "100"', '- {buy: b1, sell: s1, price: "99"'
+            '- {buy: b1, sell: s1, price: "100"',
+            '- {buy: b1, sell: s1, price: "99"',
         )
 
         # Test

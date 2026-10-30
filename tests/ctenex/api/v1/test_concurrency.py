@@ -43,7 +43,7 @@ def _stored() -> tuple[int, int]:
             filled = await conn.scalar(
                 select(func.count())
                 .select_from(OrderRow)
-                .where(OrderRow.status == "filled")
+                .where(OrderRow.status == "filled"),
             )
             trades = await conn.scalar(select(func.count()).select_from(TradeRow))
         await engine.dispose()
@@ -65,7 +65,7 @@ def test_concurrent_market_buys_never_fill_a_resting_order_twice(
             pool.map(
                 lambda _: _post(client, OrderSide.BUY, OrderType.MARKET),
                 range(RESTING),
-            )
+            ),
         )
 
     # Validation: the responses, and what Postgres ended up holding

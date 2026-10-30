@@ -31,7 +31,7 @@ def _single_thread(
         if threading.get_ident() != self._thread:
             raise RuntimeError(
                 "MatchingEngine is not thread-safe: call it from the thread that "
-                "started it (writes go through the Dispatcher, on the event loop)"
+                "started it (writes go through the Dispatcher, on the event loop)",
             )
         return method(self, *args, **kwargs)
 
@@ -163,7 +163,8 @@ class MatchingEngine:
 
                 # Calculate trade quantity
                 trade_quantity = min(
-                    buy_order.remaining_quantity, sell_order.remaining_quantity
+                    buy_order.remaining_quantity,
+                    sell_order.remaining_quantity,
                 )
 
                 # Create and record the trade
@@ -240,7 +241,8 @@ class MatchingEngine:
 
                 # Calculate trade quantity
                 trade_quantity = min(
-                    sell_order.remaining_quantity, buy_order.remaining_quantity
+                    sell_order.remaining_quantity,
+                    buy_order.remaining_quantity,
                 )
 
                 # Create and record the trade

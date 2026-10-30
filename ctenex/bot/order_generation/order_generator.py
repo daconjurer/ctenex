@@ -34,13 +34,14 @@ class OrderGenerator:
 
         for order in orders_data:
             self.timestamps_deltas_in_ms.append(
-                order.placed_at_absolute_timedelta_in_ms
+                order.placed_at_absolute_timedelta_in_ms,
             )
             self.add_order_requests.append(OrderAddRequest(**order.model_dump()))
 
     async def place_order(self, order: OrderAddRequest) -> OrderAddResponse:
         response = await self.exchange_client.post(
-            url="/v1/orders", json=order.model_dump(mode="json")
+            url="/v1/orders",
+            json=order.model_dump(mode="json"),
         )
         response.raise_for_status()
 
@@ -52,7 +53,8 @@ class OrderGenerator:
         last_absolute_delta_in_ms = 0
 
         for time_delta_in_ms, add_request in zip(
-            self.timestamps_deltas_in_ms, self.add_order_requests
+            self.timestamps_deltas_in_ms,
+            self.add_order_requests,
         ):
             sleep((time_delta_in_ms - last_absolute_delta_in_ms) / 1000)
             await self.place_order(add_request)

@@ -28,7 +28,8 @@ async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
 
 
 async def open_exchange(
-    sessions: async_sessionmaker[AsyncSession], contracts: ContractReader
+    sessions: async_sessionmaker[AsyncSession],
+    contracts: ContractReader,
 ) -> ExchangeService:
     """The exchange, with its books rebuilt from the live orders in Postgres.
 

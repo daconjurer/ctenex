@@ -33,10 +33,12 @@ def place_order(
 
     # Convert float price to Decimal with 2 decimal places precision
     price_decimal = Decimal(str(price)).quantize(
-        Decimal(tick_size), rounding=ROUND_HALF_UP
+        Decimal(tick_size),
+        rounding=ROUND_HALF_UP,
     )
     quantity_decimal = Decimal(str(quantity)).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
+        Decimal("0.01"),
+        rounding=ROUND_HALF_UP,
     )
 
     typer.echo(f"Contract ID: {contract_id}")
@@ -110,13 +112,13 @@ def list_orders(
     typer.echo("\nStored Orders:")
     typer.echo("-" * 120)
     typer.echo(
-        f"{'ID':<40} {'Contract':<15} {'Side':<6} {'Quantity':<10} {'Price':<8} {'Status':<8} {'Created At'}"
+        f"{'ID':<40} {'Contract':<15} {'Side':<6} {'Quantity':<10} {'Price':<8} {'Status':<8} {'Created At'}",
     )
     typer.echo("-" * 120)
 
     for row in results:
         typer.echo(
-            f"{row[0]:<40} {row[1]:<15} {row[2]:<6} {row[3]:<10} {row[4]:<8} {row[5]:<8} {row[6]}"
+            f"{row[0]:<40} {row[1]:<15} {row[2]:<6} {row[3]:<10} {row[4]:<8} {row[5]:<8} {row[6]}",
         )
 
 

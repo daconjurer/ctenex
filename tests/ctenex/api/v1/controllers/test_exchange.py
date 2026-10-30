@@ -696,7 +696,8 @@ class TestOrderLifecycle:
     # Self-trade prevention and failure handling, through the dispatcher
 
     def test_an_order_reaching_the_traders_own_order_is_cancelled(
-        self, client: TestClient
+        self,
+        client: TestClient,
     ):
         # setup
         own = self._place(client, OrderSide.SELL)
@@ -756,16 +757,25 @@ class TestSeveralContracts:
         )
 
     def test_a_crossing_order_on_another_contract_does_not_trade(
-        self, client: TestClient
+        self,
+        client: TestClient,
     ):
         # setup
         sell = self._post(
-            client, ContractCode.UK_BL_MAR_25, OrderSide.SELL, "100.00", "5"
+            client,
+            ContractCode.UK_BL_MAR_25,
+            OrderSide.SELL,
+            "100.00",
+            "5",
         )
 
         # test
         buy = self._post(
-            client, ContractCode.DE_BL_MAR_25, OrderSide.BUY, "100.00", "5"
+            client,
+            ContractCode.DE_BL_MAR_25,
+            OrderSide.BUY,
+            "100.00",
+            "5",
         )
 
         # validation
@@ -773,7 +783,8 @@ class TestSeveralContracts:
         assert buy.json()["trades"] == []
         assert buy.json()["status"] == OpenOrderStatus.OPEN
         resting = client.get(
-            "/v1/orders", params={"contract_id": ContractCode.UK_BL_MAR_25.value}
+            "/v1/orders",
+            params={"contract_id": ContractCode.UK_BL_MAR_25.value},
         ).json()
         assert [o["id"] for o in resting] == [sell.json()["id"]]
 
@@ -795,7 +806,11 @@ class TestSeveralContracts:
                 "5",
             ).status_code,
             "size on Q2": self._post(
-                client, ContractCode.UK_BL_Q2_25, OrderSide.BUY, "100.05", "3"
+                client,
+                ContractCode.UK_BL_Q2_25,
+                OrderSide.BUY,
+                "100.05",
+                "3",
             ).status_code,
             "size on DE": self._post(
                 client,

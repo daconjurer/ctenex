@@ -54,8 +54,8 @@ class TestInitDb:
             session.add(Country(country_id="FR", name="France"))
             contract = await session.scalar(
                 select(ContractRow).where(
-                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25
-                )
+                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25,
+                ),
             )
             assert contract is not None
             contract.tick_size = Decimal("0.05")
@@ -69,8 +69,8 @@ class TestInitDb:
         async with get_async_session() as session:
             tick_size = await session.scalar(
                 select(ContractRow.tick_size).where(
-                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25
-                )
+                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25,
+                ),
             )
         assert tick_size == Decimal("0.05")
 

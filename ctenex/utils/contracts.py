@@ -21,7 +21,7 @@ def validate_contract_id(contract_id: str, base_url: str) -> ContractGetResponse
             if not valid_contract:
                 logger.error(f"Error: Contract ID '{contract_id}' is not supported")
                 raise InvalidContractIdError(
-                    f"Contract ID '{contract_id}' is not supported"
+                    f"Contract ID '{contract_id}' is not supported",
                 )
     except httpx.HTTPError as e:
         logger.error(f"Error validating contract ID: {str(e)}")

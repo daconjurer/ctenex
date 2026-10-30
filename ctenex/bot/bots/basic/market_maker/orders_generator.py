@@ -46,7 +46,7 @@ class BasicOrdersGenerator:
                         randrange(
                             BasicOrdersGenerator.MIN_PROFIT_TICKS,
                             BasicOrdersGenerator.RANDOM_TICKS_FACTOR,
-                        )
+                        ),
                     )
                 else:
                     # Place a buy order below mid-price
@@ -55,7 +55,7 @@ class BasicOrdersGenerator:
                         randrange(
                             BasicOrdersGenerator.MIN_PROFIT_TICKS,
                             BasicOrdersGenerator.RANDOM_TICKS_FACTOR,
-                        )
+                        ),
                     )
 
             # Scale quantity based on spread - larger spreads get larger orders
