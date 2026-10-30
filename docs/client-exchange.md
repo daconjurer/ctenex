@@ -20,7 +20,7 @@ The exchange lists three contracts, each with its own book, so an order only eve
 
 The contract size is the lot: quantities are whole multiples of it, in the contract's quantity unit.
 Prices are in the contract's currency, per MWh for power.
-`GET /supported-contracts` returns the unit and the currency of each contract.
+`GET /v1/supported-contracts` returns the unit and the currency of each contract.
 
 To list all the orders, do:
 
