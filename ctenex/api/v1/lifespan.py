@@ -28,29 +28,35 @@ async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator:
-    # Contracts are reference data seeded by the `migrate` service, which compose
-    # runs before the app starts.
-    contract_reader = ContractReader(get_async_session)
-    await refresh_contracts(app, contract_reader)
-
-    # One process owns the contracts: the live book is in memory and writes through
-    # to Postgres once per match cycle, so a second writer would diverge from it.
-    ownership = ContractOwnership(db_connection.get_engine())
-    await ownership.acquire(ContractCode)
     engine = MatchingEngine()
-    engine.start()
-    persistence = PostgresPersistence(db_connection.get_session_factory())
-    dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
-    # Owned first, so no other process changes the orders while they load
-    order_reader = OrderReader(get_async_session)
-    await rebuild(dispatcher, order_reader.stream_live_orders())
-    app.state.exchange = ExchangeService(
-        dispatcher,
-        order_reader,
-        TradeReader(get_async_session),
-        contract_reader,
-    )
-    yield
-    engine.stop()
-    await ownership.release()
-    await db_connection.close_engine()
+    ownership = ContractOwnership(db_connection.get_engine())
+    # Released on shutdown and on a failed startup alike (a crossed book, a database
+    # error), so a process that survives the failure can start again.
+    try:
+        # Contracts are reference data seeded by the `migrate` service, which compose
+        # runs before the app starts.
+        contract_reader = ContractReader(get_async_session)
+        await refresh_contracts(app, contract_reader)
+
+        # One process owns the contracts: the live book is in memory and writes
+        # through to Postgres once per match cycle, so a second writer would diverge.
+        await ownership.acquire(ContractCode)
+        engine.start()
+        persistence = PostgresPersistence(db_connection.get_session_factory())
+        dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+        # Owned first, so no other process changes the orders while they load
+        order_reader = OrderReader(get_async_session)
+        await rebuild(dispatcher, order_reader.stream_live_orders())
+        app.state.exchange = ExchangeService(
+            dispatcher,
+            order_reader,
+            TradeReader(get_async_session),
+            contract_reader,
+        )
+        yield
+    finally:
+        engine.stop()
+        try:
+            await ownership.release()
+        finally:
+            await db_connection.close_engine()
