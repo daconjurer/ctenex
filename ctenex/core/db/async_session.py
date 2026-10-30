@@ -79,6 +79,10 @@ class AsyncDatabaseConnection:
         if engine:
             await engine.dispose()
 
+    async def aclose(self) -> None:
+        """For `contextlib.aclosing`: the pool closes when the `async with` exits."""
+        await self.close_engine()
+
     def get_session_factory(self) -> async_sessionmaker[AsyncSession]:
         if not self._session_factory:
             self._session_factory = async_sessionmaker(
