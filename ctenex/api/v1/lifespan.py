@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import FastAPI
@@ -28,11 +28,11 @@ async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator:
-    engine = MatchingEngine()
-    ownership = ContractOwnership(db_connection.get_engine())
-    # Released on shutdown and on a failed startup alike (a crossed book, a database
+    # Each resource registers its cleanup as it is taken, and the stack undoes them in
+    # reverse on shutdown and on a failed startup alike (a crossed book, a database
     # error), so a process that survives the failure can start again.
-    try:
+    async with AsyncExitStack() as cleanup:
+        cleanup.push_async_callback(db_connection.close_engine)
         # Contracts are reference data seeded by the `migrate` service, which compose
         # runs before the app starts.
         contract_reader = ContractReader(get_async_session)
@@ -40,8 +40,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
 
         # One process owns the contracts: the live book is in memory and writes
         # through to Postgres once per match cycle, so a second writer would diverge.
-        await ownership.acquire(ContractCode)
+        ownership = ContractOwnership(db_connection.get_engine())
+        await cleanup.enter_async_context(ownership.owning(ContractCode))
+        engine = MatchingEngine()
         engine.start()
+        cleanup.callback(engine.stop)
         persistence = PostgresPersistence(db_connection.get_session_factory())
         dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
         # Owned first, so no other process changes the orders while they load
@@ -54,9 +57,3 @@ async def lifespan(app: FastAPI) -> AsyncIterator:
             contract_reader,
         )
         yield
-    finally:
-        engine.stop()
-        try:
-            await ownership.release()
-        finally:
-            await db_connection.close_engine()

@@ -1,5 +1,6 @@
 import pytest
 import pytest_asyncio
+from sqlalchemy import text
 
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.contracts import ContractCode
@@ -63,3 +64,36 @@ class TestContractOwnership:
         # Validation: the earlier contracts were free again, no release was needed
         await other.release()
         await holder.release()
+
+    async def test_owning_releases_when_its_body_raises(self, pg, other_pg):
+        # Setup
+        other = ContractOwnership(other_pg)
+
+        # Test
+        with pytest.raises(RuntimeError):
+            async with ContractOwnership(pg).owning(CONTRACTS):
+                raise RuntimeError("startup failed")
+
+        # Validation
+        await other.acquire(CONTRACTS)
+        await other.release()
+
+    async def test_owning_exits_cleanly_when_its_connection_was_killed(
+        self, pg, other_pg
+    ):
+        # Setup
+        other = ContractOwnership(other_pg)
+
+        # Test: the database drops the owner's session, as a restart or failover would
+        async with ContractOwnership(pg).owning(CONTRACTS):
+            async with other_pg.connect() as conn:
+                await conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_locks "
+                        "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()"
+                    )
+                )
+
+        # Validation: the locks went with the session, and the exit did not raise
+        await other.acquire(CONTRACTS)
+        await other.release()
