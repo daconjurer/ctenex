@@ -63,6 +63,7 @@ sequenceDiagram
 
 The ownership lock means only one process ever writes a contract, so its in-memory book and Postgres cannot be changed from two places.
 The rebuild loads orders in their stored time order, so resting orders keep their remaining quantity and time priority across a restart.
+If startup fails (a crossed book, a database error), the app releases the contract locks and closes its connections before exiting, as it does on a normal shutdown.
 
 An order cycle
 --------------

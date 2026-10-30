@@ -1,5 +1,7 @@
-from typing import Iterable
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator, Iterable
 
+from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -40,6 +42,17 @@ class ContractOwnership:
                 raise ContractAlreadyOwnedError(contract)
         self._conn = conn
 
+    @asynccontextmanager
+    async def owning(
+        self, contracts: Iterable[ContractCode]
+    ) -> AsyncGenerator[None, None]:
+        """Hold every contract's lock for the `async with` body, released on any exit."""
+        await self.acquire(contracts)
+        try:
+            yield
+        finally:
+            await self.release()
+
     async def release(self) -> None:
         if self._conn:
             await self._close(self._conn)
@@ -49,7 +62,14 @@ class ContractOwnership:
     async def _close(conn: AsyncConnection) -> None:
         # Closing only returns the connection to the pool; its session, and the
         # locks on it, would live on.
-        await conn.execute(text("SELECT pg_advisory_unlock_all()"))
+        try:
+            await conn.execute(text("SELECT pg_advisory_unlock_all()"))
+        except Exception:
+            # The session is gone or unusable (a database restart, a killed backend).
+            # Discard the connection instead of pooling it: ending the session is what
+            # frees any locks it still holds.
+            logger.warning("Could not unlock the contracts; discarding the connection")
+            await conn.invalidate()
         await conn.close()
 
     # ponytail: no liveness check - if the connection drops, ownership is lost silently;
