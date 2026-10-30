@@ -4,10 +4,12 @@ Exchange client
 To place an order, do:
 
 ```
-python3 ctenex/exchange_client/cli.py UK-BL-MAR-25 buy limit 5 100.0
+python3 ctenex/exchange_client/cli.py place-order UK-BL-MAR-25 buy limit 5 100.0
 ```
 
 The arguments are the contract, the side, the order type, the quantity and the price.
+The client talks to the exchange at `http://localhost:8000`; set `BASE_URL` to use another address.
+It needs no database settings.
 The quantity must be a multiple of the contract size and the price a multiple of the tick size, see [Order validation](#order-validation).
 
 The exchange lists three contracts, each with its own book, so an order only ever trades against orders on the same contract:
