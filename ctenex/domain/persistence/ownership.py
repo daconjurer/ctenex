@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from ctenex.domain.engine.models import ContractId
 
+APPLICATION_NAME = "ctenex:ownership"
+
 
 class ContractAlreadyOwnedError(Exception):
     """Another process holds the contract, so this one must not serve it."""
@@ -32,6 +34,8 @@ class ContractOwnership:
         """Take every contract's lock, or none: raises if any is already owned."""
         conn = await self._engine.connect()
         await conn.execution_options(isolation_level="AUTOCOMMIT")
+        # Named so operators (and the failure drills) can find it in pg_stat_activity
+        await conn.execute(text(f"SET application_name = '{APPLICATION_NAME}'"))
         for contract in contracts:
             owned = await conn.scalar(
                 text("SELECT pg_try_advisory_lock(hashtext(:key))"),
@@ -65,6 +69,7 @@ class ContractOwnership:
         # locks on it, would live on.
         try:
             await conn.execute(text("SELECT pg_advisory_unlock_all()"))
+            await conn.execute(text("RESET application_name"))
         except Exception:
             # The session is gone or unusable (a database restart, a killed backend).
             # Discard the connection instead of pooling it: ending the session is what
