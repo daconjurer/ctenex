@@ -1,7 +1,7 @@
 """Postgres failures reproduced against the app, as found by the VS-540 drill.
 
 Each test states the behaviour the app should have; the xfail ones fail today and are
-fixed by VS-541.
+fixed by VS-547 and VS-541.
 """
 
 import asyncio
@@ -50,7 +50,7 @@ def _run(statement: str, **params) -> None:
 class TestOwnershipConnectionDies:
     @pytest.mark.xfail(
         strict=True,
-        reason="VS-541: ownership is lost silently, so a second app can take the "
+        reason="VS-547: ownership is lost silently, so a second app can take the "
         "contracts and both fill the same orders",
     )
     def test_the_app_stops_writing_the_contracts_it_no_longer_owns(self):
