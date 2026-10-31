@@ -1,5 +1,7 @@
+import gc
 import os
 
+import pytest
 from hypothesis import settings
 
 # Shared fixtures are registered once here, so test modules use them by name
@@ -22,3 +24,14 @@ settings.register_profile(
     database=None,
 )
 settings.load_profile(os.getenv("HYPOTHESIS_PROFILE", "default"))
+
+
+@pytest.fixture(autouse=True)
+def collect_garbage():
+    """Detects leaks, does not fix them: a leaked connection fails the test that leaked it.
+
+    An unclosed asyncpg connection only warns when the cycle collector frees it, which
+    can be in a later test or after the session, outside the pytest.ini filters.
+    """
+    yield
+    gc.collect()

@@ -6,11 +6,7 @@ import pytest
 from fastapi import FastAPI
 
 from ctenex.api.v1.lifespan import refresh_contracts
-from ctenex.core.db.async_session import (
-    create_custom_engine,
-    db_connection,
-    get_async_session,
-)
+from ctenex.core.db.async_session import create_custom_engine, get_async_session
 from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import Commodity, DeliveryPeriod
 from ctenex.domain.persistence.reader import ContractReader
@@ -115,24 +111,25 @@ class TestRestart:
 
 
 class TestOwnership:
-    def test_a_second_app_cannot_serve_the_same_contracts(self):
+    async def test_an_app_cannot_serve_contracts_another_process_owns(self):
         # setup
         from fastapi.testclient import TestClient
 
         from ctenex.api.app_factory import create_app
         from ctenex.api.v1.lifespan import lifespan
-        from ctenex.domain.persistence.ownership import ContractAlreadyOwnedError
+        from ctenex.domain.persistence.ownership import (
+            ContractAlreadyOwnedError,
+            ContractOwnership,
+        )
 
-        with TestClient(create_app(routers=[], lifespan=lifespan)) as client:
-            # A second process would not share this pool, and its connections belong
-            # to this client's event loop, so the second app must not reuse them
-            assert client.portal
-            client.portal.call(db_connection.close_engine)
-
+        # Another process: its own engine, so it shares no pool with the app
+        other_process = create_custom_engine(str(get_app_settings().db.uri))
+        async with ContractOwnership(other_process).owning(ContractCode):
             # test
             with pytest.raises(ContractAlreadyOwnedError):
                 with TestClient(create_app(routers=[], lifespan=lifespan)):
                     pass
+        await other_process.dispose()
 
     @pytest.mark.usefixtures("supported_contract_gb")
     def test_a_failed_startup_releases_the_contracts(self):

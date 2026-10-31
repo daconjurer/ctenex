@@ -15,7 +15,7 @@ CONTRACTS = list(ContractCode)
 
 @pytest_asyncio.fixture
 async def pg():
-    # Its own engine: pooled connections belong to the event loop of the test that opened them
+    # Its own engine, opened and disposed in the test's event loop
     engine = create_custom_engine(str(get_app_settings().db.uri))
     yield engine
     await engine.dispose()

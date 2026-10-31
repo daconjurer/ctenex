@@ -11,12 +11,12 @@ from ctenex.settings.application import get_app_settings
 db_settings = get_app_settings().db
 
 
-@pytest_asyncio.fixture(scope="class")
+@pytest_asyncio.fixture
 async def async_session(session_generator=get_async_session):
     return session_generator
 
 
-@pytest_asyncio.fixture(scope="class")
+@pytest_asyncio.fixture
 async def engine():
     engine = create_custom_engine(str(db_settings.uri))
     yield engine

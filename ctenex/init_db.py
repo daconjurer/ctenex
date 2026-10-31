@@ -32,11 +32,10 @@ async def init_db(reset: bool = False):
     inserted if absent (existing rows are never updated). Pass `reset` to drop
     everything first.
     """
-    db_settings = get_app_settings().db
-    engine = create_custom_engine(str(db_settings.uri))
-
     if reset:
+        engine = create_custom_engine(str(get_app_settings().db.uri))
         await DatabaseManager.drop_db(engine=engine)
+        await engine.dispose()
     # Alembic runs its own event loop, so it goes to a thread
     await asyncio.to_thread(command.upgrade, alembic_config(), "head")
 
