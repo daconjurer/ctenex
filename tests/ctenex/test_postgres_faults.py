@@ -1,7 +1,6 @@
-"""Postgres failures reproduced against the app, as found by the VS-540 drill.
+"""Postgres failures reproduced against the running app.
 
-Each test states the behaviour the app should have; the xfail ones fail today and are
-fixed by VS-547 and VS-541.
+Each test states the behaviour the app should have; the xfail ones fail today.
 """
 
 import asyncio
@@ -50,7 +49,7 @@ def _run(statement: str, **params) -> None:
 class TestOwnershipConnectionDies:
     @pytest.mark.xfail(
         strict=True,
-        reason="VS-547: ownership is lost silently, so a second app can take the "
+        reason="ownership is lost silently, so a second app can take the "
         "contracts and both fill the same orders",
     )
     def test_the_app_stops_writing_the_contracts_it_no_longer_owns(self):
@@ -71,7 +70,7 @@ class TestOwnershipConnectionDies:
 class TestWriteConnectionDiesMidCycle:
     @pytest.mark.xfail(
         strict=True,
-        reason="VS-541: a halted contract only comes back after a restart",
+        reason="a halted contract only comes back after a restart",
     )
     def test_the_contract_serves_again_once_postgres_answers(self):
         locked = threading.Event()
@@ -82,7 +81,7 @@ class TestWriteConnectionDiesMidCycle:
             engine = create_custom_engine(str(get_app_settings().db.uri))
             async with engine.begin() as conn:
                 await conn.execute(
-                    text("LOCK TABLE book.orders IN ACCESS EXCLUSIVE MODE")
+                    text("LOCK TABLE book.orders IN ACCESS EXCLUSIVE MODE"),
                 )
                 locked.set()
                 for _ in range(50):
