@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field
 
 from ctenex.domain.base_model import BaseDomainModel
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.enums import (
     CancelReason,
     Commodity,
@@ -18,7 +18,7 @@ from ctenex.domain.enums import (
 
 
 class Order(BaseDomainModel):
-    contract_id: ContractCode
+    contract_id: ContractId
     trader_id: UUID
     side: OrderSide
     type: OrderType

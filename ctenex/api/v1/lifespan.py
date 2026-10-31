@@ -1,12 +1,12 @@
 from contextlib import aclosing, asynccontextmanager
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Iterable
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.v1.service import ExchangeService
 from ctenex.core.db.async_session import db_connection, get_async_session
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.recovery import rebuild
@@ -16,20 +16,20 @@ from ctenex.domain.persistence.writer import PostgresPersistence
 
 
 async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
-    """(Re)load the supported contracts from the DB into `app.state.contracts`.
+    """(Re)load the contract registry into `app.state.contracts`.
 
-    Runs at startup, and can be called on demand to pick up contract changes
-    without a restart. The registry is swapped in one assignment, so in-flight
-    requests see either the old or the new one, never a partial load.
+    Order validation reads it, so calling this again picks up contract changes for
+    validation. The books, locks and ownership are built from it at startup only, so a
+    newly onboarded contract trades after a restart. The registry is swapped in one
+    assignment, so in-flight requests see either the old or the new one.
     """
-    # ponytail: first 1000 contracts, page through if the set ever grows
-    contracts = await reader.get_many(limit=1000)
-    app.state.contracts = {c.contract_id: c for c in contracts}
+    app.state.contracts = await reader.registry()
 
 
 async def open_exchange(
     sessions: async_sessionmaker[AsyncSession],
     contracts: ContractReader,
+    contract_ids: Iterable[ContractId],
 ) -> ExchangeService:
     """The exchange, with its books rebuilt from the live orders in Postgres.
 
@@ -37,7 +37,7 @@ async def open_exchange(
     they load.
     """
     engine = MatchingEngine()
-    engine.start()
+    engine.start(contract_ids)
     persistence = PostgresPersistence(sessions)
     dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
     orders = OrderReader(get_async_session)
@@ -64,9 +64,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         # memory and writes through to Postgres once per match cycle, so a second
         # writer would diverge from it. The locks live on a pooled connection, so they
         # are released before the pool closes.
-        async with ContractOwnership(db_connection.get_engine()).owning(ContractCode):
+        contract_ids = list(app.state.contracts)
+        async with ContractOwnership(db_connection.get_engine()).owning(contract_ids):
             app.state.exchange = await open_exchange(
                 db_connection.get_session_factory(),
                 contracts,
+                contract_ids,
             )
             yield

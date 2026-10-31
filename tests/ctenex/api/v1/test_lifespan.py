@@ -6,14 +6,38 @@ import pytest
 from fastapi import FastAPI
 
 from ctenex.api.v1.lifespan import refresh_contracts
-from ctenex.core.db.async_session import create_custom_engine, get_async_session
-from ctenex.domain.contracts import ContractCode
+from ctenex.core.db.async_session import (
+    create_custom_engine,
+    db_connection,
+    get_async_session,
+)
+from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.enums import Commodity, DeliveryPeriod
 from ctenex.domain.persistence.reader import ContractReader
 from ctenex.domain.persistence.tables import ContractRow
 from ctenex.settings.application import get_app_settings
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
+
+
+async def _onboard_april_contract() -> None:
+    """A contract added as data only: no constant in the code names it."""
+    async with get_async_session() as session:
+        session.add(
+            ContractRow(
+                contract_id="UK-BL-APR-25",
+                commodity=Commodity.POWER,
+                delivery_period=DeliveryPeriod.MONTHLY,
+                contract_size=Decimal("1"),
+                tick_size=Decimal("0.01"),
+                location="GB",
+                quantity_unit="MW",
+                currency="GBP",
+                start_date=datetime(2025, 4, 1),
+                end_date=datetime(2025, 4, 30),
+            ),
+        )
+        await session.commit()
 
 
 class TestRefreshContracts:
@@ -28,7 +52,7 @@ class TestRefreshContracts:
         await refresh_contracts(app, ContractReader(get_async_session))
 
         # validation
-        assert list(app.state.contracts) == [ContractCode.UK_BL_MAR_25]
+        assert list(app.state.contracts) == [UK_BL_MAR_25]
 
     async def test_picks_up_new_contracts(
         self,
@@ -37,22 +61,7 @@ class TestRefreshContracts:
         # setup
         app = FastAPI()
         await refresh_contracts(app, ContractReader(get_async_session))
-        async with get_async_session() as session:
-            session.add(
-                ContractRow(
-                    contract_id="UK-BL-APR-25",
-                    commodity=Commodity.POWER,
-                    delivery_period=DeliveryPeriod.MONTHLY,
-                    contract_size=Decimal("1"),
-                    tick_size=Decimal("0.01"),
-                    location="GB",
-                    quantity_unit="MW",
-                    currency="GBP",
-                    start_date=datetime(2025, 4, 1),
-                    end_date=datetime(2025, 4, 30),
-                ),
-            )
-            await session.commit()
+        await _onboard_april_contract()
 
         # test
         await refresh_contracts(app, ContractReader(get_async_session))
@@ -75,7 +84,7 @@ class TestRestart:
 
         def order(side: str, price: str, quantity: str, trader=None) -> dict:
             return {
-                "contract_id": ContractCode.UK_BL_MAR_25.value,
+                "contract_id": UK_BL_MAR_25,
                 "trader_id": str(trader or uuid4()),
                 "side": side,
                 "type": "limit",
@@ -111,6 +120,7 @@ class TestRestart:
 
 
 class TestOwnership:
+    @pytest.mark.usefixtures("supported_contract_gb")
     async def test_an_app_cannot_serve_contracts_another_process_owns(self):
         # setup
         from fastapi.testclient import TestClient
@@ -124,7 +134,7 @@ class TestOwnership:
 
         # Another process: its own engine, so it shares no pool with the app
         other_process = create_custom_engine(str(get_app_settings().db.uri))
-        async with ContractOwnership(other_process).owning(ContractCode):
+        async with ContractOwnership(other_process).owning(SEEDED_CONTRACTS):
             # test
             with pytest.raises(ContractAlreadyOwnedError):
                 with TestClient(create_app(routers=[], lifespan=lifespan)):
@@ -146,7 +156,7 @@ class TestOwnership:
 
         def order(side: str, price: str) -> dict:
             return {
-                "contract_id": ContractCode.UK_BL_MAR_25.value,
+                "contract_id": UK_BL_MAR_25,
                 "trader_id": str(uuid4()),
                 "side": side,
                 "type": "limit",
@@ -178,3 +188,37 @@ class TestOwnership:
 
         # validation
         assert response.status_code == 200
+
+
+class TestContractRegistry:
+    @pytest.mark.usefixtures("supported_contract_gb")
+    async def test_a_contract_onboarded_as_data_trades_after_a_restart(self):
+        # setup
+        from fastapi.testclient import TestClient
+
+        from ctenex.api.app_factory import create_app
+        from ctenex.api.v1.controllers.exchange import router
+        from ctenex.api.v1.lifespan import lifespan
+
+        await _onboard_april_contract()
+        # The app starts fresh, as after a restart: close this loop's pool before it
+        # opens its own on the TestClient's loop
+        await db_connection.close_engine()
+
+        def order(side: str) -> dict:
+            return {
+                "contract_id": "UK-BL-APR-25",
+                "trader_id": str(uuid4()),
+                "side": side,
+                "type": "limit",
+                "price": "100.00",
+                "quantity": "5",
+            }
+
+        # test: the app builds its books from the registry, so the new contract has one
+        with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
+            sell = client.post("/v1/orders", json=order("sell")).json()
+            buy = client.post("/v1/orders", json=order("buy")).json()
+
+        # validation
+        assert [t["sell_order_id"] for t in buy["trades"]] == [sell["id"]]

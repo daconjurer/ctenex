@@ -19,7 +19,7 @@ from hypothesis.stateful import (
 )
 from loguru import logger
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import SEEDED_CONTRACTS, ContractId
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order, Trade
 from ctenex.domain.enums import (
@@ -37,7 +37,7 @@ quantities = st.integers(min_value=1, max_value=10).map(Decimal)
 traders = st.sampled_from(TRADERS)
 sides = st.sampled_from([OrderSide.BUY, OrderSide.SELL])
 # Several contracts, so orders on one must never touch the book of another
-contracts = st.sampled_from(list(ContractCode))
+contracts = st.sampled_from(list(SEEDED_CONTRACTS))
 
 
 def remaining(order: Order) -> Decimal:
@@ -50,7 +50,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     def start_engine(self):
         logger.disable("ctenex")  # a trace per generated step is noise here
         self.engine = MatchingEngine()
-        self.engine.start()
+        self.engine.start(SEEDED_CONTRACTS)
         self.orders: dict[UUID, Order] = {}  # every order ever placed
         self.limit: dict[UUID, Decimal | None] = {}  # its limit price (None = market)
         self.sequence: dict[UUID, int] = {}  # arrival order
@@ -194,11 +194,11 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     # State invariants, checked after every step
 
-    def _book(self, contract: ContractCode):
+    def _book(self, contract: ContractId):
         return self.engine.order_books[contract]
 
     def _books(self):
-        return [self._book(contract) for contract in ContractCode]
+        return [self._book(contract) for contract in SEEDED_CONTRACTS]
 
     @staticmethod
     def _resting(book) -> list[Order]:
@@ -222,7 +222,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     @invariant()
     def only_live_orders_rest_and_the_indexes_agree(self):
-        for contract in ContractCode:
+        for contract in SEEDED_CONTRACTS:
             book = self._book(contract)
             resting = self._resting(book)
             assert {o.id for o in resting} == set(book.orders_by_id)

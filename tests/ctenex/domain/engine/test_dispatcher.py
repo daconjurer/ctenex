@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.dispatcher import (
     Clock,
     ContractHaltedError,
@@ -23,7 +23,7 @@ def _dispatcher(
     clock: Clock = utc_now,
 ) -> Dispatcher:
     engine = MatchingEngine()
-    engine.start()
+    engine.start(SEEDED_CONTRACTS)
     return Dispatcher(engine, persist, persist_cancel, clock)
 
 
@@ -58,7 +58,7 @@ class TestDispatcher:
         gate = asyncio.Event()
 
         async def persist(result: AddOrderResult):
-            if result.order.contract_id == ContractCode.UK_BL_MAR_25:
+            if result.order.contract_id == UK_BL_MAR_25:
                 await gate.wait()
 
         dispatcher = _dispatcher(persist)
@@ -66,13 +66,13 @@ class TestDispatcher:
             uuid4(),
             OrderSide.BUY,
             "100",
-            contract=ContractCode.UK_BL_MAR_25,
+            contract=UK_BL_MAR_25,
         )
         de = limit_order(
             uuid4(),
             OrderSide.BUY,
             "100",
-            contract=ContractCode.DE_BL_MAR_25,
+            contract=DE_BL_MAR_25,
         )
         blocked = asyncio.create_task(dispatcher.submit(uk))
         await asyncio.sleep(0)  # the UK cycle is now holding its lock
@@ -88,7 +88,7 @@ class TestDispatcher:
     async def test_a_halted_contract_leaves_the_others_running(self):
         # Setup
         async def persist(result: AddOrderResult):
-            if result.order.contract_id == ContractCode.UK_BL_MAR_25:
+            if result.order.contract_id == UK_BL_MAR_25:
                 raise RuntimeError("db down")
 
         dispatcher = _dispatcher(persist)
@@ -100,7 +100,7 @@ class TestDispatcher:
             uuid4(),
             OrderSide.BUY,
             "100",
-            contract=ContractCode.DE_BL_MAR_25,
+            contract=DE_BL_MAR_25,
         )
         placed = await dispatcher.submit(de)
 
@@ -188,7 +188,7 @@ class TestDispatcher:
 
         # Validation: recovery replays by placed_at, so it must match the queue
         assert second_built.placed_at < first_built.placed_at
-        queue = dispatcher.engine.get_orders(ContractCode.UK_BL_MAR_25)
+        queue = dispatcher.engine.get_orders(UK_BL_MAR_25)
         assert [o.id for o in queue] == [second_built.id, first_built.id]
 
     @pytest.mark.parametrize(
@@ -222,7 +222,7 @@ class TestDispatcher:
             uuid4(),
             OrderSide.BUY,
             "100",
-            contract=ContractCode.DE_BL_MAR_25,
+            contract=DE_BL_MAR_25,
         )
         uk = limit_order(uuid4(), OrderSide.BUY, "100")
 

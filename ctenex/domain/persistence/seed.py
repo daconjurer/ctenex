@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25
 from ctenex.domain.enums import Commodity, DeliveryPeriod
 from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
 
@@ -37,7 +37,7 @@ def build_contracts() -> list[ContractRow]:
     """
     return [
         ContractRow(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             tick_size=Decimal("0.01"),
             contract_size=Decimal("1"),
             location="GB",
@@ -49,7 +49,7 @@ def build_contracts() -> list[ContractRow]:
             end_date=datetime(2025, 3, 31),
         ),
         ContractRow(
-            contract_id=ContractCode.DE_BL_MAR_25,
+            contract_id=DE_BL_MAR_25,
             tick_size=Decimal("0.05"),
             contract_size=Decimal("1"),
             location="DE",
@@ -61,7 +61,7 @@ def build_contracts() -> list[ContractRow]:
             end_date=datetime(2025, 3, 31),
         ),
         ContractRow(
-            contract_id=ContractCode.UK_BL_Q2_25,
+            contract_id=UK_BL_Q2_25,
             tick_size=Decimal("0.01"),
             contract_size=Decimal("5"),
             location="GB",

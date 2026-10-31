@@ -4,6 +4,7 @@ from uuid import UUID
 
 from sortedcontainers import SortedDict
 
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import (
     CancelReason,
@@ -14,7 +15,7 @@ from ctenex.domain.enums import (
 
 
 class OrderBook:
-    def __init__(self, contract_id: str):
+    def __init__(self, contract_id: ContractId):
         self.contract_id = contract_id
 
         # Buy orders sorted by price (descending) and then by time (ascending)

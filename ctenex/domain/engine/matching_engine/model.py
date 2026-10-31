@@ -1,11 +1,11 @@
 import threading
 from functools import wraps
-from typing import Callable, Concatenate, NamedTuple, ParamSpec, Type, TypeVar
+from typing import Callable, Concatenate, Iterable, NamedTuple, ParamSpec, TypeVar
 from uuid import UUID
 
 from loguru import logger
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.models import Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.engine.result import AddOrderResult
@@ -48,18 +48,18 @@ class Matched(NamedTuple):
 
 class MatchingEngine:
     def __init__(self):
-        self.order_books: dict[ContractCode, OrderBook] = {}
+        self.order_books: dict[ContractId, OrderBook] = {}
         self.trades: list[Trade] = []
         self._thread = threading.get_ident()
 
-    def start(self, contract_codes: Type[ContractCode] = ContractCode):
-        """Start the matching engine and create order books for all contract codes.
+    def start(self, contracts: Iterable[ContractId]):
+        """Start the matching engine with one order book per contract.
 
         The engine belongs to the calling thread from here on.
         """
         self._thread = threading.get_ident()
-        for contract_code in contract_codes:
-            self.order_books[contract_code] = OrderBook(contract_code)
+        for contract in contracts:
+            self.order_books[contract] = OrderBook(contract)
 
     def stop(self):
         """Stop the matching engine and clear all order books."""
@@ -104,7 +104,7 @@ class MatchingEngine:
             self.order_books[order.contract_id].add_order(order)
 
     @_single_thread
-    def get_orders(self, contract_id: ContractCode) -> list[Order]:
+    def get_orders(self, contract_id: ContractId) -> list[Order]:
         return self.order_books[contract_id].get_orders()
 
     @_single_thread
@@ -132,7 +132,7 @@ class MatchingEngine:
         ]
 
     @_single_thread
-    def get_trades(self, contract_id: ContractCode) -> list[Trade]:
+    def get_trades(self, contract_id: ContractId) -> list[Trade]:
         return [trade for trade in self.trades if trade.contract_id == contract_id]
 
     def _match_buy_order(self, buy_order: Order) -> Matched:

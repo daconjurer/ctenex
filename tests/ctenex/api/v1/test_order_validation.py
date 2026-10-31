@@ -6,7 +6,7 @@ import pytest
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, ContractId
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.domain.persistence.seed import build_contracts
 
@@ -22,7 +22,7 @@ contract = Rules(tick_size=Decimal("0.05"), contract_size=Decimal("5"))
 
 def make_request(**overrides) -> OrderAddRequest:
     fields = {
-        "contract_id": ContractCode.UK_BL_MAR_25,
+        "contract_id": UK_BL_MAR_25,
         "trader_id": uuid4(),
         "side": OrderSide.BUY,
         "type": OrderType.LIMIT,
@@ -73,15 +73,15 @@ SEEDED = {
     "price, quantity, accepted",
     [
         # 100.01 is a tick of the UK contracts but not of the German one (0.05)
-        ("100.01", "5", {ContractCode.UK_BL_MAR_25, ContractCode.UK_BL_Q2_25}),
+        ("100.01", "5", {UK_BL_MAR_25, UK_BL_Q2_25}),
         # 3 is a multiple of the March contracts' size (1) but not of the Q2 one (5)
-        ("100.05", "3", {ContractCode.UK_BL_MAR_25, ContractCode.DE_BL_MAR_25}),
+        ("100.05", "3", {UK_BL_MAR_25, DE_BL_MAR_25}),
     ],
 )
 def test_an_order_is_checked_against_the_rules_of_its_own_contract(
     price: str,
     quantity: str,
-    accepted: set[ContractCode],
+    accepted: set[ContractId],
 ):
     for code, seeded in SEEDED.items():
         request = make_request(

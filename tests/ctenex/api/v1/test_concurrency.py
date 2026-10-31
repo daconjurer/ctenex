@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import UK_BL_MAR_25
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.settings.application import get_app_settings
@@ -25,7 +25,7 @@ CLIENTS = 8
 
 def _post(client: TestClient, side: OrderSide, order_type: OrderType, price=None):
     request = OrderAddRequest(
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=uuid4(),
         side=side,
         type=order_type,

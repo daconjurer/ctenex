@@ -9,6 +9,7 @@ from sqlalchemy import select
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
@@ -109,3 +110,9 @@ class ContractReader(GenericReader[ContractRow]):
     """Reads the supported contracts."""
 
     model = ContractRow
+
+    async def registry(self) -> dict[ContractId, ContractRow]:
+        """Every supported contract, by id: the contracts the exchange serves."""
+        # ponytail: first 1000 contracts, page through if the set ever grows
+        contracts = await self.get_many(limit=1000)
+        return {ContractId(c.contract_id): c for c in contracts}

@@ -6,7 +6,7 @@ from uuid import UUID
 
 from loguru import logger
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.engine.result import AddOrderResult
@@ -25,8 +25,8 @@ def utc_now() -> datetime:
 class ContractHaltedError(Exception):
     """A persist failed after the book changed, so memory and Postgres disagree."""
 
-    def __init__(self, contract: ContractCode):
-        super().__init__(f"contract {contract.value} is halted until it is rebuilt")
+    def __init__(self, contract: ContractId):
+        super().__init__(f"contract {contract} is halted until it is rebuilt")
         self.contract = contract
 
 
@@ -59,9 +59,10 @@ class Dispatcher:
         self.persist = persist
         self.persist_cancel = persist_cancel
         self._clock = clock
-        self._last_placed: dict[ContractCode, datetime] = {}
-        self._locks = {contract: asyncio.Lock() for contract in ContractCode}
-        self._halted: set[ContractCode] = set()
+        self._last_placed: dict[ContractId, datetime] = {}
+        # One lock per book: the engine was started with the registry's contracts
+        self._locks = {contract: asyncio.Lock() for contract in engine.order_books}
+        self._halted: set[ContractId] = set()
 
     async def submit(self, order: Order) -> AddOrderResult:
         queued = perf_counter()
@@ -86,12 +87,12 @@ class Dispatcher:
                 await self._persisted(order.contract_id, self.persist_cancel(cancelled))
             return cancelled
 
-    def continue_after(self, contract: ContractCode, placed_at: datetime) -> None:
+    def continue_after(self, contract: ContractId, placed_at: datetime) -> None:
         """Stamp the contract's next order after `placed_at`, one already in its book."""
         last = self._last_placed.get(contract, placed_at)
         self._last_placed[contract] = max(last, placed_at)
 
-    def _next_placed_at(self, contract: ContractCode) -> datetime:
+    def _next_placed_at(self, contract: ContractId) -> datetime:
         now = self._clock()
         last = self._last_placed.get(contract)
         placed = now if last is None else max(now, last + TICK)
@@ -99,22 +100,22 @@ class Dispatcher:
         return placed
 
     @staticmethod
-    def _log_cycle(contract: ContractCode, queued: float, started: float) -> None:
+    def _log_cycle(contract: ContractId, queued: float, started: float) -> None:
         # The evidence for the lock-versus-queue choice: if lock waits grow, move to a queue
         logger.info(
-            f"{contract.value} cycle: lock wait {(started - queued) * 1000:.1f} ms, "
+            f"{contract} cycle: lock wait {(started - queued) * 1000:.1f} ms, "
             f"match and persist {(perf_counter() - started) * 1000:.1f} ms",
         )
 
-    def _refuse_if_halted(self, contract: ContractCode) -> None:
+    def _refuse_if_halted(self, contract: ContractId) -> None:
         if contract in self._halted:
             raise ContractHaltedError(contract)
 
-    async def _persisted(self, contract: ContractCode, persisting: Awaitable[None]):
+    async def _persisted(self, contract: ContractId, persisting: Awaitable[None]):
         try:
             await persisting
         except BaseException:
             # Includes cancellation: a persist cut short leaves the same disagreement
             self._halted.add(contract)
-            logger.critical(f"Persist failed for {contract.value}: contract halted")
+            logger.critical(f"Persist failed for {contract}: contract halted")
             raise

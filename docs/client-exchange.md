@@ -12,7 +12,8 @@ The client talks to the exchange at `http://localhost:8000`; set `BASE_URL` to u
 It needs no database settings.
 The quantity must be a multiple of the contract size and the price a multiple of the tick size, see [Order validation](#order-validation).
 
-The exchange lists three contracts, each with its own book, so an order only ever trades against orders on the same contract:
+The exchange serves the contracts in its registry (the `metadata.contracts` table), each with its own book, so an order only ever trades against orders on the same contract.
+The default seed onboards these three:
 
 | Contract | Delivery | Tick size | Contract size | Quantity unit | Currency |
 | --- | --- | --- | --- | --- | --- |

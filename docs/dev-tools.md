@@ -91,9 +91,16 @@ The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_P
 
 `docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`, with the exchange routes under `http://localhost:8000/v1/` and the interactive docs at the root.
 The app always journals to Postgres, so it needs the migrated database to start; there is no database-free mode.
-`migrate` is a one-shot container that runs `python -m ctenex.init_db`: it applies the Alembic migrations (`alembic upgrade head`) and seeds the reference data (the `GB` country and the supported contracts).
+`migrate` is a one-shot container that runs `python -m ctenex.init_db`: it applies the Alembic migrations (`alembic upgrade head`) and seeds the reference data (the `GB` country and the default contracts).
 Migrations apply only once and the seed only inserts what is missing, so it is safe on every `up` and your data survives restarts.
 The `app` service starts only after `migrate` has completed successfully.
+
+### Onboarding a contract
+
+Contracts are data: the app serves whatever is in the contract registry (`metadata.contracts`), with one book, lock and ownership lock per contract.
+To onboard one, add it to `build_contracts` in `ctenex/domain/persistence/seed.py` and run `migrate`, then restart the app.
+Inserting the row by hand also works, but `id`, `is_deleted` and `is_active` have no database default (the app sets them), and its country, unit and currency must already exist.
+The app reads the registry at startup, so a new contract is accepted and traded only after the restart.
 
 To wipe the dev database and start from scratch (this destroys all data):
 

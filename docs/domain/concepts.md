@@ -72,7 +72,7 @@ Exchange-traded energy contracts have standardised terms so that "5 March contra
 
 Example: "UK Baseload Power March 2025" delivers 1 MW for every hour in March 2025 through the UK grid, with a £0.01/MWh tick.
 
-In the codebase a contract is the `Contract` model, keyed by `ContractCode`.
+In the codebase a contract is a row of the contract registry (`ContractRow`, the `metadata.contracts` table), keyed by its `ContractId`.
 
 ## Clearing (out of scope here)
 

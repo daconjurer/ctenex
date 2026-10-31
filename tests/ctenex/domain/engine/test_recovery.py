@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
@@ -17,13 +17,13 @@ from ctenex.domain.enums import OpenOrderStatus, OrderSide
 from tests.fixtures.domain import limit_order
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
-UK = ContractCode.UK_BL_MAR_25
-DE = ContractCode.DE_BL_MAR_25
+UK = UK_BL_MAR_25
+DE = DE_BL_MAR_25
 
 
 def _dispatcher(clock=lambda: NOW) -> Dispatcher:
     engine = MatchingEngine()
-    engine.start()
+    engine.start(SEEDED_CONTRACTS)
     return Dispatcher(engine, clock=clock)
 
 
@@ -111,7 +111,7 @@ class TestRebuild:
             await rebuild(dispatcher, _stream(bid, ask))
 
         # Validation: loading never matches, so the corrupt pair did not trade away
-        assert UK.value in str(e.value)
+        assert UK in str(e.value)
         assert str(bid.id) in str(e.value) and str(ask.id) in str(e.value)
         assert dispatcher.engine.trades == []
 

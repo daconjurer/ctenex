@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import (
@@ -21,7 +21,7 @@ class TestMatchingEngine:
     def setup_method(self):
         """Create a fresh matching engine before each test."""
         self.matching_engine = MatchingEngine()
-        self.matching_engine.start()
+        self.matching_engine.start(SEEDED_CONTRACTS)
 
     def teardown_method(self):
         """Stop the matching engine after each test."""
@@ -64,7 +64,7 @@ class TestMatchingEngine:
         assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert limit_buy_order.remaining_quantity == limit_buy_order.quantity
         assert limit_buy_order in self.matching_engine.get_orders(
-            ContractCode.UK_BL_MAR_25,
+            UK_BL_MAR_25,
         )
 
     def test_add_limit_sell_order_no_match(
@@ -84,7 +84,7 @@ class TestMatchingEngine:
         assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert limit_sell_order.remaining_quantity == limit_sell_order.quantity
         assert limit_sell_order in self.matching_engine.get_orders(
-            ContractCode.UK_BL_MAR_25,
+            UK_BL_MAR_25,
         )
 
     def test_match_limit_orders_exact_quantity(
@@ -109,7 +109,7 @@ class TestMatchingEngine:
         assert limit_sell_order.remaining_quantity == 0
 
         # Both orders should be removed from the book
-        assert len(self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)) == 0
+        assert len(self.matching_engine.get_orders(UK_BL_MAR_25)) == 0
 
     def test_match_limit_orders_with_partial_fill_of_buy_order(
         self,
@@ -135,7 +135,7 @@ class TestMatchingEngine:
         assert limit_sell_order.remaining_quantity == 0
 
         # Buy order should remain in the book
-        orders = self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)
+        orders = self.matching_engine.get_orders(UK_BL_MAR_25)
         assert len(orders) == 1
         assert limit_buy_order in orders
 
@@ -164,7 +164,7 @@ class TestMatchingEngine:
         assert limit_buy_order.remaining_quantity == 0
 
         # Buy order should remain in the book
-        orders = self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)
+        orders = self.matching_engine.get_orders(UK_BL_MAR_25)
         assert len(orders) == 1
         assert second_limit_sell_order in orders
 
@@ -178,7 +178,7 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_sell_order)
         market_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -195,7 +195,7 @@ class TestMatchingEngine:
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
 
         # Book should be empty
-        assert len(self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)) == 0
+        assert len(self.matching_engine.get_orders(UK_BL_MAR_25)) == 0
 
     def test_match_market_sell_order(
         self,
@@ -207,7 +207,7 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_buy_order)
         market_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.MARKET,
@@ -230,7 +230,7 @@ class TestMatchingEngine:
         # Setup
         sell1 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -240,7 +240,7 @@ class TestMatchingEngine:
         )
         sell2 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -253,7 +253,7 @@ class TestMatchingEngine:
 
         buy_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -277,7 +277,7 @@ class TestMatchingEngine:
         # Setup
         sell1 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -287,7 +287,7 @@ class TestMatchingEngine:
         )
         sell2 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -300,7 +300,7 @@ class TestMatchingEngine:
 
         buy_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -330,11 +330,11 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_sell_order)
 
         # Test
-        trades = self.matching_engine.get_trades(ContractCode.UK_BL_MAR_25)
+        trades = self.matching_engine.get_trades(UK_BL_MAR_25)
 
         # Validation
         assert len(trades) == 1
-        assert all(t.contract_id == ContractCode.UK_BL_MAR_25 for t in trades)
+        assert all(t.contract_id == UK_BL_MAR_25 for t in trades)
 
     def test_limit_buy_order_respects_price_limit(self):
         """Test that a limit buy order does not match with asks above its limit price."""
@@ -342,7 +342,7 @@ class TestMatchingEngine:
         # Setup
         sell_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -354,7 +354,7 @@ class TestMatchingEngine:
 
         buy_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -374,7 +374,7 @@ class TestMatchingEngine:
         assert sell_order.remaining_quantity == 5.0
 
         # Both orders should remain in the book
-        orders = self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)
+        orders = self.matching_engine.get_orders(UK_BL_MAR_25)
         assert len(orders) == 2
         assert buy_order in orders
         assert sell_order in orders
@@ -385,7 +385,7 @@ class TestMatchingEngine:
         # Setup
         buy_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -397,7 +397,7 @@ class TestMatchingEngine:
 
         sell_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -417,7 +417,7 @@ class TestMatchingEngine:
         assert sell_order.remaining_quantity == 5.0
 
         # Both orders should remain in the book
-        orders = self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25)
+        orders = self.matching_engine.get_orders(UK_BL_MAR_25)
         assert len(orders) == 2
         assert buy_order in orders
         assert sell_order in orders
@@ -426,7 +426,7 @@ class TestMatchingEngine:
 class TestSelfMatchPrevention:
     def setup_method(self):
         self.matching_engine = MatchingEngine()
-        self.matching_engine.start()
+        self.matching_engine.start(SEEDED_CONTRACTS)
 
     def teardown_method(self):
         self.matching_engine.stop()
@@ -528,7 +528,7 @@ class TestSelfMatchPrevention:
 
         # Test
         market = Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=trader,
             side=side,
             type=OrderType.MARKET,
@@ -544,7 +544,7 @@ class TestSelfMatchPrevention:
 class TestOrderLifecycle:
     def setup_method(self):
         self.matching_engine = MatchingEngine()
-        self.matching_engine.start()
+        self.matching_engine.start(SEEDED_CONTRACTS)
 
     def teardown_method(self):
         self.matching_engine.stop()
@@ -578,7 +578,7 @@ class TestOrderLifecycle:
         # Validation
         assert cancelled is order
         assert order.status == ProcessedOrderStatus.CANCELLED
-        assert self.matching_engine.get_orders(ContractCode.UK_BL_MAR_25) == []
+        assert self.matching_engine.get_orders(UK_BL_MAR_25) == []
 
     def test_cancel_order_unknown_returns_none(self):
         # Test

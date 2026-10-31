@@ -1,6 +1,6 @@
 from typing import AsyncIterable
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.engine.order_book.model import OrderBook
@@ -13,9 +13,9 @@ class CrossedBookError(Exception):
     trader's opposite order, so a crossed book in Postgres means corrupt data.
     """
 
-    def __init__(self, contract: ContractCode, bid: Order, ask: Order):
+    def __init__(self, contract: ContractId, bid: Order, ask: Order):
         super().__init__(
-            f"contract {contract.value} rebuilt crossed: bid {bid.id} at {bid.price} "
+            f"contract {contract} rebuilt crossed: bid {bid.id} at {bid.price} "
             f">= ask {ask.id} at {ask.price}",
         )
         self.contract = contract
@@ -26,7 +26,7 @@ class UnorderedRebuildError(Exception):
 
     def __init__(self, order: Order, previous: Order):
         super().__init__(
-            f"contract {order.contract_id.value}: order {order.id} placed at "
+            f"contract {order.contract_id}: order {order.id} placed at "
             f"{order.placed_at} arrived after order {previous.id} placed at "
             f"{previous.placed_at}",
         )
@@ -42,7 +42,7 @@ async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
     the rebuilt ones whatever the wall clock says.
     """
     books = dispatcher.engine.order_books
-    previous: dict[ContractCode, Order] = {}
+    previous: dict[ContractId, Order] = {}
     async for order in orders:
         last = previous.get(order.contract_id)
         # Stamps are unique per contract since the dispatcher took them over; the id
@@ -62,7 +62,7 @@ def _refuse_if_crossed(book: OrderBook) -> None:
     best_bid, best_ask = -book.bids.keys()[0], book.asks.keys()[0]
     if best_bid >= best_ask:
         raise CrossedBookError(
-            ContractCode(book.contract_id),
+            book.contract_id,
             book.bid_queues[best_bid][0],
             book.ask_queues[best_ask][0],
         )

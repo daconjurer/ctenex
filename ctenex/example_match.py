@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide, OrderType
@@ -9,12 +9,12 @@ from ctenex.domain.enums import OrderSide, OrderType
 
 def example_match():
     matching_engine = MatchingEngine()
-    matching_engine.start()
+    matching_engine.start(SEEDED_CONTRACTS)
 
     # Add a limit buy order for contract MAR_100_MW
     matching_engine.add_order(
         Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("1e1590fd-f479-4bd4-ad03-56f2e265ec33"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -26,7 +26,7 @@ def example_match():
     # Add a limit sell order for contract MAR_100_MW
     matching_engine.add_order(
         Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("71c2342f-e149-4b20-9e1f-b436072095b4"),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -38,7 +38,7 @@ def example_match():
     # Add a market buy order for contract MAR_100_MW
     matching_engine.add_order(
         Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("2f5ab7d8-7c60-4728-9410-1e5108382176"),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -49,7 +49,7 @@ def example_match():
     # Add a limit sell order for contract MAR_100_MW
     matching_engine.add_order(
         Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -59,7 +59,7 @@ def example_match():
     )
 
     print(
-        f"Total orders in {ContractCode.UK_BL_MAR_25} book: {len(matching_engine.get_orders(ContractCode.UK_BL_MAR_25))}",
+        f"Total orders in {UK_BL_MAR_25} book: {len(matching_engine.get_orders(UK_BL_MAR_25))}",
     )
 
 

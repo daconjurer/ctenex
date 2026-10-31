@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from ctenex.domain.contracts import SEEDED_CONTRACTS
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from tests.fixtures.scenario_runner import ScenarioError, run_scenario
 
@@ -21,7 +22,7 @@ expect_book: {bids: [], asks: []}
 @pytest.fixture
 def engine():
     engine = MatchingEngine()
-    engine.start()
+    engine.start(SEEDED_CONTRACTS)
     yield engine
     engine.stop()
 

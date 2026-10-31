@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, computed_field
 
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.contracts import ContractId
 from ctenex.domain.enums import OrderSide, OrderType
 
 
@@ -12,7 +12,7 @@ class OrderSpecification(BaseModel):
     """Represents a synthetic order."""
 
     id: UUID = Field(description="Order UUID")
-    contract_id: ContractCode = Field(description="Contract identifier")
+    contract_id: ContractId = Field(description="Contract identifier")
     trader_id: UUID = Field(description="Trader UUID")
     side: OrderSide = Field(description="Order side (buy/sell)")
     type: OrderType = Field(description="Order type (limit/market)")
