@@ -48,8 +48,8 @@ sequenceDiagram
     participant D as Dispatcher
     participant E as MatchingEngine
 
-    L->>DB: load the supported contracts
-    L->>DB: take an advisory lock per contract
+    L->>DB: load the contract registry
+    L->>DB: take an advisory lock per registered contract
     Note over L,DB: a second app fails here instead of diverging
     L->>D: build the engine, the writer and the dispatcher
     L->>DB: stream the open and partially filled orders,<br/>ordered by placed_at
@@ -61,6 +61,7 @@ sequenceDiagram
     Note over L: serve requests
 ```
 
+The registry decides which contracts the app serves: it builds one book, one dispatcher lock and one ownership lock per registered contract.
 The ownership lock means only one process ever writes a contract, so its in-memory book and Postgres cannot be changed from two places.
 The rebuild loads orders in their stored time order, so resting orders keep their remaining quantity and time priority across a restart.
 If startup fails (a crossed book, a database error), the app releases the contract locks and closes its connections before exiting, as it does on a normal shutdown.

@@ -20,6 +20,7 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.enums import OpenOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
+from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
 from tests.fixtures.scenario_runner import run_scenario
 
@@ -38,7 +39,7 @@ def test_scenario_through_postgres(path: Path):
 
         # Setup
         engine = MatchingEngine()
-        engine.start()
+        engine.start(SEEDED_CONTRACTS)
         persistence = PostgresPersistence(sessions)
         dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
         persisted = SimpleNamespace(

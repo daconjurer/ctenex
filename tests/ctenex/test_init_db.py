@@ -4,15 +4,15 @@ import pytest
 from sqlalchemy import func, select
 
 from ctenex.core.db.async_session import get_async_session
-from ctenex.domain.contracts import ContractCode
-from ctenex.domain.persistence.seed import (
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
+from ctenex.init_db import init_db
+from ctenex.seed import (
+    UK_BL_MAR_25,
     build_contracts,
     build_countries,
     build_currencies,
     build_units,
 )
-from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
-from ctenex.init_db import init_db
 
 COUNTRIES, CONTRACTS = len(build_countries()), len(build_contracts())
 UNITS, CURRENCIES = len(build_units()), len(build_currencies())
@@ -54,7 +54,7 @@ class TestInitDb:
             session.add(Country(country_id="FR", name="France"))
             contract = await session.scalar(
                 select(ContractRow).where(
-                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25,
+                    ContractRow.contract_id == UK_BL_MAR_25,
                 ),
             )
             assert contract is not None
@@ -69,7 +69,7 @@ class TestInitDb:
         async with get_async_session() as session:
             tick_size = await session.scalar(
                 select(ContractRow.tick_size).where(
-                    ContractRow.contract_id == ContractCode.UK_BL_MAR_25,
+                    ContractRow.contract_id == UK_BL_MAR_25,
                 ),
             )
         assert tick_size == Decimal("0.05")

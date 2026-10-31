@@ -14,6 +14,7 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.enums import CancelReason, OrderSide, ProcessedOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
+from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
 from tests.fixtures.domain import limit_order, market_order
 
@@ -40,7 +41,7 @@ def sessions(pg):
 
 def _dispatcher(sessions) -> Dispatcher:
     engine = MatchingEngine()
-    engine.start()
+    engine.start(SEEDED_CONTRACTS)
     persistence = PostgresPersistence(sessions)
     return Dispatcher(engine, persistence.save, persistence.save_cancel)
 

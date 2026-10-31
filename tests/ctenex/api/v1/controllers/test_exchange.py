@@ -6,7 +6,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
-from ctenex.domain.contracts import ContractCode
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import (
     Commodity,
     DeliveryPeriod,
@@ -16,6 +16,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence.reader import ContractReader
+from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
@@ -33,7 +34,7 @@ class TestOrdersController:
     ):
         # setup
         order_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -69,7 +70,7 @@ class TestOrdersController:
     ):
         # setup
         order_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -105,7 +106,7 @@ class TestOrdersController:
     ):
         # setup
         order_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -140,7 +141,7 @@ class TestOrdersController:
     ):
         # setup
         order_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
             type=OrderType.MARKET,
@@ -175,7 +176,7 @@ class TestOrdersController:
     ):
         # setup
         buy_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -183,7 +184,7 @@ class TestOrdersController:
             quantity=Decimal("10.00"),
         )
         sell_request = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b214"),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -213,7 +214,7 @@ class TestOrdersController:
     ):
         # setup
         order_request_1 = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -221,7 +222,7 @@ class TestOrdersController:
             quantity=Decimal("10.00"),
         )
         order_request_2 = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -229,7 +230,7 @@ class TestOrdersController:
             quantity=Decimal("10.00"),
         )
         order_request_3 = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
             side=OrderSide.SELL,
             type=OrderType.MARKET,
@@ -306,7 +307,7 @@ class TestOrdersController:
     ):
         # setup
         market_order = OrderAddRequest(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -341,7 +342,7 @@ class TestOrdersController:
             ),
         ):
             payload = {
-                "contract_id": ContractCode.UK_BL_MAR_25,
+                "contract_id": UK_BL_MAR_25,
                 "trader_id": trader,
                 "side": side,
                 "type": type,
@@ -370,7 +371,7 @@ class TestOrdersController:
             response = client.post(
                 self.url,
                 json={
-                    "contract_id": ContractCode.UK_BL_MAR_25,
+                    "contract_id": UK_BL_MAR_25,
                     "trader_id": trader,
                     "side": OrderSide.BUY,
                     "type": OrderType.LIMIT,
@@ -410,7 +411,7 @@ class TestOrdersController:
             response = client.post(
                 self.url,
                 json={
-                    "contract_id": ContractCode.UK_BL_MAR_25,
+                    "contract_id": UK_BL_MAR_25,
                     "trader_id": trader,
                     "side": side,
                     "type": OrderType.LIMIT,
@@ -447,7 +448,7 @@ class TestContractsController:
 
         assert response.status_code == 200
         assert len(response.json()) == 1
-        assert response.json()[0]["contract_id"] == ContractCode.UK_BL_MAR_25
+        assert response.json()[0]["contract_id"] == UK_BL_MAR_25
         assert response.json()[0]["commodity"] == Commodity.POWER
         assert response.json()[0]["delivery_period"] == DeliveryPeriod.HOURLY
         assert response.json()[0]["location"] == "GB"
@@ -476,7 +477,7 @@ class TestOrderValidation:
 
     def _order_payload(self, **overrides) -> dict:
         payload = {
-            "contract_id": ContractCode.UK_BL_MAR_25,
+            "contract_id": UK_BL_MAR_25,
             "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
             "side": OrderSide.BUY,
             "type": OrderType.LIMIT,
@@ -585,7 +586,7 @@ class TestOrderLifecycle:
         response = client.post(
             "/v1/orders",
             json={
-                "contract_id": ContractCode.UK_BL_MAR_25,
+                "contract_id": UK_BL_MAR_25,
                 "trader_id": trader or "391d8651-5ef8-4d17-9a0c-43c96c29b213",
                 "side": side,
                 "type": OrderType.LIMIT,
@@ -728,7 +729,7 @@ class TestOrderLifecycle:
         response = client.post(
             "/v1/orders",
             json={
-                "contract_id": ContractCode.UK_BL_MAR_25,
+                "contract_id": UK_BL_MAR_25,
                 "trader_id": "391d8651-5ef8-4d17-9a0c-43c96c29b213",
                 "side": OrderSide.BUY,
                 "type": OrderType.LIMIT,
@@ -743,7 +744,7 @@ class TestOrderLifecycle:
 
 @pytest.mark.usefixtures("supported_contracts")
 class TestSeveralContracts:
-    def _post(self, client: TestClient, contract: ContractCode, side, price, quantity):
+    def _post(self, client: TestClient, contract: ContractId, side, price, quantity):
         return client.post(
             "/v1/orders",
             json={
@@ -763,7 +764,7 @@ class TestSeveralContracts:
         # setup
         sell = self._post(
             client,
-            ContractCode.UK_BL_MAR_25,
+            UK_BL_MAR_25,
             OrderSide.SELL,
             "100.00",
             "5",
@@ -772,7 +773,7 @@ class TestSeveralContracts:
         # test
         buy = self._post(
             client,
-            ContractCode.DE_BL_MAR_25,
+            DE_BL_MAR_25,
             OrderSide.BUY,
             "100.00",
             "5",
@@ -784,7 +785,7 @@ class TestSeveralContracts:
         assert buy.json()["status"] == OpenOrderStatus.OPEN
         resting = client.get(
             "/v1/orders",
-            params={"contract_id": ContractCode.UK_BL_MAR_25.value},
+            params={"contract_id": UK_BL_MAR_25},
         ).json()
         assert [o["id"] for o in resting] == [sell.json()["id"]]
 
@@ -793,28 +794,28 @@ class TestSeveralContracts:
         statuses = {
             "tick on UK": self._post(
                 client,
-                ContractCode.UK_BL_MAR_25,
+                UK_BL_MAR_25,
                 OrderSide.BUY,
                 "100.01",
                 "5",
             ).status_code,
             "tick on DE": self._post(
                 client,
-                ContractCode.DE_BL_MAR_25,
+                DE_BL_MAR_25,
                 OrderSide.BUY,
                 "100.01",
                 "5",
             ).status_code,
             "size on Q2": self._post(
                 client,
-                ContractCode.UK_BL_Q2_25,
+                UK_BL_Q2_25,
                 OrderSide.BUY,
                 "100.05",
                 "3",
             ).status_code,
             "size on DE": self._post(
                 client,
-                ContractCode.DE_BL_MAR_25,
+                DE_BL_MAR_25,
                 OrderSide.BUY,
                 "100.05",
                 "3",

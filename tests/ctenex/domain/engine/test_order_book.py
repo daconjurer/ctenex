@@ -4,20 +4,20 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from ctenex.domain.contracts import ContractCode
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.enums import OrderSide, OrderType, ProcessedOrderStatus
+from ctenex.seed import UK_BL_MAR_25
 
 
 @pytest.fixture
 def order_book():
-    return OrderBook(contract_id="TEST-CONTRACT")
+    return OrderBook(contract_id=ContractId("TEST-CONTRACT"))
 
 
 class TestOrderBook:
     def setup_method(self):
-        self.order_book = OrderBook(contract_id=ContractCode.UK_BL_MAR_25)
+        self.order_book = OrderBook(contract_id=UK_BL_MAR_25)
 
     def test_add_limit_buy_order(
         self,
@@ -60,7 +60,7 @@ class TestOrderBook:
         # Setup
         market_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
@@ -81,7 +81,7 @@ class TestOrderBook:
         # Setup
         market_order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.MARKET,
@@ -102,7 +102,7 @@ class TestOrderBook:
         # Setup
         order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -172,7 +172,7 @@ class TestOrderBook:
         # Setup
         order = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -223,7 +223,7 @@ class TestOrderBook:
         # Setup
         order1 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -233,7 +233,7 @@ class TestOrderBook:
         )
         order2 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -256,7 +256,7 @@ class TestOrderBook:
         # Setup
         order1 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
@@ -266,7 +266,7 @@ class TestOrderBook:
         )
         order2 = Order(
             id=uuid4(),
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=uuid4(),
             side=OrderSide.SELL,
             type=OrderType.LIMIT,

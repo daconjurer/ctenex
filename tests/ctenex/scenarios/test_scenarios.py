@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.seed import SEEDED_CONTRACTS
 from tests.fixtures.scenario_runner import run_scenario
 
 SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))
@@ -12,7 +13,7 @@ SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))
 def test_scenario(path: Path):
     # Setup
     engine = MatchingEngine()
-    engine.start()
+    engine.start(SEEDED_CONTRACTS)
 
     # Test
     result = run_scenario(path, engine)

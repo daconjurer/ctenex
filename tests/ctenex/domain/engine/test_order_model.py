@@ -2,15 +2,15 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from ctenex.domain.contracts import ContractCode
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderType
+from ctenex.seed import UK_BL_MAR_25
 
 
 class TestOrder:
     def test_order_creation(self):
         order = Order(
-            contract_id=ContractCode.UK_BL_MAR_25,
+            contract_id=UK_BL_MAR_25,
             trader_id=UUID("a0130b4b-5f77-4703-9a18-1af5a87cc8eb"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
@@ -20,7 +20,7 @@ class TestOrder:
         )
 
         assert isinstance(order.id, UUID)
-        assert order.contract_id == ContractCode.UK_BL_MAR_25
+        assert order.contract_id == UK_BL_MAR_25
         assert order.trader_id == UUID("a0130b4b-5f77-4703-9a18-1af5a87cc8eb")
         assert order.side == OrderSide.BUY
         assert order.type == OrderType.LIMIT

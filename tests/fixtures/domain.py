@@ -10,16 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.main import app
 from ctenex.core.db.async_session import create_custom_engine
-from ctenex.domain.contracts import ContractCode
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
-from ctenex.domain.persistence.seed import (
+from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.seed import (
+    UK_BL_MAR_25,
     build_contracts,
     build_countries,
     build_currencies,
     build_units,
 )
-from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
 
@@ -28,7 +28,7 @@ def limit_order(
     side: OrderSide,
     price: str,
     quantity: str = "10",
-    contract: ContractCode = ContractCode.UK_BL_MAR_25,
+    contract: ContractId = UK_BL_MAR_25,
 ):
     return Order(
         id=uuid4(),
@@ -46,7 +46,7 @@ def market_order(
     trader_id: UUID,
     side: OrderSide,
     quantity: str = "10",
-    contract: ContractCode = ContractCode.UK_BL_MAR_25,
+    contract: ContractId = UK_BL_MAR_25,
 ):
     return Order(
         id=uuid4(),
@@ -63,7 +63,7 @@ def market_order(
 def limit_buy_order():
     return Order(
         id=UUID("655889cb-b7c8-47f9-a302-cf9673f21445"),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=UUID("a0130b4b-5f77-4703-9a18-1af5a87cc8eb"),
         side=OrderSide.BUY,
         type=OrderType.LIMIT,
@@ -77,7 +77,7 @@ def limit_buy_order():
 def limit_sell_order():
     return Order(
         id=UUID("7a89806f-4435-47b5-b475-ff535d1c4bc9"),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
         side=OrderSide.SELL,
         type=OrderType.LIMIT,
@@ -91,7 +91,7 @@ def limit_sell_order():
 def second_limit_sell_order():
     return Order(
         id=UUID("7ec5a9b7-fc70-4056-802a-b466b5f6a162"),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
         side=OrderSide.SELL,
         type=OrderType.LIMIT,
@@ -105,7 +105,7 @@ def second_limit_sell_order():
 def market_buy_order():
     return Order(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=uuid4(),
         side=OrderSide.BUY,
         type=OrderType.MARKET,
@@ -118,7 +118,7 @@ def market_buy_order():
 def second_market_buy_order():
     return Order(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=uuid4(),
         side=OrderSide.BUY,
         type=OrderType.MARKET,
@@ -131,7 +131,7 @@ def second_market_buy_order():
 def market_sell_order():
     return Order(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         trader_id=uuid4(),
         side=OrderSide.SELL,
         type=OrderType.MARKET,
@@ -161,7 +161,7 @@ async def supported_contract_gb(setup_and_teardown_db):
 
     supported_contract = ContractRow(
         id=uuid4(),
-        contract_id=ContractCode.UK_BL_MAR_25,
+        contract_id=UK_BL_MAR_25,
         commodity=Commodity.POWER,
         delivery_period=DeliveryPeriod.HOURLY,
         contract_size=Decimal("1.0"),

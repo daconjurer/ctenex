@@ -1,11 +1,11 @@
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import NewType
 from uuid import UUID
 
 from pydantic import ConfigDict, Field
 
 from ctenex.domain.base_model import BaseDomainModel
-from ctenex.domain.contracts import ContractCode
 from ctenex.domain.enums import (
     CancelReason,
     Commodity,
@@ -16,9 +16,14 @@ from ctenex.domain.enums import (
     OrderType,
 )
 
+# A contract's id, as stored in the contract registry (`metadata.contracts`). The
+# registry is the source of truth for which contracts exist: the app builds its books,
+# locks and ownership from it at startup, so onboarding a contract is data, not code.
+ContractId = NewType("ContractId", str)
+
 
 class Order(BaseDomainModel):
-    contract_id: ContractCode
+    contract_id: ContractId
     trader_id: UUID
     side: OrderSide
     type: OrderType
