@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 import pytest_asyncio
 from sqlalchemy import text
@@ -101,3 +103,55 @@ class TestContractOwnership:
         # Validation: the locks went with the session, and the exit did not raise
         await other.acquire(CONTRACTS)
         await other.release()
+
+
+async def _terminate_the_owner(other_pg) -> None:
+    async with other_pg.connect() as conn:
+        await conn.execute(
+            text(
+                "SELECT pg_terminate_backend(pid) FROM pg_locks "
+                "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
+            ),
+        )
+
+
+class TestOwnershipLoss:
+    async def test_held_while_owning_and_not_after_release(self, pg):
+        # Setup
+        ownership = ContractOwnership(pg)
+
+        # Test
+        async with ownership.owning(CONTRACTS):
+            held = ownership.held()
+
+        # Validation
+        assert held
+        assert not ownership.held()
+
+    async def test_a_session_that_ends_is_noticed_at_once(self, pg, other_pg):
+        # Setup: no pings, so only the end of the session can tell
+        ownership = ContractOwnership(pg, ping_interval=3600)
+
+        async with ownership.owning(CONTRACTS):
+            # Test
+            await _terminate_the_owner(other_pg)
+            await asyncio.sleep(0.1)
+
+            # Validation
+            assert not ownership.held()
+
+    async def test_a_silent_connection_is_noticed_by_the_ping(self, pg, other_pg):
+        # Setup: stop listening for the session's end, as when a network cut leaves
+        # the connection open on this side, so only the ping can tell
+        ownership = ContractOwnership(pg, ping_interval=0.05)
+
+        async with ownership.owning(CONTRACTS):
+            assert ownership._driver_conn
+            ownership._driver_conn.remove_termination_listener(ownership._on_terminated)
+
+            # Test
+            await _terminate_the_owner(other_pg)
+            await asyncio.sleep(0.3)
+
+            # Validation
+            assert not ownership.held()

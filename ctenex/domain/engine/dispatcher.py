@@ -13,6 +13,7 @@ from ctenex.domain.engine.result import AddOrderResult
 Persist = Callable[[AddOrderResult], Awaitable[None]]
 PersistCancel = Callable[[Order], Awaitable[None]]
 Clock = Callable[[], datetime]
+Owned = Callable[[], bool]
 
 TICK = timedelta(microseconds=1)  # Postgres timestamps resolve to the microsecond
 
@@ -40,7 +41,8 @@ class Dispatcher:
     Failure policy: the engine has already changed the book when `persist` runs, and
     it cannot undo that. If `persist` fails, the contract is halted: its writes are
     refused, so no order ever matches against a book Postgres does not have. Rebuilding
-    the book from Postgres (a restart) is the recovery.
+    the book from Postgres (a restart) is the recovery. Every contract is refused the
+    same way once `owned` turns false: another process may be writing them.
 
     Time priority: each cycle stamps its order's `placed_at` under the lock, strictly
     increasing per contract, so `placed_at` order is the book's queue order whatever
@@ -53,11 +55,13 @@ class Dispatcher:
         persist: Persist | None = None,
         persist_cancel: PersistCancel | None = None,
         clock: Clock = utc_now,
+        owned: Owned = lambda: True,
     ):
         self.engine = engine
         self.persist = persist
         self.persist_cancel = persist_cancel
         self._clock = clock
+        self._owned = owned
         self._last_placed: dict[ContractId, datetime] = {}
         # One lock per book: the engine was started with the registry's contracts
         self._locks = {contract: asyncio.Lock() for contract in engine.order_books}
@@ -107,7 +111,9 @@ class Dispatcher:
         )
 
     def _refuse_if_halted(self, contract: ContractId) -> None:
-        if contract in self._halted:
+        # ponytail: ownership is checked when the cycle starts, so a loss during the
+        # cycle still commits it; fence the write itself if that window matters
+        if contract in self._halted or not self._owned():
             raise ContractHaltedError(contract)
 
     async def _persisted(self, contract: ContractId, persisting: Awaitable[None]):

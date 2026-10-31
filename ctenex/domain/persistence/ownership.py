@@ -1,6 +1,8 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from typing import AsyncGenerator, Iterable
 
+import asyncpg
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -8,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from ctenex.domain.engine.models import ContractId
 
 APPLICATION_NAME = "ctenex:ownership"
+# How often the ownership connection is pinged, and how long a ping may take
+PING_INTERVAL = 1.0
 
 
 class ContractAlreadyOwnedError(Exception):
@@ -24,11 +28,24 @@ class ContractOwnership:
     The in-process lock in the dispatcher cannot stop a second worker from building
     its own diverging book. The advisory locks sit on one dedicated connection held
     until `release`, so they also free themselves if the process dies.
+
+    If that connection's session ends (a killed backend, a database restart), the locks
+    go with it and another process can take the contracts, so `held` turns false for
+    good and the dispatcher refuses writes. A session that ends is noticed at once; a
+    connection that goes silent (a network cut) is noticed by a failed ping.
     """
 
-    def __init__(self, engine: AsyncEngine):
+    def __init__(self, engine: AsyncEngine, ping_interval: float = PING_INTERVAL):
         self._engine = engine
+        self._ping_interval = ping_interval
         self._conn: AsyncConnection | None = None
+        self._driver_conn: asyncpg.Connection | None = None
+        self._pinging: asyncio.Task | None = None
+        self._lost = False
+
+    def held(self) -> bool:
+        """Whether the locks are still held: false once the session is lost."""
+        return self._conn is not None and not self._lost
 
     async def acquire(self, contracts: Iterable[ContractId]) -> None:
         """Take every contract's lock, or none: raises if any is already owned."""
@@ -44,7 +61,12 @@ class ContractOwnership:
             if not owned:
                 await self._close(conn)
                 raise ContractAlreadyOwnedError(contract)
-        self._conn = conn
+        self._conn, self._lost = conn, False
+        driver_conn = (await conn.get_raw_connection()).driver_connection
+        assert driver_conn is not None  # a checked-out connection has one
+        driver_conn.add_termination_listener(self._on_terminated)
+        self._driver_conn = driver_conn
+        self._pinging = asyncio.create_task(self._ping(conn))
 
     @asynccontextmanager
     async def owning(
@@ -59,9 +81,37 @@ class ContractOwnership:
             await self.release()
 
     async def release(self) -> None:
+        if self._pinging:
+            self._pinging.cancel()
+            with suppress(asyncio.CancelledError):
+                await self._pinging
+            self._pinging = None
         if self._conn:
+            if self._driver_conn:
+                # Closing it below is not a loss
+                self._driver_conn.remove_termination_listener(self._on_terminated)
             await self._close(self._conn)
-            self._conn = None
+            self._conn = self._driver_conn = None
+
+    def _on_terminated(self, _driver_conn) -> None:
+        self._lose("its session ended")
+
+    async def _ping(self, conn: AsyncConnection) -> None:
+        while True:
+            await asyncio.sleep(self._ping_interval)
+            try:
+                await asyncio.wait_for(
+                    conn.execute(text("SELECT 1")),
+                    self._ping_interval,
+                )
+            except Exception:
+                self._lose("the ping failed")
+                return
+
+    def _lose(self, why: str) -> None:
+        if not self._lost:
+            self._lost = True
+            logger.critical(f"Contract ownership lost ({why}): writes are refused")
 
     @staticmethod
     async def _close(conn: AsyncConnection) -> None:
@@ -77,6 +127,3 @@ class ContractOwnership:
             logger.warning("Could not unlock the contracts; discarding the connection")
             await conn.invalidate()
         await conn.close()
-
-    # ponytail: no liveness check - if the connection drops, ownership is lost silently;
-    # ping it periodically and stop serving when the ping fails.
