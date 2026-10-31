@@ -6,9 +6,9 @@ import pytest
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
-from ctenex.domain.contracts import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, ContractId
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import OrderSide, OrderType
-from ctenex.domain.persistence.seed import build_contracts
+from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, build_contracts
 
 
 @dataclass

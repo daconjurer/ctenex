@@ -19,15 +19,15 @@ from hypothesis.stateful import (
 )
 from loguru import logger
 
-from ctenex.domain.contracts import SEEDED_CONTRACTS, ContractId
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import Order, Trade
+from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.seed import SEEDED_CONTRACTS
 
 TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common
 

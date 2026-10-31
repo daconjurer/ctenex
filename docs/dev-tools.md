@@ -98,7 +98,7 @@ The `app` service starts only after `migrate` has completed successfully.
 ### Onboarding a contract
 
 Contracts are data: the app serves whatever is in the contract registry (`metadata.contracts`), with one book, lock and ownership lock per contract.
-To onboard one, add it to `build_contracts` in `ctenex/domain/persistence/seed.py` and run `migrate`, then restart the app.
+To onboard one, add it to `build_contracts` in `ctenex/seed.py` and run `migrate`, then restart the app.
 Inserting the row by hand also works, but `id`, `is_deleted` and `is_active` have no database default (the app sets them), and its country, unit and currency must already exist.
 The app reads the registry at startup, so a new contract is accepted and traded only after the restart.
 
@@ -130,4 +130,4 @@ uv run alembic revision --autogenerate -m "describe the change"
 - `ctenex/api/v1/` holds the request and response schemas, the service the controllers call, and the controllers.
 - "Order book" means the price-level book in `engine/order_book/`, and nothing else.
 
-`tests/ctenex/test_architecture.py` enforces the first rule, and that only `persistence/`, `init_db.py` and Alembic import the table classes.
+`tests/ctenex/test_architecture.py` enforces the first rule, and that only `persistence/`, the migration service (`init_db.py`, `seed.py`) and Alembic import the table classes.

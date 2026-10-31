@@ -6,9 +6,8 @@ from uuid import UUID
 
 from loguru import logger
 
-from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.engine.result import AddOrderResult
 
 Persist = Callable[[AddOrderResult], Awaitable[None]]

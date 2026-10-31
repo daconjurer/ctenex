@@ -5,7 +5,7 @@ from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from ctenex.domain.contracts import ContractId
+from ctenex.domain.engine.models import ContractId
 
 
 class ContractAlreadyOwnedError(Exception):

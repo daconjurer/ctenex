@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from ctenex.domain.contracts import SEEDED_CONTRACTS
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.seed import SEEDED_CONTRACTS
 from tests.fixtures.scenario_runner import run_scenario
 
 SCENARIOS = sorted((Path(__file__).parent / "files").glob("*.yaml"))

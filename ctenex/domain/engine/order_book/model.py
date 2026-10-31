@@ -4,8 +4,7 @@ from uuid import UUID
 
 from sortedcontainers import SortedDict
 
-from ctenex.domain.contracts import ContractId
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import (
     CancelReason,
     OrderSide,

@@ -11,13 +11,13 @@ from ctenex.core.db.async_session import (
     create_custom_engine,
     get_async_session,
 )
-from ctenex.domain.persistence.seed import (
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
+from ctenex.seed import (
     build_contracts,
     build_countries,
     build_currencies,
     build_units,
 )
-from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
 from ctenex.settings.application import get_app_settings
 
 

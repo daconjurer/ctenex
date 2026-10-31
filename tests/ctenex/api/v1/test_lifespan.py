@@ -11,10 +11,10 @@ from ctenex.core.db.async_session import (
     db_connection,
     get_async_session,
 )
-from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.enums import Commodity, DeliveryPeriod
 from ctenex.domain.persistence.reader import ContractReader
 from ctenex.domain.persistence.tables import ContractRow
+from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.settings.application import get_app_settings
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")

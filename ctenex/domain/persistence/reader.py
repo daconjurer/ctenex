@@ -9,8 +9,7 @@ from sqlalchemy import select
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
-from ctenex.domain.contracts import ContractId
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
 

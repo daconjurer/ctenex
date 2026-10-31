@@ -6,9 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.v1.service import ExchangeService
 from ctenex.core.db.async_session import db_connection, get_async_session
-from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.engine.recovery import rebuild
 from ctenex.domain.persistence.ownership import ContractOwnership
 from ctenex.domain.persistence.reader import ContractReader, OrderReader, TradeReader

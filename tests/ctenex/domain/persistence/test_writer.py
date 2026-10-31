@@ -9,12 +9,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from ctenex.core.db.async_session import DatabaseManager, create_custom_engine
-from ctenex.domain.contracts import SEEDED_CONTRACTS
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.enums import CancelReason, OrderSide, ProcessedOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
+from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
 from tests.fixtures.domain import limit_order, market_order
 

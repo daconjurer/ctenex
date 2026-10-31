@@ -1,9 +1,15 @@
 from datetime import datetime
 from decimal import Decimal
 
-from ctenex.domain.contracts import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import Commodity, DeliveryPeriod
 from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
+
+# The contracts seeded by default, named for the tests and the demo
+UK_BL_MAR_25 = ContractId("UK-BL-MAR-25")
+DE_BL_MAR_25 = ContractId("DE-BL-MAR-25")
+UK_BL_Q2_25 = ContractId("UK-BL-Q2-25")
+SEEDED_CONTRACTS = (UK_BL_MAR_25, DE_BL_MAR_25, UK_BL_Q2_25)
 
 
 def build_countries() -> list[Country]:

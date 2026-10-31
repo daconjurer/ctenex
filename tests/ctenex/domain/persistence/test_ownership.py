@@ -3,11 +3,11 @@ import pytest_asyncio
 from sqlalchemy import text
 
 from ctenex.core.db.async_session import create_custom_engine
-from ctenex.domain.contracts import SEEDED_CONTRACTS
 from ctenex.domain.persistence.ownership import (
     ContractAlreadyOwnedError,
     ContractOwnership,
 )
+from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
 
 CONTRACTS = list(SEEDED_CONTRACTS)

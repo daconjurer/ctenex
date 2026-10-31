@@ -10,16 +10,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.main import app
 from ctenex.core.db.async_session import create_custom_engine
-from ctenex.domain.contracts import UK_BL_MAR_25, ContractId
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
-from ctenex.domain.persistence.seed import (
+from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.seed import (
+    UK_BL_MAR_25,
     build_contracts,
     build_countries,
     build_currencies,
     build_units,
 )
-from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.settings.application import get_app_settings
 
 

@@ -6,7 +6,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
-from ctenex.domain.contracts import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, ContractId
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import (
     Commodity,
     DeliveryPeriod,
@@ -16,6 +16,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence.reader import ContractReader
+from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 

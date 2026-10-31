@@ -11,7 +11,12 @@ ENGINE_FORBIDDEN = (
     "ctenex.domain.persistence",
 )
 # Where the table classes may be imported
-TABLE_IMPORTERS = ("ctenex/domain/persistence/", "ctenex/init_db.py", "alembic/")
+TABLE_IMPORTERS = (
+    "ctenex/domain/persistence/",
+    "ctenex/init_db.py",
+    "ctenex/seed.py",
+    "alembic/",
+)
 
 
 def _imports(path: Path) -> set[str]:
@@ -36,12 +41,12 @@ def _violations(files: list[Path], forbidden: tuple[str, ...]) -> list[str]:
 
 def test_the_engine_does_not_import_persistence_sqlalchemy_or_the_api():
     files = [*(ROOT / "ctenex/domain/engine").rglob("*.py")]
-    files += [ROOT / "ctenex/domain/contracts.py", ROOT / "ctenex/domain/enums.py"]
+    files += [ROOT / "ctenex/domain/enums.py"]
 
     assert _violations(files, ENGINE_FORBIDDEN) == []
 
 
-def test_only_persistence_init_db_and_alembic_import_the_table_classes():
+def test_only_persistence_the_migration_service_and_alembic_import_the_table_classes():
     allowed = tuple(str(ROOT / p) for p in TABLE_IMPORTERS)
     files = [
         f

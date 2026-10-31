@@ -2,9 +2,9 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from ctenex.domain.contracts import UK_BL_MAR_25
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderType
+from ctenex.seed import UK_BL_MAR_25
 
 
 class TestOrder:

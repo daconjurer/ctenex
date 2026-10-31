@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, computed_field
 
-from ctenex.domain.contracts import ContractId
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import OrderSide, OrderType
 
 

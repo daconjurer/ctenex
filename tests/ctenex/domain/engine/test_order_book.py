@@ -4,10 +4,10 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from ctenex.domain.contracts import UK_BL_MAR_25, ContractId
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.enums import OrderSide, OrderType, ProcessedOrderStatus
+from ctenex.seed import UK_BL_MAR_25
 
 
 @pytest.fixture

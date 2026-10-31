@@ -4,7 +4,6 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.contracts import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.dispatcher import (
     Clock,
     ContractHaltedError,
@@ -14,6 +13,7 @@ from ctenex.domain.engine.dispatcher import (
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
+from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import limit_order
 
 

@@ -4,15 +4,15 @@ import pytest
 from sqlalchemy import func, select
 
 from ctenex.core.db.async_session import get_async_session
-from ctenex.domain.contracts import UK_BL_MAR_25
-from ctenex.domain.persistence.seed import (
+from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
+from ctenex.init_db import init_db
+from ctenex.seed import (
+    UK_BL_MAR_25,
     build_contracts,
     build_countries,
     build_currencies,
     build_units,
 )
-from ctenex.domain.persistence.tables import ContractRow, Country, Currency, Unit
-from ctenex.init_db import init_db
 
 COUNTRIES, CONTRACTS = len(build_countries()), len(build_contracts())
 UNITS, CURRENCIES = len(build_units()), len(build_currencies())

@@ -18,10 +18,10 @@ import yaml
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
-from ctenex.domain.contracts import UK_BL_MAR_25, ContractId
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import OrderSide, OrderType
+from ctenex.seed import UK_BL_MAR_25
 
 CONTRACT = UK_BL_MAR_25
 START = datetime(2025, 1, 1, tzinfo=UTC)

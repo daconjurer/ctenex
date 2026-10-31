@@ -12,9 +12,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
-from ctenex.domain.contracts import UK_BL_MAR_25
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
+from ctenex.seed import UK_BL_MAR_25
 from ctenex.settings.application import get_app_settings
 
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db", "supported_contract_gb")

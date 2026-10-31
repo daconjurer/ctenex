@@ -1,10 +1,10 @@
 from decimal import Decimal
 from uuid import UUID
 
-from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide, OrderType
+from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
 
 
 def example_match():

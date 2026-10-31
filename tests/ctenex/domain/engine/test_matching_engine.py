@@ -5,7 +5,6 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.contracts import SEEDED_CONTRACTS, UK_BL_MAR_25
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import (
@@ -14,6 +13,7 @@ from ctenex.domain.enums import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import limit_order
 
 

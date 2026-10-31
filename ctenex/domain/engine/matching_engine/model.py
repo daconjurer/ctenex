@@ -5,8 +5,7 @@ from uuid import UUID
 
 from loguru import logger
 
-from ctenex.domain.contracts import ContractId
-from ctenex.domain.engine.models import Order, Trade
+from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import (

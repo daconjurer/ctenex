@@ -1,8 +1,7 @@
 from typing import AsyncIterable
 
-from ctenex.domain.contracts import ContractId
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.engine.order_book.model import OrderBook
 
 
