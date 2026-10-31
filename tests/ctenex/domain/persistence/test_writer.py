@@ -20,8 +20,8 @@ from tests.fixtures.domain import limit_order, market_order
 
 @pytest_asyncio.fixture
 async def pg():
-    # Schema work on throwaway connections; the test's engine connects lazily, in the
-    # test's own event loop (pooled connections belong to the loop that opened them)
+    # Schema work on throwaway connections, and a pooled engine for the test; fixtures
+    # run in the test's event loop, so the engine is disposed where it connected
     uri = str(get_app_settings().db.uri)
     ddl = create_async_engine(uri, poolclass=NullPool)
     await DatabaseManager.drop_db(ddl)
