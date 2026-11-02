@@ -63,6 +63,8 @@ sequenceDiagram
 
 The registry decides which contracts the app serves: it builds one book, one dispatcher lock and one ownership lock per registered contract.
 The ownership lock means only one process ever writes a contract, so its in-memory book and Postgres cannot be changed from two places.
+The locks live on one Postgres session, so if that session ends (a killed backend, a database restart) they are released and another process could take the contracts.
+The app notices at once when the session ends, and through a ping every second when the connection goes silent (a network cut); from then on it refuses writes on every contract with a `503` until it is restarted.
 The rebuild loads orders in their stored time order, so resting orders keep their remaining quantity and time priority across a restart.
 If startup fails (a crossed book, a database error), the app releases the contract locks and closes its connections before exiting, as it does on a normal shutdown.
 

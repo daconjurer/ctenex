@@ -47,11 +47,6 @@ def _run(statement: str, **params) -> None:
 
 
 class TestOwnershipConnectionDies:
-    @pytest.mark.xfail(
-        strict=True,
-        reason="ownership is lost silently, so a second app can take the "
-        "contracts and both fill the same orders",
-    )
     def test_the_app_stops_writing_the_contracts_it_no_longer_owns(self):
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
             # test: the database drops the session holding the advisory locks
