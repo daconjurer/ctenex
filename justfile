@@ -1,4 +1,4 @@
-dirs := "ctenex/ tests/"
+dirs := "ctenex/ tests/ drill/"
 
 # Lint. Fixes in place by default; pass fix=false for CI mode (report and fail, change nothing).
 lint fix="true":

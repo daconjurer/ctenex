@@ -111,6 +111,47 @@ just reset-db
 This runs `init_db --reset`, which drops every table (and the migration history) before migrating and reseeding.
 A database created before Alembic was introduced has no migration history, so it needs this reset once.
 
+### Failure drill
+
+The drill runs the stack with [Toxiproxy](https://github.com/Shopify/toxiproxy) between the app and Postgres, so network faults can be injected on cue under load.
+
+```
+docker compose -f docker-compose.yaml -f docker-compose.drill.yaml up --build -d
+uv run python drill/load.py seed 3000          # resting orders that never cross
+uv run python drill/load.py run --seconds 30   # load; prints the outcomes per second
+```
+
+While `run` is going, inject a fault from another shell, for example:
+
+```
+# A stall: data is held, not lost (what a real network blip looks like to TCP)
+curl -XPOST localhost:8474/proxies/postgres/toxics \
+  -d '{"name":"stall","type":"latency","stream":"downstream","attributes":{"latency":10000}}'
+curl -XDELETE localhost:8474/proxies/postgres/toxics/stall
+
+# Connections reset
+curl -XPOST localhost:8474/proxies/postgres/toxics \
+  -d '{"name":"reset","type":"reset_peer","stream":"upstream","attributes":{"timeout":0}}'
+curl -XDELETE localhost:8474/proxies/postgres/toxics/reset
+
+# Postgres restarts or freezes
+docker restart ctenex_db
+docker pause ctenex_db && sleep 3 && docker unpause ctenex_db
+```
+
+Toxiproxy's `timeout` toxic drops the bytes sent while it is on, which breaks every connection that sent any, so it behaves as a reset rather than a stall.
+After a fault, `drill/check.sql` lists every order whose stored state disagrees with its trades (no rows means the journal is consistent):
+
+```
+docker exec -i ctenex_db psql -U ctenex -d ctenex < drill/check.sql
+```
+
+`drill/big_book.sql` inserts resting orders in bulk, to time a restart's rebuild with a big book:
+
+```
+docker exec -i ctenex_db psql -U ctenex -d ctenex -v count=1000000 < drill/big_book.sql
+```
+
 ### Changing the schema
 
 Schema changes are Alembic migrations in `alembic/versions/`, applied with `alembic upgrade head`.
