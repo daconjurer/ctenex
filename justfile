@@ -1,5 +1,13 @@
 dirs := "ctenex/ tests/ drill/"
 
+# Dev database credentials for compose; override from the environment
+export DB_USER := env("DB_USER", "ctenex")
+export DB_PASS := env("DB_PASS", "ctenex")
+export DB_NAME := env("DB_NAME", "ctenex")
+
+drill := "docker compose -p ctenex-drill -f docker-compose.yaml -f docker-compose.drill.yaml"
+psql := "docker exec -i ctenex_db psql -U $DB_USER -d $DB_NAME"
+
 # Lint. Fixes in place by default; pass fix=false for CI mode (report and fail, change nothing).
 lint fix="true":
     #!/usr/bin/env bash
@@ -56,6 +64,22 @@ test-db:
     trap 'just test-db-down' EXIT
     just test
     just coverage
+
+# Failure drill: the stack with Toxiproxy in front of Postgres (see docs/dev-tools.md).
+drill-up:
+    {{ drill }} up --build -d
+
+# Pass v=1 to drop the drill's data too.
+drill-down v="":
+    {{ drill }} down {{ if v != "" { "-v" } else { "" } }}
+
+# Orders whose stored state disagrees with their trades; no rows means consistent.
+drill-check:
+    {{ psql }} < drill/check.sql
+
+# Bulk-insert resting orders, to time a restart's rebuild with a big book.
+drill-big-book count="1000000":
+    {{ psql }} -v count={{ count }} < drill/big_book.sql
 
 # Run all checks
 check: lint format type-check test coverage coverage-html
