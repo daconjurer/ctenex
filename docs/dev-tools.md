@@ -111,6 +111,56 @@ just reset-db
 This runs `init_db --reset`, which drops every table (and the migration history) before migrating and reseeding.
 A database created before Alembic was introduced has no migration history, so it needs this reset once.
 
+### Failure drill
+
+The drill runs the stack with [Toxiproxy](https://github.com/Shopify/toxiproxy) between the app and Postgres, so network faults can be injected on cue under load.
+It runs as its own compose project, `ctenex-drill`, so its data stays out of the dev database and it does not clash with the test database's project.
+The containers keep their fixed names (`ctenex_db`), so stop the dev stack first.
+The `drill-*` recipes in the justfile wrap the compose and `psql` commands, with the dev database credentials as defaults:
+
+```
+just drill-up
+uv run python drill/load.py seed 3000          # resting orders that never cross
+uv run python drill/load.py run --seconds 30   # load; prints the outcomes per second
+```
+
+While `run` is going, inject a fault from another shell, for example:
+
+```
+# A stall: data is held, not lost (what a real network blip looks like to TCP)
+curl -XPOST localhost:8474/proxies/postgres/toxics \
+  -d '{"name":"stall","type":"latency","stream":"downstream","attributes":{"latency":10000}}'
+curl -XDELETE localhost:8474/proxies/postgres/toxics/stall
+
+# Connections reset
+curl -XPOST localhost:8474/proxies/postgres/toxics \
+  -d '{"name":"reset","type":"reset_peer","stream":"upstream","attributes":{"timeout":0}}'
+curl -XDELETE localhost:8474/proxies/postgres/toxics/reset
+
+# Postgres restarts or freezes
+docker restart ctenex_db
+docker pause ctenex_db && sleep 3 && docker unpause ctenex_db
+```
+
+Toxiproxy's `timeout` toxic drops the bytes sent while it is on, which breaks every connection that sent any, so it behaves as a reset rather than a stall.
+After a fault, `drill/check.sql` lists every order whose stored state disagrees with its trades (no rows means the journal is consistent):
+
+```
+just drill-check
+```
+
+`drill/big_book.sql` inserts resting orders in bulk, to time a restart's rebuild with a big book:
+
+```
+just drill-big-book 1000000
+```
+
+To stop the drill (`v=1` drops its data too):
+
+```
+just drill-down
+```
+
 ### Changing the schema
 
 Schema changes are Alembic migrations in `alembic/versions/`, applied with `alembic upgrade head`.

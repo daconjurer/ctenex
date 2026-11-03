@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.persistence.ownership import (
@@ -11,6 +11,7 @@ from ctenex.domain.persistence.ownership import (
 )
 from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
+from tests.fixtures.stalling_proxy import StallingProxy
 
 CONTRACTS = list(SEEDED_CONTRACTS)
 
@@ -21,6 +22,23 @@ async def pg():
     engine = create_custom_engine(str(get_app_settings().db.uri))
     yield engine
     await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def stalling_pg():
+    # An engine that reaches Postgres through a proxy the test can stall
+    url = make_url(str(get_app_settings().db.uri))
+    async with StallingProxy(
+        url.host or "localhost",
+        url.port or 5432,
+    ).running() as proxy:
+        engine = create_custom_engine(
+            url.set(host="127.0.0.1", port=proxy.port).render_as_string(
+                hide_password=False,
+            ),
+        )
+        yield engine, proxy
+        await engine.dispose()
 
 
 @pytest_asyncio.fixture
@@ -155,3 +173,24 @@ class TestOwnershipLoss:
 
             # Validation
             assert not ownership.held()
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason="a ping that times out is cancelled, and the cancelled query discards "
+        "the connection once traffic resumes: the session ends and the locks with it",
+    )
+    async def test_a_stall_longer_than_the_ping_keeps_ownership(self, stalling_pg):
+        # Setup
+        engine, proxy = stalling_pg
+        ownership = ContractOwnership(engine, ping_interval=0.05)
+
+        async with ownership.owning(CONTRACTS):
+            # Test: the network stalls for several pings, then recovers; Postgres
+            # kept the session, and the locks on it, the whole time
+            proxy.stall()
+            await asyncio.sleep(0.3)
+            proxy.resume()
+            await asyncio.sleep(0.3)
+
+            # Validation
+            assert ownership.held()

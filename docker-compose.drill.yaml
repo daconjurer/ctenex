@@ -1,0 +1,16 @@
+# Failure drill: the app reaches Postgres through Toxiproxy, so network faults can be
+# injected on cue. Layered on the main file by `just drill-up` (see docs/dev-tools.md).
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./drill/toxiproxy.json:/config/toxiproxy.json:ro
+    ports:
+      - "8474:8474"  # Toxiproxy's HTTP API, to add and remove toxics
+  app:
+    environment:
+      DB_URI: postgresql+asyncpg://${DB_USER}:${DB_PASS}@toxiproxy:15432/${DB_NAME}
+    depends_on:
+      toxiproxy:
+        condition: service_started
