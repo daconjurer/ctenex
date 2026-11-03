@@ -114,9 +114,13 @@ A database created before Alembic was introduced has no migration history, so it
 ### Failure drill
 
 The drill runs the stack with [Toxiproxy](https://github.com/Shopify/toxiproxy) between the app and Postgres, so network faults can be injected on cue under load.
+It runs as its own compose project, `ctenex-drill`, so its data stays out of the dev database and it does not clash with the test database's project.
+The containers keep their fixed names (`ctenex_db`), so stop the dev stack first.
+Compose reads the database credentials from the environment:
 
 ```
-docker compose -f docker-compose.yaml -f docker-compose.drill.yaml up --build -d
+export DB_USER=ctenex DB_PASS=ctenex DB_NAME=ctenex
+docker compose -p ctenex-drill -f docker-compose.yaml -f docker-compose.drill.yaml up --build -d
 uv run python drill/load.py seed 3000          # resting orders that never cross
 uv run python drill/load.py run --seconds 30   # load; prints the outcomes per second
 ```
@@ -150,6 +154,12 @@ docker exec -i ctenex_db psql -U ctenex -d ctenex < drill/check.sql
 
 ```
 docker exec -i ctenex_db psql -U ctenex -d ctenex -v count=1000000 < drill/big_book.sql
+```
+
+To stop the drill (add `-v` to drop its data too):
+
+```
+docker compose -p ctenex-drill -f docker-compose.yaml -f docker-compose.drill.yaml down
 ```
 
 ### Changing the schema

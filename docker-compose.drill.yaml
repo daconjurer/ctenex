@@ -1,6 +1,6 @@
 # Failure drill: the app reaches Postgres through Toxiproxy, so network faults can be
 # injected on cue. Use on top of the main file (see docs/dev-tools.md):
-#   docker compose -f docker-compose.yaml -f docker-compose.drill.yaml up --build -d
+#   docker compose -p ctenex-drill -f docker-compose.yaml -f docker-compose.drill.yaml up --build -d
 services:
   toxiproxy:
     image: ghcr.io/shopify/toxiproxy:2.9.0
