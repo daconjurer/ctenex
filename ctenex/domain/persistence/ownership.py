@@ -1,17 +1,18 @@
-import asyncio
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from typing import AsyncGenerator, Iterable
 
-import asyncpg
 from loguru import logger
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+)
 
 from ctenex.domain.engine.models import ContractId
 
 APPLICATION_NAME = "ctenex:ownership"
-# How often the ownership connection is pinged, and how long a ping may take
-PING_INTERVAL = 1.0
 
 
 class ContractAlreadyOwnedError(Exception):
@@ -26,47 +27,39 @@ class ContractOwnership:
     """One process owns a contract, enforced by session-level Postgres advisory locks.
 
     The in-process lock in the dispatcher cannot stop a second worker from building
-    its own diverging book. The advisory locks sit on one dedicated connection held
-    until `release`, so they also free themselves if the process dies.
+    its own diverging book. Each contract's lock sits on its own connection, held until
+    `release`, so it also frees itself if the process dies.
 
-    If that connection's session ends (a killed backend, a database restart), the locks
-    go with it and another process can take the contracts, so `held` turns false for
-    good and the dispatcher refuses writes. A session that ends is noticed at once; a
-    connection that goes silent (a network cut) is noticed by a failed ping.
+    The contract's journal is written on that same connection (`sessions`), so a write
+    can only commit while the session, and the lock on it, is alive: once the session
+    ends, another process may take the contract, and every later write fails instead
+    of landing beside the new owner's. A session that ends is also noticed at once, so
+    `held` turns false for good and the dispatcher refuses the contract's writes before
+    matching them.
     """
 
-    def __init__(self, engine: AsyncEngine, ping_interval: float = PING_INTERVAL):
+    def __init__(self, engine: AsyncEngine):
         self._engine = engine
-        self._ping_interval = ping_interval
-        self._conn: AsyncConnection | None = None
-        self._driver_conn: asyncpg.Connection | None = None
-        self._pinging: asyncio.Task | None = None
-        self._lost = False
+        self._conns: dict[ContractId, AsyncConnection] = {}
+        self._sessions: dict[ContractId, async_sessionmaker[AsyncSession]] = {}
+        self._lost: set[ContractId] = set()
 
-    def held(self) -> bool:
-        """Whether the locks are still held: false once the session is lost."""
-        return self._conn is not None and not self._lost
+    def held(self, contract: ContractId) -> bool:
+        """Whether the contract's lock is still held: false once its session is lost."""
+        return contract in self._conns and contract not in self._lost
+
+    def sessions(self, contract: ContractId) -> async_sessionmaker[AsyncSession]:
+        """Sessions on the connection holding the contract's lock, for its journal."""
+        return self._sessions[contract]
 
     async def acquire(self, contracts: Iterable[ContractId]) -> None:
         """Take every contract's lock, or none: raises if any is already owned."""
-        conn = await self._engine.connect()
-        await conn.execution_options(isolation_level="AUTOCOMMIT")
-        # Named so operators (and the failure drills) can find it in pg_stat_activity
-        await conn.execute(text(f"SET application_name = '{APPLICATION_NAME}'"))
-        for contract in contracts:
-            owned = await conn.scalar(
-                text("SELECT pg_try_advisory_lock(hashtext(:key))"),
-                {"key": f"ctenex:contract:{contract}"},
-            )
-            if not owned:
-                await self._close(conn)
-                raise ContractAlreadyOwnedError(contract)
-        self._conn, self._lost = conn, False
-        driver_conn = (await conn.get_raw_connection()).driver_connection
-        assert driver_conn is not None  # a checked-out connection has one
-        driver_conn.add_termination_listener(self._on_terminated)
-        self._driver_conn = driver_conn
-        self._pinging = asyncio.create_task(self._ping(conn))
+        try:
+            for contract in contracts:
+                await self._take(contract)
+        except BaseException:
+            await self.release()
+            raise
 
     @asynccontextmanager
     async def owning(
@@ -81,49 +74,39 @@ class ContractOwnership:
             await self.release()
 
     async def release(self) -> None:
-        if self._pinging:
-            self._pinging.cancel()
-            with suppress(asyncio.CancelledError):
-                await self._pinging
-            self._pinging = None
-        if self._conn:
-            if self._driver_conn:
-                # Closing it below is not a loss
-                self._driver_conn.remove_termination_listener(self._on_terminated)
-            await self._close(self._conn)
-            self._conn = self._driver_conn = None
-
-    def _on_terminated(self, _driver_conn) -> None:
-        self._lose("its session ended")
-
-    async def _ping(self, conn: AsyncConnection) -> None:
-        while True:
-            await asyncio.sleep(self._ping_interval)
-            try:
-                await asyncio.wait_for(
-                    conn.execute(text("SELECT 1")),
-                    self._ping_interval,
-                )
-            except Exception:
-                self._lose("the ping failed")
-                return
-
-    def _lose(self, why: str) -> None:
-        if not self._lost:
-            self._lost = True
-            logger.critical(f"Contract ownership lost ({why}): writes are refused")
-
-    @staticmethod
-    async def _close(conn: AsyncConnection) -> None:
-        # Closing only returns the connection to the pool; its session, and the
-        # locks on it, would live on.
-        try:
-            await conn.execute(text("SELECT pg_advisory_unlock_all()"))
-            await conn.execute(text("RESET application_name"))
-        except Exception:
-            # The session is gone or unusable (a database restart, a killed backend).
-            # Discard the connection instead of pooling it: ending the session is what
-            # frees any locks it still holds.
-            logger.warning("Could not unlock the contracts; discarding the connection")
+        conns, self._conns, self._sessions = self._conns, {}, {}
+        for conn in conns.values():
+            # Ending the session is what frees its lock: a pooled connection would
+            # outlive the close with the lock still on it
             await conn.invalidate()
-        await conn.close()
+            await conn.close()
+        self._lost.clear()
+
+    async def _take(self, contract: ContractId) -> None:
+        conn = await self._engine.connect()
+        self._conns[contract] = conn
+        # Named so operators (and the failure drills) can find it in pg_stat_activity
+        await conn.execute(text(f"SET application_name = '{APPLICATION_NAME}'"))
+        owned = await conn.scalar(
+            text("SELECT pg_try_advisory_lock(hashtext(:key))"),
+            {"key": f"ctenex:contract:{contract}"},
+        )
+        # The lock is session-level, so it outlives this transaction
+        await conn.commit()
+        if not owned:
+            raise ContractAlreadyOwnedError(contract)
+        driver_conn = (await conn.get_raw_connection()).driver_connection
+        assert driver_conn is not None  # a checked-out connection has one
+        driver_conn.add_termination_listener(lambda _: self._lose(contract, conn))
+        self._sessions[contract] = async_sessionmaker(
+            bind=conn,
+            expire_on_commit=False,
+        )
+
+    def _lose(self, contract: ContractId, conn: AsyncConnection) -> None:
+        # A released contract's session ends too, but that is not a loss
+        if self._conns.get(contract) is conn and contract not in self._lost:
+            self._lost.add(contract)
+            logger.critical(
+                f"Ownership of {contract} lost (its session ended): its writes are refused",
+            )

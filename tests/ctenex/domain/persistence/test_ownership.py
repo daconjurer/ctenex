@@ -3,6 +3,7 @@ import asyncio
 import pytest
 import pytest_asyncio
 from sqlalchemy import make_url, text
+from sqlalchemy.exc import DBAPIError
 
 from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.persistence.ownership import (
@@ -123,14 +124,22 @@ class TestContractOwnership:
         await other.release()
 
 
-async def _terminate_the_owner(other_pg) -> None:
+async def _terminate_the_owner(other_pg, contract) -> None:
+    # The backend holding the contract's advisory lock: a bigint key's low 32 bits
     async with other_pg.connect() as conn:
         await conn.execute(
             text(
                 "SELECT pg_terminate_backend(pid) FROM pg_locks "
-                "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
+                "WHERE locktype = 'advisory' "
+                "AND objid = (hashtext(:key)::bigint & 4294967295)::oid",
             ),
+            {"key": f"ctenex:contract:{contract}"},
         )
+
+
+async def _write(ownership, contract) -> None:
+    async with ownership.sessions(contract).begin() as session:
+        await session.execute(text("SELECT 1"))
 
 
 class TestOwnershipLoss:
@@ -140,57 +149,51 @@ class TestOwnershipLoss:
 
         # Test
         async with ownership.owning(CONTRACTS):
-            held = ownership.held()
+            held = [ownership.held(c) for c in CONTRACTS]
 
         # Validation
-        assert held
-        assert not ownership.held()
+        assert all(held)
+        assert not any(ownership.held(c) for c in CONTRACTS)
 
-    async def test_a_session_that_ends_is_noticed_at_once(self, pg, other_pg):
-        # Setup: no pings, so only the end of the session can tell
-        ownership = ContractOwnership(pg, ping_interval=3600)
+    async def test_a_session_that_ends_loses_only_its_contract(self, pg, other_pg):
+        # Setup
+        lost, kept = CONTRACTS[0], CONTRACTS[1:]
+        ownership = ContractOwnership(pg)
 
         async with ownership.owning(CONTRACTS):
             # Test
-            await _terminate_the_owner(other_pg)
+            await _terminate_the_owner(other_pg, lost)
             await asyncio.sleep(0.1)
 
             # Validation
-            assert not ownership.held()
+            assert not ownership.held(lost)
+            assert all(ownership.held(c) for c in kept)
 
-    async def test_a_silent_connection_is_noticed_by_the_ping(self, pg, other_pg):
-        # Setup: stop listening for the session's end, as when a network cut leaves
-        # the connection open on this side, so only the ping can tell
-        ownership = ContractOwnership(pg, ping_interval=0.05)
+    async def test_a_write_fails_once_its_session_has_ended(self, pg, other_pg):
+        # Setup: the loss has not been noticed yet, as when the session ends while a
+        # cycle is under way
+        contract = CONTRACTS[0]
+        ownership = ContractOwnership(pg)
 
         async with ownership.owning(CONTRACTS):
-            assert ownership._driver_conn
-            ownership._driver_conn.remove_termination_listener(ownership._on_terminated)
+            await _terminate_the_owner(other_pg, contract)
 
-            # Test
-            await _terminate_the_owner(other_pg)
-            await asyncio.sleep(0.3)
+            # Test / Validation: another process may own the contract now
+            with pytest.raises(DBAPIError):
+                await _write(ownership, contract)
 
-            # Validation
-            assert not ownership.held()
-
-    @pytest.mark.xfail(
-        strict=True,
-        reason="a ping that times out is cancelled, and the cancelled query discards "
-        "the connection once traffic resumes: the session ends and the locks with it",
-    )
-    async def test_a_stall_longer_than_the_ping_keeps_ownership(self, stalling_pg):
+    async def test_a_stall_keeps_ownership_and_the_writes_go_on(self, stalling_pg):
         # Setup
         engine, proxy = stalling_pg
-        ownership = ContractOwnership(engine, ping_interval=0.05)
+        ownership = ContractOwnership(engine)
 
         async with ownership.owning(CONTRACTS):
-            # Test: the network stalls for several pings, then recovers; Postgres
-            # kept the session, and the locks on it, the whole time
+            # Test: the network stalls, then recovers; Postgres kept the sessions, and
+            # the locks on them, the whole time
             proxy.stall()
             await asyncio.sleep(0.3)
             proxy.resume()
-            await asyncio.sleep(0.3)
+            await _write(ownership, CONTRACTS[0])
 
             # Validation
-            assert ownership.held()
+            assert all(ownership.held(c) for c in CONTRACTS)

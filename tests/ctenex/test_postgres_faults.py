@@ -21,10 +21,10 @@ from ctenex.domain.persistence.ownership import (
     ContractAlreadyOwnedError,
     ContractOwnership,
 )
-from ctenex.seed import UK_BL_MAR_25
+from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25
 from ctenex.settings.application import get_app_settings
 
-pytestmark = pytest.mark.usefixtures("setup_and_teardown_db", "supported_contract_gb")
+pytestmark = pytest.mark.usefixtures("setup_and_teardown_db", "supported_contracts")
 
 
 def _order(side: str) -> dict:
@@ -62,27 +62,30 @@ def _count(query: str, **params) -> int:
 
 
 class TestOwnershipConnectionDies:
-    def test_the_app_stops_writing_the_contracts_it_no_longer_owns(self):
+    def test_the_app_stops_writing_the_contract_it_no_longer_owns(self):
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
-            # test: the database drops the session holding the advisory locks
+            # test: the database drops the session holding the contract's advisory
+            # lock (a bigint key's low 32 bits)
             _run(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                "WHERE application_name = :name",
-                name=APPLICATION_NAME,
+                "SELECT pg_terminate_backend(pid) FROM pg_locks "
+                "WHERE locktype = 'advisory' "
+                "AND objid = (hashtext(:key)::bigint & 4294967295)::oid",
+                key=f"ctenex:contract:{UK_BL_MAR_25}",
             )
-            response = client.post("/v1/orders", json=_order("buy"))
+            time.sleep(0.1)
+            lost = client.post("/v1/orders", json=_order("buy"))
+            kept = client.post(
+                "/v1/orders",
+                json={**_order("buy"), "contract_id": DE_BL_MAR_25},
+            )
 
-        # validation: another process may own the contracts now, so writing would make
-        # two writers
-        assert response.status_code == 503
+        # validation: another process may own the contract now, so writing would make
+        # two writers; the other contracts are still owned
+        assert lost.status_code == 503
+        assert kept.status_code == 200
 
 
 class TestOwnershipLostMidCycle:
-    @pytest.mark.xfail(
-        strict=True,
-        reason="the journal is written on a pooled connection, not on the session "
-        "holding the lock, so a write already under way commits after the loss",
-    )
     def test_a_write_under_way_does_not_land_once_another_owner_has_the_contract(
         self,
     ):

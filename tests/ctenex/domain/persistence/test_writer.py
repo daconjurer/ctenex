@@ -42,7 +42,7 @@ def sessions(pg):
 def _dispatcher(sessions) -> Dispatcher:
     engine = MatchingEngine()
     engine.start(SEEDED_CONTRACTS)
-    persistence = PostgresPersistence(sessions)
+    persistence = PostgresPersistence(lambda _: sessions)
     return Dispatcher(engine, persistence.save, persistence.save_cancel)
 
 

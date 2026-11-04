@@ -40,7 +40,7 @@ def test_scenario_through_postgres(path: Path):
         # Setup
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
-        persistence = PostgresPersistence(sessions)
+        persistence = PostgresPersistence(lambda _: sessions)
         dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
         persisted = SimpleNamespace(
             add_order=lambda order: runner.run(dispatcher.submit(order)),
