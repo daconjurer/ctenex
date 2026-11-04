@@ -16,7 +16,11 @@ from ctenex.api.app_factory import create_app
 from ctenex.api.v1.controllers.exchange import router
 from ctenex.api.v1.lifespan import lifespan
 from ctenex.core.db.async_session import create_custom_engine
-from ctenex.domain.persistence.ownership import APPLICATION_NAME
+from ctenex.domain.persistence.ownership import (
+    APPLICATION_NAME,
+    ContractAlreadyOwnedError,
+    ContractOwnership,
+)
 from ctenex.seed import UK_BL_MAR_25
 from ctenex.settings.application import get_app_settings
 
@@ -46,6 +50,17 @@ def _run(statement: str, **params) -> None:
     asyncio.run(run())
 
 
+def _count(query: str, **params) -> int:
+    async def run():
+        engine = create_custom_engine(str(get_app_settings().db.uri))
+        async with engine.connect() as conn:
+            count = await conn.scalar(text(query), params)
+        await engine.dispose()
+        return count
+
+    return asyncio.run(run())
+
+
 class TestOwnershipConnectionDies:
     def test_the_app_stops_writing_the_contracts_it_no_longer_owns(self):
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:
@@ -60,6 +75,77 @@ class TestOwnershipConnectionDies:
         # validation: another process may own the contracts now, so writing would make
         # two writers
         assert response.status_code == 503
+
+
+class TestOwnershipLostMidCycle:
+    @pytest.mark.xfail(
+        strict=True,
+        reason="the journal is written on a pooled connection, not on the session "
+        "holding the lock, so a write already under way commits after the loss",
+    )
+    def test_a_write_under_way_does_not_land_once_another_owner_has_the_contract(
+        self,
+    ):
+        locked, taken = threading.Event(), threading.Event()
+        trader_id = str(uuid4())
+
+        async def take_the_contract_mid_cycle():
+            # Hold the orders table so the app's journal write waits on it, end the
+            # session holding the ownership locks, and let a second owner take the
+            # contract before the write may go on
+            engine = create_custom_engine(str(get_app_settings().db.uri))
+            second_engine = create_custom_engine(str(get_app_settings().db.uri))
+            second = ContractOwnership(second_engine)
+            async with engine.connect() as conn:
+                transaction = await conn.begin()
+                await conn.execute(
+                    text("LOCK TABLE book.orders IN ACCESS EXCLUSIVE MODE"),
+                )
+                locked.set()
+                waiting = text(
+                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'",
+                )
+                while not await conn.scalar(waiting):
+                    await asyncio.sleep(0.05)
+                await conn.execute(
+                    text(
+                        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                        "WHERE application_name = :name",
+                    ),
+                    {"name": APPLICATION_NAME},
+                )
+                for _ in range(50):
+                    try:
+                        await second.acquire([UK_BL_MAR_25])
+                        taken.set()
+                        break
+                    except ContractAlreadyOwnedError:
+                        await asyncio.sleep(0.1)
+                await transaction.commit()
+            # The second owner keeps the contract until the write has had its chance
+            await asyncio.sleep(0.5)
+            await second.release()
+            await engine.dispose()
+            await second_engine.dispose()
+
+        coordinator = threading.Thread(
+            target=asyncio.run,
+            args=(take_the_contract_mid_cycle(),),
+        )
+        with TestClient(
+            create_app(routers=[router], lifespan=lifespan),
+            raise_server_exceptions=False,
+        ) as client:
+            coordinator.start()
+            locked.wait(timeout=5)
+            client.post("/v1/orders", json={**_order("buy"), "trader_id": trader_id})
+            coordinator.join()
+
+        # validation: the order was matched by an owner that had lost the contract, so
+        # it must not be in the journal the second owner rebuilds from
+        query = "SELECT count(*) FROM book.orders WHERE trader_id = :id"
+        assert taken.is_set()
+        assert _count(query, id=trader_id) == 0
 
 
 class TestWriteConnectionDiesMidCycle:
