@@ -1,5 +1,7 @@
 # ctenex: Educational Commodity Trading Energy Exchange
 
+> **Status:** under active development. APIs, data models and behaviour may change without notice.
+
 ## Background and Overview
 
 This is an educational project that simulates an energy commodity trading platform. It has been built to demonstrate how modern electronic trading systems work, particularly for energy markets such as electricity, natural gas, and crude oil.
@@ -83,6 +85,8 @@ To learn how to use the dev tools available, see the [Dev Tools section](./docs/
 
 To run the full stack (database, schema and seed data, API) use `docker compose up --build`, see [Running the stack](./docs/dev-tools.md#running-the-stack).
 
-## Origin
+## Origin and credits
 
-This project started as a new iteration of [jordan-dimov/ctenex](https://github.com/jordan-dimov/ctenex), the original repository, to which I contributed.
+The original idea and first implementation of ctenex are by [Jordan Dimov](https://github.com/jordan-dimov), in [jordan-dimov/ctenex](https://github.com/jordan-dimov/ctenex), which I also contributed to.
+This repository started from that codebase and has since been substantially rewritten and extended.
+The original code was released under CC0 1.0, and the parts of this project that come from it remain available under those terms.
