@@ -159,25 +159,24 @@ class TestDispatcher:
         with pytest.raises(ContractHaltedError):
             await dispatcher.cancel(sell.id)
 
-    async def test_every_contract_is_refused_once_ownership_is_lost(self):
+    async def test_a_contract_is_refused_once_its_ownership_is_lost(self):
         # Setup
-        owned = True
+        lost = set()
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
-        dispatcher = Dispatcher(engine, owned=lambda: owned)
+        dispatcher = Dispatcher(engine, owned=lambda contract: contract not in lost)
         sell = limit_order(uuid4(), OrderSide.SELL, "100")
         await dispatcher.submit(sell)
 
         # Test
-        owned = False
+        lost.add(UK_BL_MAR_25)
 
-        # Validation: another process may be writing them now
+        # Validation: another process may be writing it now; the others still serve
         with pytest.raises(ContractHaltedError):
             await dispatcher.cancel(sell.id)
-        with pytest.raises(ContractHaltedError):
-            await dispatcher.submit(
-                limit_order(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
-            )
+        await dispatcher.submit(
+            limit_order(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
+        )
 
     async def test_cancel_is_persisted(self):
         # Setup

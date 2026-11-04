@@ -1,8 +1,9 @@
 from contextlib import aclosing, asynccontextmanager
-from typing import AsyncGenerator, Iterable
+from typing import AsyncGenerator, Callable, Iterable
 
 from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from ctenex.api.v1.service import ExchangeService
 from ctenex.core.db.async_session import db_connection, get_async_session
@@ -13,6 +14,7 @@ from ctenex.domain.engine.recovery import rebuild
 from ctenex.domain.persistence.ownership import ContractOwnership
 from ctenex.domain.persistence.reader import ContractReader, OrderReader, TradeReader
 from ctenex.domain.persistence.writer import PostgresPersistence
+from ctenex.settings.application import get_app_settings
 
 
 async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
@@ -27,7 +29,7 @@ async def refresh_contracts(app: FastAPI, reader: ContractReader) -> None:
 
 
 async def open_exchange(
-    sessions: async_sessionmaker[AsyncSession],
+    sessions: Callable[[ContractId], async_sessionmaker[AsyncSession]],
     contracts: ContractReader,
     contract_ids: Iterable[ContractId],
     owned: Owned,
@@ -35,7 +37,8 @@ async def open_exchange(
     """The exchange, with its books rebuilt from the live orders in Postgres.
 
     Call it while owning the contracts, so no other process changes the orders while
-    they load; writes are refused once `owned` turns false.
+    they load. Each contract's journal is written through `sessions`, and its writes
+    are refused once `owned` turns false for it.
     """
     engine = MatchingEngine()
     engine.start(contract_ids)
@@ -68,15 +71,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
         # One process owns the contracts while it serves them: the live book is in
         # memory and writes through to Postgres once per match cycle, so a second
-        # writer would diverge from it. The locks live on a pooled connection, so they
-        # are released before the pool closes.
+        # writer would diverge from it. Each contract's lock and journal share one
+        # connection, held for as long as the app serves, so they come from their own
+        # engine rather than the request pool.
         contract_ids = list(app.state.contracts)
-        ownership = ContractOwnership(db_connection.get_engine())
-        async with ownership.owning(contract_ids):
-            app.state.exchange = await open_exchange(
-                db_connection.get_session_factory(),
-                contracts,
-                contract_ids,
-                ownership.held,
-            )
-            yield
+        owners = create_async_engine(str(get_app_settings().db.uri), poolclass=NullPool)
+        ownership = ContractOwnership(owners)
+        try:
+            async with ownership.owning(contract_ids):
+                app.state.exchange = await open_exchange(
+                    ownership.sessions,
+                    contracts,
+                    contract_ids,
+                    ownership.held,
+                )
+                yield
+        finally:
+            await owners.dispose()

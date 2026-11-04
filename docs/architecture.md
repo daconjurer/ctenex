@@ -49,7 +49,7 @@ sequenceDiagram
     participant E as MatchingEngine
 
     L->>DB: load the contract registry
-    L->>DB: take an advisory lock per registered contract
+    L->>DB: open a connection per registered contract<br/>and take its advisory lock on it
     Note over L,DB: a second app fails here instead of diverging
     L->>D: build the engine, the writer and the dispatcher
     L->>DB: stream the open and partially filled orders,<br/>ordered by placed_at
@@ -63,8 +63,11 @@ sequenceDiagram
 
 The registry decides which contracts the app serves: it builds one book, one dispatcher lock and one ownership lock per registered contract.
 The ownership lock means only one process ever writes a contract, so its in-memory book and Postgres cannot be changed from two places.
-The locks live on one Postgres session, so if that session ends (a killed backend, a database restart) they are released and another process could take the contracts.
-The app notices at once when the session ends, and through a ping every second when the connection goes silent (a network cut); from then on it refuses writes on every contract with a `503` until it is restarted.
+Each contract's lock lives on its own Postgres session, and that session also carries every journal write for the contract, so a write can only commit while the lock is held.
+If the session ends (a killed backend, a database restart, a broken connection), the lock is released and another process could take the contract, but every later write on the dead session fails, so a stale owner can never land a commit beside the new one.
+The app also notices at once when a session ends and refuses that contract's writes with a `503` until it is restarted; the other contracts keep serving.
+A network stall ends nothing: the writes wait, and the contract carries on once the network recovers.
+These connections come from their own engine, outside the request pool, since each is held for as long as the app serves.
 The rebuild loads orders in their stored time order, so resting orders keep their remaining quantity and time priority across a restart.
 If startup fails (a crossed book, a database error), the app releases the contract locks and closes its connections before exiting, as it does on a normal shutdown.
 
@@ -88,7 +91,7 @@ sequenceDiagram
     D->>E: add_order(order)
     E-->>D: the order, its trades and the resting orders it changed
     D->>W: save(result)
-    W->>DB: one transaction
+    W->>DB: one transaction, on the session<br/>holding the contract's lock
     alt saved
         W-->>D: ok
         D-->>S: result

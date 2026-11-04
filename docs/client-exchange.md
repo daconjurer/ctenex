@@ -77,7 +77,9 @@ An incoming order that reaches one of its own trader's resting orders is cancell
 A market order never rests: whatever it could not fill is cancelled.
 A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for `DELETE /orders/{order_id}`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
 If saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
-If the app loses its hold on the contracts (its ownership session in Postgres ends), writes to every contract are refused with a `503` until it is restarted, because another process may be serving them.
+If the app loses its hold on a contract (that contract's ownership session in Postgres ends, as in a database restart or a broken connection), writes to that contract are refused with a `503` until it is restarted, because another process may be serving it.
+While Postgres is unreachable but the connection survives (a network stall), requests wait and are answered once it recovers, so set your client's timeout with that in mind.
+A request that times out on your side may still be placed once the exchange recovers, so before resending an order, look for it with `GET /v1/orders?trader_id=...`.
 The restart rebuilds the book from Postgres.
 
 ### Listing orders
