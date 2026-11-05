@@ -45,6 +45,16 @@ services:
     # Hot reload comes from `just up --watch` instead (see `develop`).
     command: ["uvicorn", "ctenex.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     restart: on-failure
+    # Liveness: the API answers. The slim image has no curl. start_period covers the
+    # startup rebuild of the books (about 20 s for 1M resting orders); checks run
+    # every second until the first pass, so `just up -d --wait` returns once it serves.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/status', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 120s
+      start_interval: 1s
     develop:
       watch:
         - action: sync+restart
