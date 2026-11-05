@@ -1,7 +1,9 @@
 # Throwaway Postgres for the DB-backed test suite.
 #
 # Standalone from docker-compose.yaml so it never touches dev data:
-# different container name, host port (5433) and an in-memory tmpfs data dir.
+# its own compose project (so `docker compose up` for the dev stack does not
+# try to reclaim its network), container name, host port (5433) and an
+# in-memory tmpfs data dir.
 #
 #   just test-db-up
 #   just test
@@ -17,6 +19,8 @@
 # localhost can see. The `default` network is named explicitly so the CI
 # workflow can join it and address this service by name (db-test:5432)
 # instead - see .github/workflows/tests.yaml.
+name: ctenex-test
+
 networks:
   default:
     name: ctenex-test
