@@ -83,7 +83,7 @@ Check out the [Client Exchange section](./docs/client-exchange.md)
 
 To learn how to use the dev tools available, see the [Dev Tools section](./docs/dev-tools.md)
 
-To run the full stack (database, schema and seed data, API) use `cp .env.example .env` once, then `docker compose up --build`, see [Running the stack](./docs/dev-tools.md#running-the-stack).
+To run the full stack (database, schema and seed data, API) use `just up` (`docker compose up --build`), see [Running the stack](./docs/dev-tools.md#running-the-stack).
 
 ## Origin and credits
 

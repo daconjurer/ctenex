@@ -3,7 +3,7 @@ x-app-base: &app-base
     context: .
     dockerfile: Dockerfile
   environment:
-    DB_URI: postgresql+asyncpg://${DB_USER}:${DB_PASS}@db:5432/${DB_NAME}
+    DB_URI: postgresql+asyncpg://${DB_USER:-ctenex}:${DB_PASS:-ctenex}@db:5432/${DB_NAME:-ctenex}
   volumes:
     - ./ctenex:/app/ctenex  # Hot reload
 
@@ -12,16 +12,16 @@ services:
     image: postgres:17.4
     container_name: ctenex_db
     environment:
-      POSTGRES_DB: ${DB_NAME}
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME:-ctenex}
+      POSTGRES_USER: ${DB_USER:-ctenex}
+      POSTGRES_PASSWORD: ${DB_PASS:-ctenex}
     command: ["postgres", "-c", "log_statement=all"]
     ports:
       - "5432:5432"
     volumes:
       - ctenex_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 1s
       timeout: 5s
       retries: 30
