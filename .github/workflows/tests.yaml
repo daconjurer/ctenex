@@ -15,7 +15,7 @@ jobs:
       DB_URI: postgresql+asyncpg://ctenex:ctenex@db-test:5432/ctenex_test
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Start throwaway Postgres
         run: just test-db-up
