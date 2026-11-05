@@ -96,6 +96,11 @@ The app always journals to Postgres, so it needs the migrated database to start;
 Migrations apply only once and the seed only inserts what is missing, so it is safe on every `up` and your data survives restarts.
 The `app` service starts only after `migrate` has completed successfully.
 
+If the app fails to start (for example on a restart while Postgres is unreachable), it exits, and its `restart: on-failure` policy retries with Docker's backoff (up to a minute between attempts) until it starts.
+The container runs uvicorn without `--reload`, because the reloader outlives a failed startup and would leave the container up while serving nothing.
+For hot reload, start the stack with `just up --watch`: compose syncs every change under `ctenex/` into the container and restarts the app, which rebuilds the books from Postgres.
+Running the app outside compose (`uv run python -m ctenex.api.main`) keeps uvicorn's own reload in dev mode.
+
 ### Onboarding a contract
 
 Contracts are data: the app serves whatever is in the contract registry (`metadata.contracts`), with one book, lock and ownership lock per contract.
