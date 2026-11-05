@@ -89,6 +89,12 @@ The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_P
 
 ### Running the stack
 
+Compose reads the database credentials from a `.env` file, which is gitignored; copy the dev values once:
+
+```
+cp .env.example .env
+```
+
 `docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`, with the exchange routes under `http://localhost:8000/v1/` and the interactive docs at the root.
 The app always journals to Postgres, so it needs the migrated database to start; there is no database-free mode.
 `migrate` is a one-shot container that runs `python -m ctenex.init_db`: it applies the Alembic migrations (`alembic upgrade head`) and seeds the reference data (the `GB` country and the default contracts).
