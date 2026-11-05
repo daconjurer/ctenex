@@ -101,6 +101,10 @@ The container runs uvicorn without `--reload`, because the reloader outlives a f
 For hot reload, start the stack with `just up --watch`: compose syncs every change under `ctenex/` into the container and restarts the app, which rebuilds the books from Postgres.
 Running the app outside compose (`uv run python -m ctenex.api.main`) keeps uvicorn's own reload in dev mode.
 
+The `app` service has a healthcheck on `GET /status`, so `docker compose ps` shows it as `healthy` once the API answers, and `just up -d --wait` returns only then (after the books are rebuilt).
+It is a liveness check: `/status` answers while the process serves, even if a contract is halted.
+Plain compose only reports an `unhealthy` container (for example one whose event loop is stuck) and does not restart it; restart it by hand with `docker compose restart app`.
+
 ### Onboarding a contract
 
 Contracts are data: the app serves whatever is in the contract registry (`metadata.contracts`), with one book, lock and ownership lock per contract.
