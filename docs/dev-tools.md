@@ -89,7 +89,8 @@ The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_P
 
 ### Running the stack
 
-`docker compose up --build` starts Postgres, runs the `migrate` service, then starts the API on port `8000`, with the exchange routes under `http://localhost:8000/v1/` and the interactive docs at the root.
+`just up` (`docker compose up --build`; extra arguments such as `-d` are passed on) starts Postgres, runs the `migrate` service, then starts the API on port `8000`, with the exchange routes under `http://localhost:8000/v1/` and the interactive docs at the root.
+The database credentials default to `ctenex` (user, password and database name); set `DB_USER`, `DB_PASS` or `DB_NAME` in the environment or a `.env` file to override them.
 The app always journals to Postgres, so it needs the migrated database to start; there is no database-free mode.
 `migrate` is a one-shot container that runs `python -m ctenex.init_db`: it applies the Alembic migrations (`alembic upgrade head`) and seeds the reference data (the `GB` country and the default contracts).
 Migrations apply only once and the seed only inserts what is missing, so it is safe on every `up` and your data survives restarts.
@@ -116,7 +117,7 @@ A database created before Alembic was introduced has no migration history, so it
 The drill runs the stack with [Toxiproxy](https://github.com/Shopify/toxiproxy) between the app and Postgres, so network faults can be injected on cue under load.
 It runs as its own compose project, `ctenex-drill`, so its data stays out of the dev database and it does not clash with the test database's project.
 The containers keep their fixed names (`ctenex_db`), so stop the dev stack first.
-The `drill-*` recipes in the justfile wrap the compose and `psql` commands, with the dev database credentials as defaults:
+The `drill-*` recipes in the justfile wrap the compose and `psql` commands:
 
 ```
 just drill-up

@@ -1,12 +1,8 @@
 dirs := "ctenex/ tests/ drill/"
 
-# Dev database credentials for compose; override from the environment
-export DB_USER := env("DB_USER", "ctenex")
-export DB_PASS := env("DB_PASS", "ctenex")
-export DB_NAME := env("DB_NAME", "ctenex")
-
 drill := "docker compose -p ctenex-drill -f docker-compose.yaml -f docker-compose.drill.yaml"
-psql := "docker exec -i ctenex_db psql -U $DB_USER -d $DB_NAME"
+# psql in the dev database, with the credentials the container was started with
+psql := "docker exec -i ctenex_db sh -c 'exec psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" \"$@\"' psql"
 
 # Lint. Fixes in place by default; pass fix=false for CI mode (report and fail, change nothing).
 lint fix="true":
@@ -44,6 +40,11 @@ coverage:
 
 coverage-html:
     uv run coverage html
+
+# The stack: Postgres, the migrations, then the API on port 8000. Extra args go to
+# `docker compose up`, for example `just up -d`.
+up *args:
+    docker compose up --build {{ args }}
 
 # Drop and recreate the dev database (destroys data). Needs the compose stack's `db` up.
 reset-db:

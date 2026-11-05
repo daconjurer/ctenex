@@ -10,7 +10,7 @@ services:
       - "8474:8474"  # Toxiproxy's HTTP API, to add and remove toxics
   app:
     environment:
-      DB_URI: postgresql+asyncpg://${DB_USER}:${DB_PASS}@toxiproxy:15432/${DB_NAME}
+      DB_URI: postgresql+asyncpg://${DB_USER:-ctenex}:${DB_PASS:-ctenex}@toxiproxy:15432/${DB_NAME:-ctenex}
     depends_on:
       toxiproxy:
         condition: service_started
