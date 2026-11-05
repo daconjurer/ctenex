@@ -4,8 +4,6 @@ x-app-base: &app-base
     dockerfile: Dockerfile
   environment:
     DB_URI: postgresql+asyncpg://${DB_USER:-ctenex}:${DB_PASS:-ctenex}@db:5432/${DB_NAME:-ctenex}
-  volumes:
-    - ./ctenex:/app/ctenex  # Hot reload
 
 services:
   db:
@@ -34,11 +32,24 @@ services:
       dockerfile: Dockerfile
       target: migrations
     command: ["python3", "-m", "ctenex.init_db"]
+    volumes:
+      - ./ctenex:/app/ctenex  # Current code without a rebuild, e.g. for `just reset-db`
     depends_on:
       db:
         condition: service_healthy
   app:
     <<: *app-base
+    # No uvicorn --reload: its reloader outlives a failed startup (for example while
+    # Postgres is down), leaving the container up and serving nothing. Without it a
+    # failed startup exits, and the restart policy retries until Postgres answers.
+    # Hot reload comes from `just up --watch` instead (see `develop`).
+    command: ["uvicorn", "ctenex.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: on-failure
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./ctenex
+          target: /app/ctenex
     depends_on:
       db:
         condition: service_healthy
