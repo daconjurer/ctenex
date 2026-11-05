@@ -87,6 +87,39 @@ The default Hypothesis profile (200 sequences of up to 40 steps) takes about two
 `just test-deep` runs the `deep` profile (5000 sequences of up to 80 steps, with the example database off) for a long soak, for example before a risky engine change.
 The profiles are registered in `tests/conftest.py` and chosen with `HYPOTHESIS_PROFILE`.
 
+### Mutation checks
+
+A mutation check makes a deliberate wrong change to the code (a mutant) and confirms that a test fails.
+A passing suite only shows that the tests agree with the code; a mutant that survives shows a rule no test enforces, or dead code.
+Run one after new logic on a correctness path (matching, persistence, recovery), before review.
+
+`just mutate` runs [mutmut](https://github.com/boxed/mutmut) against the whole suite, so it needs the test database up (`just test-db-up`).
+Give it the files or directories a change touches; with no argument it checks all of `ctenex/domain`:
+
+```
+just mutate ctenex/domain/engine/recovery.py ctenex/domain/engine/dispatcher.py
+```
+
+mutmut generates the mutants (flipped comparisons, changed constants, removed arguments and so on) and runs each one against only the tests that cover the mutated function.
+It works on a copy of the code under `mutants/` (gitignored), so it never changes your files or git state.
+The configuration is `[tool.mutmut]` in `pyproject.toml`.
+
+The recipe runs one mutant at a time and starts from scratch every time, which makes it slow (about a minute for `recovery.py`, four for `ownership.py`, and from 15 to 50 minutes for all of `ctenex/domain`), for two reasons:
+
+- In parallel, the mutants share the test database and the machine, so tests fail for reasons the mutant did not cause (for example a lock held by another run), and the mutant counts as killed. A parallel run of `ctenex/domain` reported 1 survivor where a serial one reported 56.
+- mutmut's incremental runs only recheck mutants whose function changed, so a test added or removed since keeps its stale result.
+
+The recipe fails if any mutant in the given paths is not killed, and lists them.
+`uv run mutmut show <name>` prints a mutant's diff, and `uv run mutmut browse` explores them all.
+A survivor means a missing test or dead code: add the test, or delete the code.
+If the mutant cannot change behaviour (an equivalent mutant, or a log message), mark its line with `# pragma: no mutate` and a comment saying why.
+
+A targeted check that mutmut cannot generate (for example, a global lock instead of a per-contract one) can still be done by hand.
+Two pitfalls have given wrong results before:
+
+- Restore the file from a backup copy, never with `git checkout`, which also reverts any uncommitted fix in the file.
+- Run the tests with `PYTHONDONTWRITEBYTECODE=1`. Python reuses a cached `.pyc` when the source's size and modification time (in whole seconds) match, so a same-size mutation restored within the same second keeps running the mutant.
+
 ### Running the stack
 
 `just up` (`docker compose up --build`; extra arguments such as `-d` are passed on) starts Postgres, runs the `migrate` service, then starts the API on port `8000`, with the exchange routes under `http://localhost:8000/v1/` and the interactive docs at the root.

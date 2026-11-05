@@ -49,7 +49,8 @@ class MatchingEngine:
     def __init__(self):
         self.order_books: dict[ContractId, OrderBook] = {}
         self.trades: list[Trade] = []
-        self._thread = threading.get_ident()
+        # start() sets it again before the engine is used
+        self._thread = threading.get_ident()  # pragma: no mutate
 
     def start(self, contracts: Iterable[ContractId]):
         """Start the matching engine with one order book per contract.

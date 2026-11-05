@@ -17,7 +17,6 @@ class CrossedBookError(Exception):
             f"contract {contract} rebuilt crossed: bid {bid.id} at {bid.price} "
             f">= ask {ask.id} at {ask.price}",
         )
-        self.contract = contract
 
 
 class UnorderedRebuildError(Exception):
@@ -45,8 +44,10 @@ async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
     async for order in orders:
         last = previous.get(order.contract_id)
         # Stamps are unique per contract since the dispatcher took them over; the id
-        # only orders older ties the same way every time
-        if last and (order.placed_at, order.id) < (last.placed_at, last.id):
+        # only orders older ties the same way every time. Ids are unique, so `<` and
+        # `<=` cannot differ here.
+        key = (order.placed_at, order.id)
+        if last and key < (last.placed_at, last.id):  # pragma: no mutate
             raise UnorderedRebuildError(order, last)
         books[order.contract_id].add_order(order)
         dispatcher.continue_after(order.contract_id, order.placed_at)
