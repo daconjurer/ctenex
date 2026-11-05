@@ -3,11 +3,8 @@
 # Build argument for Python version
 ARG PYTHON_VERSION=3.12
 
-# Platform args for multi-arch builds
-ARG TARGETARCH
-ARG TARGETPLATFORM=linux/amd64
-
-FROM --platform=$TARGETPLATFORM python:${PYTHON_VERSION}-slim as python-base
+# Builds for the host's platform (or `--platform`), so arm64 hosts run natively
+FROM python:${PYTHON_VERSION}-slim as python-base
 
 # Builder stage
 FROM python-base as builder
