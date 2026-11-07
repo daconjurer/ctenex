@@ -140,17 +140,21 @@ class MatchingEngine:
     def _match_buy_order(self, buy_order: Order) -> Matched:
         trades = []
         resting = []
-        self_match = False
+        # pragma: no mutate start
+        self_match = False  # None is as falsy
+        # pragma: no mutate end
         order_book = self.order_books[buy_order.contract_id]
 
         # Best (lowest) ask price first
-        for best_ask_price in list(order_book.asks.keys()):
+        for best_ask_price in list(order_book.asks):
             if not buy_order.remaining_quantity:
                 break
 
             # For limit orders, check if the price is acceptable
-            if buy_order.type == OrderType.LIMIT and best_ask_price > buy_order.price:
-                break
+            if buy_order.type == OrderType.LIMIT:
+                assert buy_order.price is not None  # api/v1/validation.py
+                if best_ask_price > buy_order.price:
+                    break
 
             # Match against the asks at this price, first in time first
             ask_queue = order_book.ask_queues[best_ask_price]
@@ -203,9 +207,9 @@ class MatchingEngine:
             # If ask queue is empty, remove the price level
             if not ask_queue:
                 order_book.ask_queues.pop(best_ask_price)
-                order_book.asks.pop(best_ask_price)
+                order_book.asks.remove(best_ask_price)
 
-        if len(trades) > 0:
+        if trades:
             logger.debug(f"Matched order with ID {buy_order.id}")
             logger.debug(f"Generated {len(trades)} trades:")
             for trade in trades:
@@ -216,19 +220,23 @@ class MatchingEngine:
     def _match_sell_order(self, sell_order: Order) -> Matched:
         trades = []
         resting = []
-        self_match = False
+        # pragma: no mutate start
+        self_match = False  # None is as falsy
+        # pragma: no mutate end
         order_book = self.order_books[sell_order.contract_id]
 
         # Best (highest) bid price first; bids are keyed by negative price
-        for bid_key in list(order_book.bids.keys()):
+        for bid_key in list(order_book.bids):
             if not sell_order.remaining_quantity:
                 break
 
             best_bid_price = -bid_key  # Convert back from negative
 
             # For limit orders, check if the price is acceptable
-            if sell_order.type == OrderType.LIMIT and best_bid_price < sell_order.price:
-                break
+            if sell_order.type == OrderType.LIMIT:
+                assert sell_order.price is not None  # api/v1/validation.py
+                if best_bid_price < sell_order.price:
+                    break
 
             # Match against the bids at this price, first in time first
             bid_queue = order_book.bid_queues[best_bid_price]
@@ -281,10 +289,10 @@ class MatchingEngine:
             # If bid queue is empty, remove the price level
             if not bid_queue:
                 order_book.bid_queues.pop(best_bid_price)
-                order_book.bids.pop(bid_key)
+                order_book.bids.remove(bid_key)
 
         # Temp
-        if len(trades) > 0:
+        if trades:
             logger.debug(f"Matched order with ID {sell_order.id}")
             logger.debug(f"Generated {len(trades)} trades:")
             for trade in trades:

@@ -61,6 +61,8 @@ class Trade(BaseDomainModel):
         },
     )
 
+    # Only read in debug logs
+    # pragma: no mutate start
     def __str__(self) -> str:
         return (
             "Trade("
@@ -73,6 +75,7 @@ class Trade(BaseDomainModel):
             f"generated_at={self.generated_at}"
             ")"
         )
+        # pragma: no mutate end
 
 
 class Contract(BaseDomainModel):

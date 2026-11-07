@@ -35,7 +35,7 @@ class TestOrderBook:
         assert isinstance(order_id, UUID)
         assert self.order_book.orders_by_id[order_id] == limit_buy_order
         assert limit_buy_order in self.order_book.bid_queues[100.0]
-        assert -100.0 in self.order_book.bids
+        assert -Decimal("100") in self.order_book.bids
 
     def test_add_limit_sell_order(
         self,
@@ -52,7 +52,7 @@ class TestOrderBook:
         # Validation
         assert isinstance(order_id, UUID)
         assert limit_sell_order in self.order_book.ask_queues[100.0]
-        assert 100.0 in self.order_book.asks
+        assert Decimal("100") in self.order_book.asks
 
     def test_add_market_buy_order(self):
         """Test adding a market buy order sets price to infinity."""
@@ -132,7 +132,7 @@ class TestOrderBook:
             assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
         assert order_id not in self.order_book.orders_by_id
         assert limit_buy_order not in self.order_book.bid_queues[100.0]
-        assert -100.0 not in self.order_book.bids
+        assert -Decimal("100") not in self.order_book.bids
 
     def test_cancel_existing_sell_order(
         self,
@@ -152,7 +152,7 @@ class TestOrderBook:
             assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
         assert order_id not in self.order_book.orders_by_id
         assert limit_sell_order not in self.order_book.ask_queues[100.0]
-        assert 100.0 not in self.order_book.asks
+        assert Decimal("100") not in self.order_book.asks
 
     def test_cancel_nonexistent_order(self):
         """Test cancelling an order that doesn't exist returns None."""
@@ -248,7 +248,7 @@ class TestOrderBook:
 
         # Validation
         # Higher price should be first in bids
-        assert list(self.order_book.bids.keys())[0] == -101.0
+        assert self.order_book.bids[0] == Decimal("-101")
 
     def test_price_time_priority_sell_orders(self):
         """Test sell orders are stored with price-time priority."""
@@ -281,4 +281,4 @@ class TestOrderBook:
 
         # Validation
         # Lower price should be first in asks
-        assert list(self.order_book.asks.keys())[0] == 100.0
+        assert self.order_book.asks[0] == Decimal("100")

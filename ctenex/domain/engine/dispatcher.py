@@ -27,7 +27,6 @@ class ContractHaltedError(Exception):
 
     def __init__(self, contract: ContractId):
         super().__init__(f"contract {contract} is halted until it is rebuilt")
-        self.contract = contract
 
 
 class Dispatcher:
@@ -76,7 +75,9 @@ class Dispatcher:
             result = self.engine.add_order(order)
             if self.persist:
                 await self._persisted(order.contract_id, self.persist(result))
-            self._log_cycle(order.contract_id, queued, started)
+            # pragma: no mutate start
+            self._log_cycle(order.contract_id, queued, started)  # only logs
+            # pragma: no mutate end
             return result
 
     async def cancel(self, order_id: UUID) -> Order | None:

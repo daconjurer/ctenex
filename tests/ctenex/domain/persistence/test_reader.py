@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 
 from ctenex.core.db.async_session import get_async_session
+from ctenex.core.utils.filter_sort import SortParams
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,
@@ -12,7 +13,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence import reader
-from ctenex.domain.persistence.reader import OrderReader
+from ctenex.domain.persistence.reader import OrderFilter, OrderReader
 from ctenex.domain.persistence.tables import OrderRow
 from tests.fixtures.domain import limit_order
 
@@ -62,3 +63,38 @@ class TestStreamLiveOrders:
 
         # Validation
         assert [o.id for o in streamed] == [live[s].id for s in sorted(live)]
+
+    async def test_orders_placed_at_the_same_time_stream_by_id(self):
+        # Setup: stored in descending id order, so the heap order is not the answer
+        rows = sorted((_row(0) for _ in range(5)), key=lambda r: r.id, reverse=True)
+        async with get_async_session() as session:
+            session.add_all(rows)
+            await session.commit()
+
+        # Test
+        streamed = [
+            o async for o in OrderReader(get_async_session).stream_live_orders()
+        ]
+
+        # Validation: the rebuild relies on the same order every time
+        assert [o.id for o in streamed] == sorted(r.id for r in rows)
+
+
+class TestGetOrders:
+    async def test_pages_through_orders_in_the_requested_sort(self):
+        # Setup
+        rows = [_row(s) for s in range(5)]
+        async with get_async_session() as session:
+            session.add_all(rows)
+            await session.commit()
+
+        # Test
+        page = await OrderReader(get_async_session).get_orders(
+            filter=OrderFilter(),
+            limit=2,
+            page=2,
+            sort=SortParams(sort_by="placed_at", sort_order="desc"),
+        )
+
+        # Validation: newest first, the second pair
+        assert [o.id for o in page] == [rows[2].id, rows[1].id]

@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 import pytest_asyncio
+from loguru import logger
 from sqlalchemy import make_url, text
 from sqlalchemy.exc import DBAPIError
 
@@ -65,6 +66,7 @@ class TestContractOwnership:
 
         # Validation
         assert refused.value.contract == CONTRACTS[0]
+        assert str(CONTRACTS[0]) in str(refused.value)
         await second.release()
 
     async def test_a_refused_acquire_releases_the_locks_it_already_took(
@@ -159,15 +161,24 @@ class TestOwnershipLoss:
         # Setup
         lost, kept = CONTRACTS[0], CONTRACTS[1:]
         ownership = ContractOwnership(pg)
+        reported = []
+        sink = logger.add(reported.append, level="CRITICAL")
 
-        async with ownership.owning(CONTRACTS):
-            # Test
-            await _terminate_the_owner(other_pg, lost)
-            await asyncio.sleep(0.1)
+        try:
+            async with ownership.owning(CONTRACTS):
+                # Test
+                await _terminate_the_owner(other_pg, lost)
+                await asyncio.sleep(0.1)
 
-            # Validation
-            assert not ownership.held(lost)
-            assert all(ownership.held(c) for c in kept)
+                # Validation
+                assert not ownership.held(lost)
+                assert all(ownership.held(c) for c in kept)
+        finally:
+            logger.remove(sink)
+
+        # The release ends every session too, but only the real loss is reported
+        assert len(reported) == 1
+        assert f"Ownership of {lost} lost" in reported[0]
 
     async def test_a_write_fails_once_its_session_has_ended(self, pg, other_pg):
         # Setup: the loss has not been noticed yet, as when the session ends while a

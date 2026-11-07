@@ -60,7 +60,7 @@ async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
 def _refuse_if_crossed(book: OrderBook) -> None:
     if not book.bids or not book.asks:
         return
-    best_bid, best_ask = -book.bids.keys()[0], book.asks.keys()[0]
+    best_bid, best_ask = -book.bids[0], book.asks[0]
     if best_bid >= best_ask:
         raise CrossedBookError(
             book.contract_id,
