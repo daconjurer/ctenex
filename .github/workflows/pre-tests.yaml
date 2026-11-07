@@ -12,7 +12,7 @@ jobs:
       image: ghcr.io/daconjurer/python-for-ci:3.12-latest@sha256:2a04a001124ac837eae623a1911c9e78f4e580ad01ced116c06098d1d66863d7
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run linter, formatter, and type checker
         run: |
