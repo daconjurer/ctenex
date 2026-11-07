@@ -1,14 +1,15 @@
 version: 2
 updates:
-  # pyproject.toml and uv.lock, every dependency group. Minor and patch updates come
-  # in one weekly PR, majors one PR each.
+  # pyproject.toml and uv.lock, every dependency group. Patches come in one weekly PR;
+  # minors and majors one PR each, since many dependencies are still 0.x, where a minor
+  # bump may break (fastapi, uvicorn, ruff), so each can be merged or reverted alone.
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
     groups:
-      python-packages:
-        update-types: [minor, patch]
+      python-patches:
+        update-types: [patch]
 
   - package-ecosystem: github-actions
     directory: /
