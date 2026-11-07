@@ -112,7 +112,19 @@ The recipe runs one mutant at a time and starts from scratch every time, which m
 The recipe fails if any mutant in the given paths is not killed, and lists them.
 `uv run mutmut show <name>` prints a mutant's diff, and `uv run mutmut browse` explores them all.
 A survivor means a missing test or dead code: add the test, or delete the code.
-If the mutant cannot change behaviour (an equivalent mutant, or a log message), mark its line with `# pragma: no mutate` and a comment saying why.
+If the mutant cannot change behaviour (an equivalent mutant, or a log message), exclude it, with a comment saying why.
+Put `# pragma: no mutate start` and `# pragma: no mutate end` on their own lines around it; every line in between is skipped:
+
+```python
+# Ids are unique, so `<` and `<=` cannot differ here.
+# pragma: no mutate start
+if last and (order.placed_at, order.id) < (last.placed_at, last.id):
+    # pragma: no mutate end
+    raise UnorderedRebuildError(order, last)
+```
+
+A trailing `# pragma: no mutate` also works, but only for the line it ends, and `ruff format` moves it to the closing bracket when it wraps the line, where it stops working.
+An unmatched `start` or `end` makes mutmut stop with an error.
 
 A targeted check that mutmut cannot generate (for example, a global lock instead of a per-contract one) can still be done by hand.
 Two pitfalls have given wrong results before:
