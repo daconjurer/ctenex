@@ -19,10 +19,10 @@ class OrderBook:
 
         # Buy orders sorted by price (descending) and then by time (ascending)
         # Negative prices, so the set sorts descending
-        self.bids = SortedSet()
+        self.bids: SortedSet[Decimal] = SortedSet()
 
         # Sell orders sorted by price (ascending) and then by time (ascending)
-        self.asks = SortedSet()
+        self.asks: SortedSet[Decimal] = SortedSet()
 
         # Time-based queues at each price level
         self.bid_queues = defaultdict(list)  # price -> list of orders

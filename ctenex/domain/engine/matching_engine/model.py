@@ -151,8 +151,10 @@ class MatchingEngine:
                 break
 
             # For limit orders, check if the price is acceptable
-            if buy_order.type == OrderType.LIMIT and best_ask_price > buy_order.price:
-                break
+            if buy_order.type == OrderType.LIMIT:
+                assert buy_order.price is not None
+                if best_ask_price > buy_order.price:
+                    break
 
             # Match against the asks at this price, first in time first
             ask_queue = order_book.ask_queues[best_ask_price]
@@ -231,8 +233,10 @@ class MatchingEngine:
             best_bid_price = -bid_key  # Convert back from negative
 
             # For limit orders, check if the price is acceptable
-            if sell_order.type == OrderType.LIMIT and best_bid_price < sell_order.price:
-                break
+            if sell_order.type == OrderType.LIMIT:
+                assert sell_order.price is not None
+                if best_bid_price < sell_order.price:
+                    break
 
             # Match against the bids at this price, first in time first
             bid_queue = order_book.bid_queues[best_bid_price]

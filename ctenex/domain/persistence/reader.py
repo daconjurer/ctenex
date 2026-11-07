@@ -88,13 +88,11 @@ class OrderReader(GenericReader[OrderRow]):
         statement = (
             select(*OrderRow.__table__.columns)
             .where(OrderRow.status.in_(list(OpenOrderStatus)))
+            .where(OrderRow.is_deleted.is_(False))
             .order_by(OrderRow.placed_at, OrderRow.id)
             # Batch size only bounds memory
             .execution_options(yield_per=LIVE_ORDERS_BATCH)  # pragma: no mutate
         )
-        # pragma: no mutate start
-        statement = self._exclude_deleted(statement, include_deleted=False)  # or None
-        # pragma: no mutate end
         async with self.db() as session:
             result = await session.stream(statement)
             async for batch in result.partitions():
@@ -116,7 +114,7 @@ class ContractReader(GenericReader[ContractRow]):
     async def registry(self) -> dict[ContractId, ContractRow]:
         """Every supported contract, by id: the contracts the exchange serves."""
         # ponytail: first 1000 contracts, page through if the set ever grows
-        # pragma: no mutate start
-        contracts = await self.get_many(limit=1000)  # far more than are seeded
-        # pragma: no mutate end
+        contracts = await self.get_many(
+            limit=1000,  # pragma: no mutate  (far more than are seeded)
+        )
         return {ContractId(c.contract_id): c for c in contracts}

@@ -36,6 +36,7 @@ dev = [
     "hypothesis>=6.140.0,<7.0.0",
     "basedpyright>=1.40.2,<2.0.0",
     "mutmut>=3.8.1,<4.0.0",
+    "sortedcontainers-stubs>=2.4.3,<3.0.0",
 ]
 trader = [
     "duckdb>=1.2.2,<3.0.0",

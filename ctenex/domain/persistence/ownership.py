@@ -99,14 +99,12 @@ class ContractOwnership:
         driver_conn = (await conn.get_raw_connection()).driver_connection
         assert driver_conn is not None  # a checked-out connection has one
         driver_conn.add_termination_listener(lambda _: self._lose(contract, conn))
-        # Equivalent today, since no write reads a row back after its commit; it keeps
-        # one that does from lazy loading, which fails under asyncio
-        # pragma: no mutate start
         self._sessions[contract] = async_sessionmaker(
             bind=conn,
-            expire_on_commit=False,
+            # No write reads a row after its commit, so this is equivalent today. With
+            # True, a write that did would reload it lazily, which fails under asyncio
+            expire_on_commit=False,  # pragma: no mutate
         )
-        # pragma: no mutate end
 
     def _lose(self, contract: ContractId, conn: AsyncConnection) -> None:
         # A released contract's session ends too, but that is not a loss
