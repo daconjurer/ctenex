@@ -70,7 +70,7 @@ class MatchingEngine:
     @_single_thread
     def add_order(self, order: Order) -> AddOrderResult:
         """Add an order to the book and return the order plus any trades."""
-        logger.debug(f"Adding order: {order}")
+        logger.debug("Adding order: {}", order)
 
         if order.remaining_quantity is None:
             order.remaining_quantity = order.quantity
@@ -210,8 +210,8 @@ class MatchingEngine:
                 order_book.asks.remove(best_ask_price)
 
         if trades:
-            logger.debug(f"Matched order with ID {buy_order.id}")
-            logger.debug(f"Generated {len(trades)} trades:")
+            logger.debug("Matched order with ID {}", buy_order.id)
+            logger.debug("Generated {} trades:", len(trades))
             for trade in trades:
                 logger.debug(trade)
 
@@ -293,8 +293,8 @@ class MatchingEngine:
 
         # Temp
         if trades:
-            logger.debug(f"Matched order with ID {sell_order.id}")
-            logger.debug(f"Generated {len(trades)} trades:")
+            logger.debug("Matched order with ID {}", sell_order.id)
+            logger.debug("Generated {} trades:", len(trades))
             for trade in trades:
                 logger.debug(trade)
 
