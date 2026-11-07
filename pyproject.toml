@@ -35,6 +35,7 @@ dev = [
     "pyyaml>=6.0.2,<7.0.0",
     "hypothesis>=6.140.0,<7.0.0",
     "basedpyright>=1.40.2,<2.0.0",
+    "mutmut>=3.8.1,<4.0.0",
 ]
 trader = [
     "duckdb>=1.2.2,<3.0.0",
@@ -59,3 +60,10 @@ extend-select = ["RUF100", "PGH003", "PGH004", "COM812"]
 # The defaults of pyright, so the switch changes the tool and not the rules
 typeCheckingMode = "standard"
 reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.mutmut]
+# `just mutate`: the correctness paths (matching, persistence, recovery) against the
+# whole suite, in a copy of the code under mutants/ (see docs/dev-tools.md)
+source_paths = ["ctenex/domain"]
+pytest_add_cli_args_test_selection = ["tests"]
+also_copy = ["ctenex", "tests", "conftest.py", "pytest.ini", "alembic", "alembic.ini"]
