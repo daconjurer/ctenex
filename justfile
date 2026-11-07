@@ -35,6 +35,33 @@ test:
 test-deep:
     HYPOTHESIS_PROFILE=deep uv run pytest tests/ctenex/domain/engine/test_matching_properties.py
 
+# Mutation checks (see docs/dev-tools.md): `just mutate ctenex/domain/engine/recovery.py`,
+# or a directory; all of ctenex/domain by default. Needs the test database up. Fails if
+# a mutant in the given paths is not killed. Always starts clean, because mutmut only
+# rechecks mutants whose function changed (a test added or removed since is ignored),
+# and runs one mutant at a time, because parallel runs share the test database and
+# fail tests that the mutant did not break.
+mutate *paths="ctenex/domain":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # ctenex/domain/engine/recovery.py -> ctenex.domain.engine.recovery.*
+    names=()
+    for path in {{ paths }}; do
+        module=${path%.py}
+        module=${module%/}
+        names+=("${module//\//.}.*")
+    done
+    rm -rf mutants
+    uv run mutmut run --max-children 1 "${names[@]}"
+    # Mutants outside the given paths are never run, so they stay "not checked"
+    left=$(uv run mutmut results | grep -v ': not checked$' || true)
+    if [ -n "$left" ]; then
+        echo "Mutants not killed (inspect with: uv run mutmut show <name>):"
+        echo "$left"
+        exit 1
+    fi
+    echo "Every mutant was killed"
+
 coverage:
     uv run coverage report -m
 
