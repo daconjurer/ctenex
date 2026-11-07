@@ -1,8 +1,6 @@
 version: 2
 updates:
-  # pyproject.toml and uv.lock, every dependency group. One PR per update, so each can
-  # be merged or reverted alone: many dependencies are still 0.x, where even a patch
-  # may break.
+  # pyproject.toml and uv.lock: one PR per update, to merge or revert each alone
   - package-ecosystem: uv
     directory: /
     schedule:
