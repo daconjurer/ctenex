@@ -248,7 +248,7 @@ class TestOrderBook:
 
         # Validation
         # Higher price should be first in bids
-        assert list(self.order_book.bids.keys())[0] == -101.0
+        assert self.order_book.bids[0] == -101.0
 
     def test_price_time_priority_sell_orders(self):
         """Test sell orders are stored with price-time priority."""
@@ -281,4 +281,4 @@ class TestOrderBook:
 
         # Validation
         # Lower price should be first in asks
-        assert list(self.order_book.asks.keys())[0] == 100.0
+        assert self.order_book.asks[0] == 100.0

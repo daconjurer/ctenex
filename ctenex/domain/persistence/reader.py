@@ -68,9 +68,9 @@ class OrderReader(GenericReader[OrderRow]):
     async def get_orders(
         self,
         filter: OrderFilter,
-        limit: int = 10,
-        page: int = 1,
-        sort: SortParams | None = None,
+        limit: int,
+        page: int,
+        sort: SortParams | None,
     ) -> list[Order]:
         rows = await self.get_many(filter=filter, limit=limit, page=page, sort=sort)
         return [Order(**get_entity_values(row)) for row in rows]
@@ -89,9 +89,12 @@ class OrderReader(GenericReader[OrderRow]):
             select(*OrderRow.__table__.columns)
             .where(OrderRow.status.in_(list(OpenOrderStatus)))
             .order_by(OrderRow.placed_at, OrderRow.id)
-            .execution_options(yield_per=LIVE_ORDERS_BATCH)
+            # Batch size only bounds memory
+            .execution_options(yield_per=LIVE_ORDERS_BATCH)  # pragma: no mutate
         )
-        statement = self._exclude_deleted(statement, include_deleted=False)
+        # pragma: no mutate start
+        statement = self._exclude_deleted(statement, include_deleted=False)  # or None
+        # pragma: no mutate end
         async with self.db() as session:
             result = await session.stream(statement)
             async for batch in result.partitions():
@@ -113,5 +116,7 @@ class ContractReader(GenericReader[ContractRow]):
     async def registry(self) -> dict[ContractId, ContractRow]:
         """Every supported contract, by id: the contracts the exchange serves."""
         # ponytail: first 1000 contracts, page through if the set ever grows
-        contracts = await self.get_many(limit=1000)
+        # pragma: no mutate start
+        contracts = await self.get_many(limit=1000)  # far more than are seeded
+        # pragma: no mutate end
         return {ContractId(c.contract_id): c for c in contracts}

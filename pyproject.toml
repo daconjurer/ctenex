@@ -66,4 +66,6 @@ reportUnnecessaryTypeIgnoreComment = "error"
 # whole suite, in a copy of the code under mutants/ (see docs/dev-tools.md)
 source_paths = ["ctenex/domain"]
 pytest_add_cli_args_test_selection = ["tests"]
+# Log calls change no behaviour a test could check
+do_not_mutate_patterns = ['logger\.']
 also_copy = ["ctenex", "tests", "conftest.py", "pytest.ini", "alembic", "alembic.ini"]

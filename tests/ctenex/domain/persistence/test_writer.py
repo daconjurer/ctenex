@@ -118,6 +118,7 @@ class TestPostgresPersistence:
         (row,) = await _rows(sessions, OrderRow)
         assert row.status == ProcessedOrderStatus.CANCELLED
         assert row.cancel_reason == CancelReason.USER
+        assert row.updated_at > row.created_at
 
     async def test_the_schema_rejects_a_cancelled_order_without_a_reason(
         self,

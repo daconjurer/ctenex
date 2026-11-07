@@ -154,7 +154,7 @@ class TestDispatcher:
             await dispatcher.submit(sell)
 
         # Validation: the book changed and Postgres did not, so nothing more is accepted
-        with pytest.raises(ContractHaltedError):
+        with pytest.raises(ContractHaltedError, match=UK_BL_MAR_25):
             await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
         with pytest.raises(ContractHaltedError):
             await dispatcher.cancel(sell.id)
@@ -194,6 +194,26 @@ class TestDispatcher:
 
         # Validation
         assert persisted == [sell.id]
+
+    async def test_a_failed_cancel_persist_halts_the_order_s_contract_only(self):
+        # Setup
+        async def failing_persist_cancel(_):
+            raise RuntimeError("db down")
+
+        dispatcher = _dispatcher(persist_cancel=failing_persist_cancel)
+        sell = limit_order(uuid4(), OrderSide.SELL, "100")
+        await dispatcher.submit(sell)
+
+        # Test
+        with pytest.raises(RuntimeError):
+            await dispatcher.cancel(sell.id)
+
+        # Validation
+        with pytest.raises(ContractHaltedError):
+            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+        await dispatcher.submit(
+            limit_order(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
+        )
 
     async def test_placed_at_follows_the_order_cycles_run_in(self):
         # Setup: built in one order, submitted in the other
@@ -251,3 +271,16 @@ class TestDispatcher:
 
         # Validation
         assert uk.placed_at == NOW
+
+    async def test_continuing_after_an_older_stamp_keeps_the_newer_one(self):
+        # Setup: continuing never moves a contract's stamps back
+        dispatcher = _dispatcher(clock=lambda: NOW)
+        dispatcher.continue_after(UK_BL_MAR_25, NOW + timedelta(seconds=2))
+
+        # Test
+        dispatcher.continue_after(UK_BL_MAR_25, NOW + timedelta(seconds=1))
+        order = limit_order(uuid4(), OrderSide.BUY, "100")
+        await dispatcher.submit(order)
+
+        # Validation
+        assert order.placed_at > NOW + timedelta(seconds=2)

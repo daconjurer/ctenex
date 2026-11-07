@@ -113,6 +113,7 @@ The recipe fails if any mutant in the given paths is not killed, and lists them.
 `uv run mutmut show <name>` prints a mutant's diff, and `uv run mutmut browse` explores them all.
 A survivor means a missing test or dead code: add the test, or delete the code.
 If the mutant cannot change behaviour (an equivalent mutant, or a log message), exclude it, with a comment saying why.
+Log calls are already excluded, by `do_not_mutate_patterns` in `[tool.mutmut]`.
 Put `# pragma: no mutate start` and `# pragma: no mutate end` on their own lines around it; every line in between is skipped:
 
 ```python
@@ -123,7 +124,9 @@ if last and (order.placed_at, order.id) < (last.placed_at, last.id):
     raise UnorderedRebuildError(order, last)
 ```
 
-A trailing `# pragma: no mutate` also works, but only for the line it ends, and `ruff format` moves it to the closing bracket when it wraps the line, where it stops working.
+`start` and `end` only count between statements: inside brackets (a call's arguments, a chained query) mutmut ignores them.
+There, end the line with `# pragma: no mutate` instead; the line is already split, so `ruff format` leaves it alone.
+Elsewhere, avoid the trailing form: it covers only the line it ends, and `ruff format` moves it to the closing bracket when it wraps the line, where it stops working.
 An unmatched `start` or `end` makes mutmut stop with an error.
 
 A targeted check that mutmut cannot generate (for example, a global lock instead of a per-contract one) can still be done by hand.

@@ -88,7 +88,8 @@ class ContractOwnership:
         # Named so operators (and the failure drills) can find it in pg_stat_activity
         await conn.execute(text(f"SET application_name = '{APPLICATION_NAME}'"))
         owned = await conn.scalar(
-            text("SELECT pg_try_advisory_lock(hashtext(:key))"),
+            # SQL keywords are case-blind
+            text("SELECT pg_try_advisory_lock(hashtext(:key))"),  # pragma: no mutate
             {"key": f"ctenex:contract:{contract}"},
         )
         # The lock is session-level, so it outlives this transaction
@@ -98,10 +99,14 @@ class ContractOwnership:
         driver_conn = (await conn.get_raw_connection()).driver_connection
         assert driver_conn is not None  # a checked-out connection has one
         driver_conn.add_termination_listener(lambda _: self._lose(contract, conn))
+        # Equivalent today, since no write reads a row back after its commit; it keeps
+        # one that does from lazy loading, which fails under asyncio
+        # pragma: no mutate start
         self._sessions[contract] = async_sessionmaker(
             bind=conn,
             expire_on_commit=False,
         )
+        # pragma: no mutate end
 
     def _lose(self, contract: ContractId, conn: AsyncConnection) -> None:
         # A released contract's session ends too, but that is not a loss
