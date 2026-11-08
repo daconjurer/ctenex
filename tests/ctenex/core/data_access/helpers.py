@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import uuid4
@@ -16,7 +17,7 @@ orders_reader = OrderReader(get_async_session)
 async def store_order(price: str = "100", side: OrderSide = OrderSide.BUY) -> OrderRow:
     schema = limit_order(uuid4(), side, price)
     schema.remaining_quantity = schema.quantity
-    entity = OrderRow(**schema.model_dump())
+    entity = OrderRow(**asdict(schema))
     async with get_async_session() as session:
         session.add(entity)
         await session.commit()

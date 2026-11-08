@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from decimal import Decimal
 from uuid import uuid4
 
@@ -126,7 +127,7 @@ class TestPostgresPersistence:
     ):
         # Setup
         order = limit_order(uuid4(), OrderSide.SELL, "100")
-        row = OrderRow(**{**order.model_dump(), "remaining_quantity": order.quantity})
+        row = OrderRow(**{**asdict(order), "remaining_quantity": order.quantity})
         row.status = ProcessedOrderStatus.CANCELLED
 
         # Test and validation

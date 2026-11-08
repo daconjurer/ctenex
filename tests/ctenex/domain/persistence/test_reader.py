@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -10,6 +11,7 @@ from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
     OrderStatus,
+    OrderType,
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence import reader
@@ -29,7 +31,7 @@ def _row(seconds: int, status: OrderStatus = OpenOrderStatus.OPEN, **overrides):
     if status == ProcessedOrderStatus.CANCELLED:
         order.cancel_reason = CancelReason.USER
     return OrderRow(
-        **{**order.model_dump(), "remaining_quantity": order.quantity, **overrides},
+        **{**asdict(order), "remaining_quantity": order.quantity, **overrides},
     )
 
 
@@ -78,6 +80,45 @@ class TestStreamLiveOrders:
 
         # Validation: the rebuild relies on the same order every time
         assert [o.id for o in streamed] == sorted(r.id for r in rows)
+
+
+class TestOrdersReadBack:
+    """The enum columns come back as strings, which compare equal to the enums."""
+
+    async def test_a_streamed_order_has_every_column_and_enum_members(self):
+        # Setup
+        row = _row(0, OpenOrderStatus.PARTIALLY_FILLED)
+        async with get_async_session() as session:
+            session.add(row)
+            await session.commit()
+
+        # Test
+        [order] = [o async for o in OrderReader(get_async_session).stream_live_orders()]
+
+        # Validation
+        assert asdict(order) == {name: getattr(row, name) for name in asdict(order)}
+        assert (type(order.side), type(order.type), type(order.status)) == (
+            OrderSide,
+            OrderType,
+            OpenOrderStatus,
+        )
+
+    async def test_a_cancelled_order_reads_back_with_enum_members(self):
+        # Setup
+        row = _row(0, ProcessedOrderStatus.CANCELLED)
+        async with get_async_session() as session:
+            session.add(row)
+            await session.commit()
+
+        # Test
+        order = await OrderReader(get_async_session).get_order(row.id)
+
+        # Validation
+        assert order is not None
+        assert (type(order.status), type(order.cancel_reason)) == (
+            ProcessedOrderStatus,
+            CancelReason,
+        )
 
 
 class TestGetOrders:

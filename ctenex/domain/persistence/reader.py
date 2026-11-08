@@ -1,19 +1,30 @@
+from dataclasses import fields
 from datetime import datetime
 from decimal import Decimal
-from typing import AsyncIterator
+from typing import Any, AsyncIterator
 from uuid import UUID
 
 from pydantic import field_validator
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
 from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
 from ctenex.domain.engine.models import ContractId, Order
-from ctenex.domain.enums import OpenOrderStatus, OrderSide, OrderStatus, OrderType
+from ctenex.domain.enums import (
+    OpenOrderStatus,
+    OrderSide,
+    OrderStatus,
+    OrderType,
+)
 from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
 
 LIVE_ORDERS_BATCH = 10_000
+
+
+def _order_columns() -> list[ColumnElement[Any]]:
+    """The columns an engine order is built from; the audit columns stay in Postgres."""
+    return [OrderRow.__table__.c[f.name] for f in fields(Order)]
 
 
 class OrderFilterParams(BaseFilterParams):
@@ -86,7 +97,7 @@ class OrderReader(GenericReader[OrderRow]):
         peak memory of a rebuild stays close to the size of the books themselves.
         """
         statement = (
-            select(*OrderRow.__table__.columns)
+            select(*_order_columns())
             .where(OrderRow.status.in_(list(OpenOrderStatus)))
             .where(OrderRow.is_deleted.is_(False))
             .order_by(OrderRow.placed_at, OrderRow.id)
