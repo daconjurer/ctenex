@@ -111,5 +111,6 @@ class ContractOwnership:
         if self._conns.get(contract) is conn and contract not in self._lost:
             self._lost.add(contract)
             logger.critical(
-                f"Ownership of {contract} lost (its session ended): its writes are refused",
+                "Ownership of {} lost (its session ended): its writes are refused",
+                contract,
             )

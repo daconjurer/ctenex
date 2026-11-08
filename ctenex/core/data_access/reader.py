@@ -27,7 +27,7 @@ class GenericReader(IRead[Entity]):
         id: uuid.UUID,
         include_deleted: bool = False,
     ) -> Entity | None:
-        logger.info(f"Getting one {self.model.__name__} record by ID: {id}")
+        logger.info("Getting one {} record by ID: {}", self.model.__name__, id)
 
         statement = select(self.model).where(column("id") == id)
         statement = self._exclude_deleted(statement, include_deleted)
@@ -48,7 +48,7 @@ class GenericReader(IRead[Entity]):
         Fetches a record by a filter key-value pair.
         """
 
-        logger.info(f"Getting one {self.model.__name__} record by filter {filter}")
+        logger.info("Getting one {} record by filter {}", self.model.__name__, filter)
 
         if filter.total_number_of_filters > 1:
             raise CoreException("Only one filter is allowed for this operation.")
@@ -76,7 +76,7 @@ class GenericReader(IRead[Entity]):
          sorting and pagination.
         """
 
-        logger.info(f"Getting several {self.model.__name__} records")
+        logger.info("Getting several {} records", self.model.__name__)
 
         statement = self._exclude_deleted(select(self.model), include_deleted)
 

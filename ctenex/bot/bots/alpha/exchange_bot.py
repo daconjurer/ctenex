@@ -108,7 +108,7 @@ class ExchangeBot:
             json=order.model_dump(mode="json"),
         )
         response.raise_for_status()
-        logger.info(f"Placed order: {response.json()}")
+        logger.info("Placed order: {}", response.json())
         return OrderAddResponse(**response.json())
 
     async def process_orders(
@@ -130,15 +130,18 @@ class ExchangeBot:
         )
 
         if not orders:
-            logger.debug(f"No orders to process for contract {self.contract_id}")
+            logger.debug("No orders to process for contract {}", self.contract_id)
             return processing_result
 
         first_order_timestamp = orders[0].placed_at
         last_order_timestamp = orders[-1].placed_at
 
         logger.debug(
-            f"Processing {len(orders)} orders for contract {self.contract_id}. "
-            f"Batch interval: [{first_order_timestamp} - {last_order_timestamp}]",
+            "Processing {} orders for contract {}. Batch interval: [{} - {}]",
+            len(orders),
+            self.contract_id,
+            first_order_timestamp,
+            last_order_timestamp,
         )
 
         price_moments = []
@@ -180,8 +183,11 @@ class ExchangeBot:
         processing_result.last_processed_order_timestamp = last_order_timestamp
 
         logger.info(
-            f"Processed {processing_result.number_of_orders_processed} orders for contract {self.contract_id}. "
-            f"Interval: [{first_order_timestamp} - {last_order_timestamp}]",
+            "Processed {} orders for contract {}. Interval: [{} - {}]",
+            processing_result.number_of_orders_processed,
+            self.contract_id,
+            first_order_timestamp,
+            last_order_timestamp,
         )
 
         return processing_result
@@ -221,7 +227,7 @@ class ExchangeBot:
         # TODO: Update strategy. Issue #22
 
     async def run(self) -> None:
-        logger.info(f"Starting exchange bot for contract {self.contract_id}")
+        logger.info("Starting exchange bot for contract {}", self.contract_id)
 
         current_timestamp = datetime.now(timezone.utc)
         start_timestamp = current_timestamp - timedelta(
@@ -232,7 +238,9 @@ class ExchangeBot:
         )
 
         logger.debug(
-            f"Getting orders for interval [{start_timestamp} - {end_timestamp}]",
+            "Getting orders for interval [{} - {}]",
+            start_timestamp,
+            end_timestamp,
         )
         orders_in_exchange = await self.get_orders(
             contract_id=self.contract_id,
@@ -264,7 +272,9 @@ class ExchangeBot:
             await asyncio.sleep(adjusted_period_in_millis / 1000)
 
             logger.debug(
-                f"Getting orders for interval [{start_timestamp} - {end_timestamp}]",
+                "Getting orders for interval [{} - {}]",
+                start_timestamp,
+                end_timestamp,
             )
             orders_in_exchange = await self.get_orders(
                 contract_id=self.contract_id,

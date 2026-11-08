@@ -45,7 +45,7 @@ class OrderGenerator:
         )
         response.raise_for_status()
 
-        logger.info(f"Placed order: {response.json()}")
+        logger.info("Placed order: {}", response.json())
         return OrderAddResponse(**response.json())
 
     async def place_orders(self) -> None:

@@ -107,8 +107,10 @@ class Dispatcher:
     def _log_cycle(contract: ContractId, queued: float, started: float) -> None:
         # The evidence for the lock-versus-queue choice: if lock waits grow, move to a queue
         logger.info(
-            f"{contract} cycle: lock wait {(started - queued) * 1000:.1f} ms, "
-            f"match and persist {(perf_counter() - started) * 1000:.1f} ms",
+            "{} cycle: lock wait {:.1f} ms, match and persist {:.1f} ms",
+            contract,
+            (started - queued) * 1000,
+            (perf_counter() - started) * 1000,
         )
 
     def _refuse_if_halted(self, contract: ContractId) -> None:
@@ -123,5 +125,5 @@ class Dispatcher:
         except BaseException:
             # Includes cancellation: a persist cut short leaves the same disagreement
             self._halted.add(contract)
-            logger.critical(f"Persist failed for {contract}: contract halted")
+            logger.critical("Persist failed for {}: contract halted", contract)
             raise

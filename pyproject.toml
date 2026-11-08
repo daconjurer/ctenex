@@ -54,8 +54,11 @@ bot = [
 # `type: ignore` must name its rules, and multi-line lists end with a trailing comma
 # (COM812), which the formatter keeps but never adds to arguments that fit on one
 # indented line. `ruff format` warns that COM812 may conflict with it; checked: the
-# fixes and the formatter agree, so the warning is expected.
-extend-select = ["RUF100", "PGH003", "PGH004", "COM812"]
+# fixes and the formatter agree, so the warning is expected. Log calls pass arguments
+# instead of formatting the message (G), so a filtered-out message costs nothing; the G
+# rules only check loguru's logger once it is listed in `logger-objects`.
+extend-select = ["RUF100", "PGH003", "PGH004", "COM812", "G"]
+logger-objects = ["loguru.logger"]
 
 [tool.basedpyright]
 # The defaults of pyright, so the switch changes the tool and not the rules
