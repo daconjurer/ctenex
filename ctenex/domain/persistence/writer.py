@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import Callable
 
 from sqlalchemy import func, update
@@ -29,7 +30,8 @@ class PostgresPersistence:
 
     async def save(self, result: AddOrderResult) -> None:
         async with self._sessions(result.order.contract_id).begin() as session:
-            session.add(OrderEntity(**result.order.model_dump()))
+            # Postgres stamps created_at and updated_at
+            session.add(OrderEntity(**asdict(result.order)))
             # Trades reference the incoming order, so it goes in first
             await session.flush()
             for resting in result.resting:

@@ -23,7 +23,7 @@ from ctenex.domain.persistence.reader import (
 
 
 def _order_response(order: Order) -> OrderGetResponse:
-    return OrderGetResponse(**order.model_dump(exclude_none=True))
+    return OrderGetResponse.model_validate(order, from_attributes=True)
 
 
 class ExchangeService:
