@@ -48,7 +48,6 @@ class Matched(NamedTuple):
 class MatchingEngine:
     def __init__(self):
         self.order_books: dict[ContractId, OrderBook] = {}
-        self.trades: list[Trade] = []
         # start() sets it again before the engine is used
         # pragma: no mutate start
         self._thread = threading.get_ident()
@@ -69,7 +68,10 @@ class MatchingEngine:
 
     @_single_thread
     def add_order(self, order: Order) -> AddOrderResult:
-        """Add an order to the book and return the order plus any trades."""
+        """Add an order to the book and return the order plus any trades.
+
+        The engine keeps no trade: they leave in the result, for the journal to store.
+        """
         logger.debug("Adding order: {}", order)
 
         if order.remaining_quantity is None:
@@ -82,7 +84,6 @@ class MatchingEngine:
             trades, resting, self_matched = self._match_sell_order(order)
 
         self._settle_remainder(order, self_matched)
-        self.trades.extend(trades)
 
         return AddOrderResult(order, trades, resting)
 
@@ -124,18 +125,6 @@ class MatchingEngine:
             if order_id in book.orders_by_id:
                 return book.cancel_order(order_id)
         return None
-
-    @_single_thread
-    def get_trades_by_order(self, order_id: UUID) -> list[Trade]:
-        return [
-            trade
-            for trade in self.trades
-            if order_id in (trade.buy_order_id, trade.sell_order_id)
-        ]
-
-    @_single_thread
-    def get_trades(self, contract_id: ContractId) -> list[Trade]:
-        return [trade for trade in self.trades if trade.contract_id == contract_id]
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
         trades = []

@@ -8,6 +8,7 @@ import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select
@@ -17,6 +18,8 @@ from sqlalchemy.pool import NullPool
 from ctenex.core.db.async_session import DatabaseManager
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OpenOrderStatus
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
@@ -42,8 +45,15 @@ def test_scenario_through_postgres(path: Path):
         engine.start(SEEDED_CONTRACTS)
         persistence = PostgresPersistence(lambda _: sessions)
         dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+        returned: list[UUID] = []
+
+        def add_order(order: Order) -> AddOrderResult:
+            result = runner.run(dispatcher.submit(order))
+            returned.extend(t.id for t in result.trades)
+            return result
+
         persisted = SimpleNamespace(
-            add_order=lambda order: runner.run(dispatcher.submit(order)),
+            add_order=add_order,
             cancel_order=lambda order_id: runner.run(dispatcher.cancel(order_id)),
             order_books=engine.order_books,
         )
@@ -59,10 +69,10 @@ def test_scenario_through_postgres(path: Path):
                         OrderRow.status.in_(LIVE),
                     ),
                 )
-                trades = await session.execute(select(TradeRow.id))
-                return {r.id: r.remaining_quantity for r in live}, len(trades.all())
+                trades = await session.scalars(select(TradeRow.id))
+                return {r.id: r.remaining_quantity for r in live}, set(trades)
 
-        live, trade_count = runner.run(stored())
+        live, journalled = runner.run(stored())
         book = {
             o.id: o.remaining_quantity
             for contract_book in engine.order_books.values()
@@ -73,4 +83,4 @@ def test_scenario_through_postgres(path: Path):
 
     assert result.ok, f"\n{result.diff}"
     assert live == book
-    assert trade_count == len(engine.trades)
+    assert journalled == set(returned)
