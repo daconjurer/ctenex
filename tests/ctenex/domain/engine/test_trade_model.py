@@ -1,14 +1,18 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Any, cast
 from uuid import UUID
 
-from ctenex.domain.engine.models import Trade
+import pytest
+from pydantic import ValidationError
+
+from ctenex.domain.engine.models import ContractId, Trade
 
 
 class TestTrade:
     def test_trade_creation(self):
         trade = Trade(
-            contract_id="UK-POWER-MAR-2025",
+            contract_id=ContractId("UK-POWER-MAR-2025"),
             buy_order_id=UUID("a15e9c9f-8dce-4ae0-8a7a-5ca1aa0498e2"),
             sell_order_id=UUID("b23f8d7e-5c1a-4b89-9d2e-7a5fb1234567"),
             price=Decimal("152.25"),
@@ -21,3 +25,13 @@ class TestTrade:
         assert trade.price == Decimal("152.25")
         assert trade.quantity == Decimal("3.0")
         assert isinstance(trade.generated_at, datetime)
+
+    def test_a_mistyped_field_is_rejected(self):
+        with pytest.raises(ValidationError, match="price"):
+            Trade(
+                contract_id=ContractId("UK-POWER-MAR-2025"),
+                buy_order_id=UUID("a15e9c9f-8dce-4ae0-8a7a-5ca1aa0498e2"),
+                sell_order_id=UUID("b23f8d7e-5c1a-4b89-9d2e-7a5fb1234567"),
+                price=cast(Any, "not a price"),
+                quantity=Decimal("3.0"),
+            )

@@ -53,7 +53,10 @@ class ExchangeService:
             status=placed.status,
             remaining_quantity=placed.remaining_quantity,
             cancel_reason=placed.cancel_reason,
-            trades=[TradeResponse(**trade.model_dump()) for trade in trades],
+            trades=[
+                TradeResponse.model_validate(trade, from_attributes=True)
+                for trade in trades
+            ],
         )
 
     async def cancel_order(self, order_id: UUID) -> OrderGetResponse:
