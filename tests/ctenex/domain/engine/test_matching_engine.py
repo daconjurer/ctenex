@@ -624,5 +624,5 @@ class TestOrderLifecycle:
 
         # Validation
         assert [(t.buy_order_id, t.sell_order_id) for t in trades] == [
-            (buy.id, sell.id)
+            (buy.id, sell.id),
         ]
