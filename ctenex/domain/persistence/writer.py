@@ -36,7 +36,7 @@ class PostgresPersistence:
             await session.flush()
             for resting in result.resting:
                 await self._update(session, resting)
-            session.add_all(TradeEntity(**t.model_dump()) for t in result.trades)
+            session.add_all(TradeEntity(**asdict(t)) for t in result.trades)
 
     async def save_cancel(self, order: Order) -> None:
         async with self._sessions(order.contract_id).begin() as session:
