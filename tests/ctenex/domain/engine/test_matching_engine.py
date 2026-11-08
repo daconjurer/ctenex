@@ -318,19 +318,16 @@ class TestMatchingEngine:
         assert buy_order.status == ProcessedOrderStatus.FILLED
         assert buy_order.remaining_quantity == 0.0
 
-    def test_get_trades(
+    def test_trades_are_of_the_orders_contract(
         self,
         limit_buy_order,
         limit_sell_order,
     ):
-        """Test retrieving trades for a specific contract."""
-
         # Setup
         self.matching_engine.add_order(limit_buy_order)
-        self.matching_engine.add_order(limit_sell_order)
 
         # Test
-        trades = self.matching_engine.get_trades(UK_BL_MAR_25)
+        _, trades, _ = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
         assert len(trades) == 1
@@ -614,19 +611,18 @@ class TestOrderLifecycle:
         assert cancelled is None
         assert buy.status == ProcessedOrderStatus.FILLED
 
-    def test_get_trades_by_order(self):
+    def test_trades_name_the_orders_that_traded(self):
         # Setup
         buy = limit_order(uuid4(), OrderSide.BUY, "100")
         sell = limit_order(uuid4(), OrderSide.SELL, "100")
         other = limit_order(uuid4(), OrderSide.BUY, "90")
         self.matching_engine.add_order(buy)
         self.matching_engine.add_order(other)
-        self.matching_engine.add_order(sell)
 
         # Test
-        trades = self.matching_engine.get_trades_by_order(sell.id)
+        _, trades, _ = self.matching_engine.add_order(sell)
 
         # Validation
-        assert len(trades) == 1
-        assert trades[0].buy_order_id == buy.id
-        assert self.matching_engine.get_trades_by_order(other.id) == []
+        assert [(t.buy_order_id, t.sell_order_id) for t in trades] == [
+            (buy.id, sell.id)
+        ]

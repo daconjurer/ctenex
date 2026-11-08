@@ -113,7 +113,8 @@ class TestRebuild:
         # Validation: loading never matches, so the corrupt pair did not trade away
         assert UK in str(e.value)
         assert str(bid.id) in str(e.value) and str(ask.id) in str(e.value)
-        assert dispatcher.engine.trades == []
+        assert bid.remaining_quantity == bid.quantity
+        assert ask.remaining_quantity == ask.quantity
 
     async def test_new_orders_stamp_after_the_rebuilt_ones_when_the_clock_is_behind(
         self,
