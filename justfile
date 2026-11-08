@@ -36,12 +36,12 @@ test-deep:
     HYPOTHESIS_PROFILE=deep uv run pytest tests/ctenex/domain/engine/test_matching_properties.py
 
 # Mutation checks (see docs/dev-tools.md): `just mutate ctenex/domain/engine/recovery.py`,
-# or a directory; all of ctenex/domain by default. Needs the test database up. Fails if
-# a mutant in the given paths is neither killed nor timed out. Always starts clean,
-# because mutmut only rechecks mutants whose function changed (a test added or removed
-# since is ignored), and runs one mutant at a time, because parallel runs share the test
-# database and fail tests that the mutant did not break.
-mutate *paths="ctenex/domain":
+# or a directory; ctenex/domain and the API's order rules by default. Needs the test
+# database up. Fails if a mutant in the given paths is neither killed nor timed out.
+# Always starts clean, because mutmut only rechecks mutants whose function changed (a
+# test added or removed since is ignored), and runs one mutant at a time, because
+# parallel runs share the test database and fail tests that the mutant did not break.
+mutate *paths="ctenex/domain ctenex/api/v1/validation.py":
     #!/usr/bin/env bash
     set -euo pipefail
     # ctenex/domain/engine/recovery.py -> ctenex.domain.engine.recovery.*

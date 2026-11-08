@@ -6,7 +6,7 @@ import pytest
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import MAX_AMOUNT, ContractId
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, build_contracts
 
@@ -41,21 +41,54 @@ def test_market_order_needs_no_price():
     validate_order(make_request(type=OrderType.MARKET, price=None), contract)
 
 
+def test_a_price_below_one_passes():
+    validate_order(make_request(price=Decimal("0.05")), contract)
+
+
+# The message is the 422's detail, so the client sees it
+@pytest.mark.parametrize(
+    "overrides, message",
+    [
+        ({"quantity": Decimal("0")}, "Quantity must be positive"),
+        ({"quantity": Decimal("-5")}, "Quantity must be positive"),
+        (
+            {"quantity": Decimal("7")},
+            r"Quantity must be a multiple of the contract size \(5\)",
+        ),
+        ({"price": None}, "Limit orders require a price"),
+        ({"price": Decimal("0")}, "Price must be positive"),
+        ({"price": Decimal("-0.05")}, "Price must be positive"),
+        (
+            {"price": Decimal("100.03")},
+            r"Price must be a multiple of the tick size \(0.05\)",
+        ),
+    ],
+)
+def test_invalid_order_is_rejected(overrides: dict, message: str):
+    with pytest.raises(OrderValidationError, match=f"^{message}$"):
+        validate_order(make_request(**overrides), contract)
+
+
+# Rules any two-decimal amount meets, so only the journal's bound decides
+fine_grained = Rules(tick_size=Decimal("0.01"), contract_size=Decimal("0.01"))
+
+
+def test_the_largest_amount_the_journal_stores_passes():
+    validate_order(make_request(price=MAX_AMOUNT, quantity=MAX_AMOUNT), fine_grained)
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"quantity": Decimal("0")},
-        {"quantity": Decimal("-5")},
-        {"quantity": Decimal("7")},  # not a multiple of contract size 5
-        {"price": None},
-        {"price": Decimal("0")},
-        {"price": Decimal("-0.05")},
-        {"price": Decimal("100.03")},  # not a multiple of tick size 0.05
+        {"quantity": Decimal("1000.00")},
+        {"price": Decimal("1000.00")},
+        # A market order ignores its price, but the journal still stores it
+        {"type": OrderType.MARKET, "price": Decimal("1000.00")},
     ],
 )
-def test_invalid_order_is_rejected(overrides: dict):
-    with pytest.raises(OrderValidationError):
-        validate_order(make_request(**overrides), contract)
+def test_an_amount_the_journal_cannot_store_is_rejected(overrides: dict):
+    with pytest.raises(OrderValidationError, match="at most 999.99"):
+        validate_order(make_request(**overrides), fine_grained)
 
 
 def test_missing_contract_is_rejected():

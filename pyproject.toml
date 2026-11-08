@@ -66,9 +66,10 @@ typeCheckingMode = "standard"
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.mutmut]
-# `just mutate`: the correctness paths (matching, persistence, recovery) against the
-# whole suite, in a copy of the code under mutants/ (see docs/dev-tools.md)
-source_paths = ["ctenex/domain"]
+# `just mutate`: the correctness paths (matching, persistence, recovery, and the rules
+# an order must meet to reach them) against the whole suite, in a copy of the code
+# under mutants/ (see docs/dev-tools.md)
+source_paths = ["ctenex/domain", "ctenex/api/v1/validation.py"]
 pytest_add_cli_args_test_selection = ["tests"]
 # Log calls change no behaviour a test could check
 do_not_mutate_patterns = ['logger\.']
