@@ -37,10 +37,10 @@ test-deep:
 
 # Mutation checks (see docs/dev-tools.md): `just mutate ctenex/domain/engine/recovery.py`,
 # or a directory; all of ctenex/domain by default. Needs the test database up. Fails if
-# a mutant in the given paths is not killed. Always starts clean, because mutmut only
-# rechecks mutants whose function changed (a test added or removed since is ignored),
-# and runs one mutant at a time, because parallel runs share the test database and
-# fail tests that the mutant did not break.
+# a mutant in the given paths is neither killed nor timed out. Always starts clean,
+# because mutmut only rechecks mutants whose function changed (a test added or removed
+# since is ignored), and runs one mutant at a time, because parallel runs share the test
+# database and fail tests that the mutant did not break.
 mutate *paths="ctenex/domain":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -53,8 +53,9 @@ mutate *paths="ctenex/domain":
     done
     rm -rf mutants
     uv run mutmut run --max-children 1 "${names[@]}"
-    # Mutants outside the given paths are never run, so they stay "not checked"
-    left=$(uv run mutmut results | grep -v ': not checked$' || true)
+    # Mutants outside the given paths are never run, so they stay "not checked". A
+    # mutant that times out made the tests hang, which no correct code does: caught.
+    left=$(uv run mutmut results | grep -v -e ': not checked$' -e ': timeout$' || true)
     if [ -n "$left" ]; then
         echo "Mutants not killed (inspect with: uv run mutmut show <name>):"
         echo "$left"

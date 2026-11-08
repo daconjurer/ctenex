@@ -110,6 +110,9 @@ The recipe runs one mutant at a time and starts from scratch every time, which m
 - mutmut's incremental runs only recheck mutants whose function changed, so a test added or removed since keeps its stale result.
 
 The recipe fails if any mutant in the given paths is not killed, and lists them.
+A mutant that times out counts as caught: it made the tests hang, which no correct code does.
+Loops that end only because each step makes progress, such as the matching engine's walk of the book, time out under a mutant that stops the progress, rather than fail an assertion.
+Each such mutant waits out mutmut's timeout, so those runs take longer.
 `uv run mutmut show <name>` prints a mutant's diff, and `uv run mutmut browse` explores them all.
 A survivor means a missing test or dead code: add the test, or delete the code.
 If the mutant cannot change behaviour (an equivalent mutant, or a log message), exclude it, with a comment saying why.
