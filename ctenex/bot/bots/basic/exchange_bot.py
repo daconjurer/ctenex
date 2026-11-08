@@ -53,7 +53,7 @@ class ExchangeBot:
         self.tick_size = contract.tick_size
 
     async def get_orders(self, contract_id: str, status: str) -> list[OrderGetResponse]:
-        logger.info(f"Polling {status} orders for contract {contract_id}")
+        logger.info("Polling {} orders for contract {}", status, contract_id)
 
         response = await self.exchange_client.get(
             url="/v1/orders",
@@ -73,7 +73,7 @@ class ExchangeBot:
             json=order.model_dump(mode="json"),
         )
         response.raise_for_status()
-        logger.info(f"Placed order: {response.json()}")
+        logger.info("Placed order: {}", response.json())
         return OrderAddResponse(**response.json())
 
     async def process_orders(self, orders: list[OrderGetResponse], status: str) -> None:
@@ -82,7 +82,10 @@ class ExchangeBot:
             return
 
         logger.info(
-            f"Processing {len(orders)} {status} order(s) for contract {self.contract_id}",
+            "Processing {} {} order(s) for contract {}",
+            len(orders),
+            status,
+            self.contract_id,
         )
 
         for order in orders:
@@ -127,7 +130,7 @@ class ExchangeBot:
                     await self.place_order(generated_order)
                     self.last_processed_order_timestamp = datetime.now()
                 except Exception as e:
-                    logger.error(f"Failed to place order: {e}")
+                    logger.error("Failed to place order: {}", e)
 
     def update_state(
         self,
@@ -153,7 +156,7 @@ class ExchangeBot:
             self.spread = abs(self.best_ask - self.best_bid)
 
     async def run(self) -> None:
-        logger.info(f"Starting exchange bot for contract {self.contract_id}")
+        logger.info("Starting exchange bot for contract {}", self.contract_id)
         while True:
             open_orders = await self.get_orders(
                 self.contract_id,

@@ -18,7 +18,7 @@ app = create_app(routers=[status_router, exchange_router], lifespan=lifespan)
 
 def main():
     _reload = settings.environment == "dev"
-    logger.info(f"Running in {settings.environment} mode")
+    logger.info("Running in {} mode", settings.environment)
 
     uvicorn.run(
         app="ctenex.api.main:app",
