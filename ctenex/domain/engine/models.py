@@ -24,7 +24,7 @@ from ctenex.domain.enums import (
 ContractId = NewType("ContractId", str)
 
 
-@dataclass(slots=True, kw_only=True)
+@dataclass(slots=True, kw_only=True, eq=False)
 class Order:
     """An order as the engine holds it: only what matching and the journal need.
 
@@ -32,6 +32,9 @@ class Order:
     in memory and every fill writes to it: it costs about 40% of the memory and writes
     are about 4 times cheaper. Pydantic's dataclass still validates the fields when an
     order is built, so stored rows convert themselves, but not when one is assigned.
+
+    An order is equal only to itself, as an entity is, rather than to any order with
+    the same fields.
     """
 
     id: UUID = field(default_factory=uuid4)

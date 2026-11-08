@@ -189,8 +189,12 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         """The first resting order on the other side, as the book stands now."""
         book = self._book(order.contract_id)
         if order.side == OrderSide.BUY:
-            return book.ask_queues[next(iter(book.asks))][0] if book.asks else None
-        return book.bid_queues[-next(iter(book.bids))][0] if book.bids else None
+            queues, prices, sign = book.ask_queues, book.asks, 1
+        else:
+            queues, prices, sign = book.bid_queues, book.bids, -1
+        if not prices:
+            return None
+        return next(iter(queues[sign * prices[0]].values()))
 
     # State invariants, checked after every step
 
@@ -203,7 +207,9 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     @staticmethod
     def _resting(book) -> list[Order]:
         return [
-            o for q in (*book.bid_queues.values(), *book.ask_queues.values()) for o in q
+            o
+            for q in (*book.bid_queues.values(), *book.ask_queues.values())
+            for o in q.values()
         ]
 
     @invariant()
@@ -243,7 +249,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     def orders_rest_in_arrival_order_within_a_price(self):
         for book in self._books():
             for queue in (*book.bid_queues.values(), *book.ask_queues.values()):
-                seqs = [self.sequence[o.id] for o in queue]
+                seqs = [self.sequence[order_id] for order_id in queue]
                 assert seqs == sorted(seqs)
 
     @invariant()

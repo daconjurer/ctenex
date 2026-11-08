@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from decimal import Decimal
 from uuid import UUID
 
@@ -24,9 +24,14 @@ class OrderBook:
         # Sell orders sorted by price (ascending) and then by time (ascending)
         self.asks: SortedSet[Decimal] = SortedSet()
 
-        # Time-based queues at each price level
-        self.bid_queues = defaultdict(list)  # price -> list of orders
-        self.ask_queues = defaultdict(list)  # price -> list of orders
+        # Time-based queues at each price level, by order id: fills take the head and
+        # cancels take any order, both in constant time
+        self.bid_queues: defaultdict[Decimal, OrderedDict[UUID, Order]] = defaultdict(
+            OrderedDict,
+        )
+        self.ask_queues: defaultdict[Decimal, OrderedDict[UUID, Order]] = defaultdict(
+            OrderedDict,
+        )
 
         # Fast lookup for orders by ID
         self.orders_by_id: dict[UUID, Order] = {}
@@ -51,10 +56,10 @@ class OrderBook:
 
         if order.side == OrderSide.BUY:
             self.bids.add(-order.price)
-            self.bid_queues[order.price].append(order)
+            self.bid_queues[order.price][order.id] = order
         else:
             self.asks.add(order.price)
-            self.ask_queues[order.price].append(order)
+            self.ask_queues[order.price][order.id] = order
 
         return order.id
 
@@ -72,12 +77,12 @@ class OrderBook:
 
         # Remove from price queue
         if order.side == OrderSide.BUY:
-            self.bid_queues[order.price].remove(order)
+            del self.bid_queues[order.price][order_id]
             if not self.bid_queues[order.price]:
                 del self.bid_queues[order.price]
                 self.bids.remove(-order.price)
         else:
-            self.ask_queues[order.price].remove(order)
+            del self.ask_queues[order.price][order_id]
             if not self.ask_queues[order.price]:
                 del self.ask_queues[order.price]
                 self.asks.remove(order.price)

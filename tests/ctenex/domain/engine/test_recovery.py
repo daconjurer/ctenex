@@ -58,7 +58,7 @@ class TestRebuild:
 
         # Validation
         queue = dispatcher.engine.order_books[UK].bid_queues[Decimal("100")]
-        assert [o.id for o in queue] == [first.id, second.id, third.id]
+        assert list(queue) == [first.id, second.id, third.id]
 
     async def test_orders_out_of_time_priority_fail_the_rebuild(self):
         # Setup
@@ -131,4 +131,4 @@ class TestRebuild:
         # Validation
         assert new.placed_at > rebuilt[-1].placed_at
         queue = dispatcher.engine.order_books[UK].bid_queues[Decimal("100")]
-        assert queue[-1].id == new.id
+        assert next(reversed(queue)) == new.id

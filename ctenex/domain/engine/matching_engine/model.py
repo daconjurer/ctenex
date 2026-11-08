@@ -134,10 +134,9 @@ class MatchingEngine:
         # pragma: no mutate end
         order_book = self.order_books[buy_order.contract_id]
 
-        # Best (lowest) ask price first
-        for best_ask_price in list(order_book.asks):
-            if not buy_order.remaining_quantity:
-                break
+        # Best (lowest) ask price first; filled levels leave the book as the walk goes
+        while buy_order.remaining_quantity and order_book.asks:
+            best_ask_price = order_book.asks[0]
 
             # For limit orders, check if the price is acceptable
             if buy_order.type == OrderType.LIMIT:
@@ -147,9 +146,9 @@ class MatchingEngine:
 
             # Match against the asks at this price, first in time first
             ask_queue = order_book.ask_queues[best_ask_price]
-            for sell_order in list(ask_queue):
-                if not buy_order.remaining_quantity:
-                    break
+            while buy_order.remaining_quantity and ask_queue:
+                sell_order = next(iter(ask_queue.values()))
+                assert sell_order.remaining_quantity is not None  # set when it rested
 
                 # Cancel-newest: reaching the trader's own order ends the incoming one
                 if sell_order.trader_id == buy_order.trader_id:
@@ -180,7 +179,7 @@ class MatchingEngine:
                 # Update order statuses
                 if sell_order.remaining_quantity == 0:
                     sell_order.status = ProcessedOrderStatus.FILLED
-                    ask_queue.remove(sell_order)
+                    del ask_queue[sell_order.id]
                     order_book.orders_by_id.pop(sell_order.id)
                 else:
                     sell_order.status = OpenOrderStatus.PARTIALLY_FILLED
@@ -214,11 +213,10 @@ class MatchingEngine:
         # pragma: no mutate end
         order_book = self.order_books[sell_order.contract_id]
 
-        # Best (highest) bid price first; bids are keyed by negative price
-        for bid_key in list(order_book.bids):
-            if not sell_order.remaining_quantity:
-                break
-
+        # Best (highest) bid price first; bids are keyed by negative price, and filled
+        # levels leave the book as the walk goes
+        while sell_order.remaining_quantity and order_book.bids:
+            bid_key = order_book.bids[0]
             best_bid_price = -bid_key  # Convert back from negative
 
             # For limit orders, check if the price is acceptable
@@ -229,9 +227,9 @@ class MatchingEngine:
 
             # Match against the bids at this price, first in time first
             bid_queue = order_book.bid_queues[best_bid_price]
-            for buy_order in list(bid_queue):
-                if not sell_order.remaining_quantity:
-                    break
+            while sell_order.remaining_quantity and bid_queue:
+                buy_order = next(iter(bid_queue.values()))
+                assert buy_order.remaining_quantity is not None  # set when it rested
 
                 # Cancel-newest: reaching the trader's own order ends the incoming one
                 if buy_order.trader_id == sell_order.trader_id:
@@ -262,7 +260,7 @@ class MatchingEngine:
                 # Update order statuses
                 if buy_order.remaining_quantity == 0:
                     buy_order.status = ProcessedOrderStatus.FILLED
-                    bid_queue.remove(buy_order)
+                    del bid_queue[buy_order.id]
                     order_book.orders_by_id.pop(buy_order.id)
                 else:
                     buy_order.status = OpenOrderStatus.PARTIALLY_FILLED

@@ -64,6 +64,6 @@ def _refuse_if_crossed(book: OrderBook) -> None:
     if best_bid >= best_ask:
         raise CrossedBookError(
             book.contract_id,
-            book.bid_queues[best_bid][0],
-            book.ask_queues[best_ask][0],
+            next(iter(book.bid_queues[best_bid].values())),
+            next(iter(book.ask_queues[best_ask].values())),
         )

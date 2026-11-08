@@ -373,7 +373,7 @@ class _ScenarioRunner:
             return [
                 _resting(self.names[o.id], price, o.remaining_quantity)
                 for price in sorted(queues, reverse=reverse)
-                for o in queues[price]
+                for o in queues[price].values()
             ]
 
         return {
