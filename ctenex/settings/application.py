@@ -1,8 +1,8 @@
 from functools import lru_cache
-from typing import Literal
 
 from pydantic import Field
 
+from ctenex.core.logs import LogLevel
 from ctenex.settings.api import APISettings
 from ctenex.settings.base import CommonSettings
 from ctenex.settings.postgres import PostgresSettings
@@ -14,7 +14,7 @@ class AppSettings(CommonSettings):
 
     environment: str = Field(validation_alias="ENVIRONMENT", default="dev")
     # DEBUG logs every order and trade, which costs more than matching them
-    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = Field(
+    log_level: LogLevel = Field(
         validation_alias="LOG_LEVEL",
         default="INFO",
     )
