@@ -2,6 +2,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
+from ctenex.domain.engine.models import MAX_AMOUNT
 from ctenex.domain.enums import OrderType
 from ctenex.domain.exceptions import CoreException
 
@@ -26,6 +27,14 @@ def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> 
 
     if request.quantity <= 0:
         raise OrderValidationError("Quantity must be positive")
+
+    # Matching runs before the journal write, so an order the journal cannot store
+    # would trade in memory and then halt its contract
+    if request.quantity > MAX_AMOUNT:
+        raise OrderValidationError(f"Quantity must be at most {MAX_AMOUNT}")
+    # Market orders ignore their price, but it is still stored
+    if request.price is not None and request.price > MAX_AMOUNT:
+        raise OrderValidationError(f"Price must be at most {MAX_AMOUNT}")
 
     if request.quantity % contract.contract_size != 0:
         raise OrderValidationError(

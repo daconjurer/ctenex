@@ -10,6 +10,7 @@ from sqlalchemy.schema import ForeignKey
 from sqlalchemy.types import DECIMAL, UUID, DateTime, String
 
 from ctenex.core.db.base import AbstractBase
+from ctenex.domain.engine.models import AMOUNT_DECIMALS, AMOUNT_DIGITS
 from ctenex.domain.enums import (
     CancelReason,
     Commodity,
@@ -19,6 +20,9 @@ from ctenex.domain.enums import (
     OrderStatus,
     OrderType,
 )
+
+# Prices and quantities: exactly the digits the exchange allows
+AMOUNT = DECIMAL(precision=AMOUNT_DIGITS, scale=AMOUNT_DECIMALS)
 
 
 class BaseOrder(AbstractBase):
@@ -50,12 +54,12 @@ class BaseOrder(AbstractBase):
     )
     # Market orders have no price
     price: Mapped[Decimal | None] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=True,
         index=True,
     )
     quantity: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     placed_at: Mapped[datetime] = mapped_column(
@@ -89,11 +93,11 @@ class ContractRow(AbstractBase):
         nullable=False,
     )
     tick_size: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     contract_size: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     location: Mapped[str] = mapped_column(ForeignKey("metadata.countries.country_id"))
@@ -157,7 +161,7 @@ class OrderRow(BaseOrder):
     )
 
     remaining_quantity: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     status: Mapped[OrderStatus] = mapped_column(
@@ -186,11 +190,11 @@ class BaseTrade(AbstractBase):
         nullable=False,
     )
     price: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     quantity: Mapped[Decimal] = mapped_column(
-        type_=DECIMAL(precision=5, scale=2),
+        type_=AMOUNT,
         nullable=False,
     )
     generated_at: Mapped[datetime] = mapped_column(

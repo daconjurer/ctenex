@@ -23,6 +23,13 @@ from ctenex.domain.enums import (
 # locks and ownership from it at startup, so onboarding a contract is data, not code.
 ContractId = NewType("ContractId", str)
 
+# A price or quantity has at most 5 digits, 2 of them decimals, and the journal's
+# columns are sized to match: anything larger cannot be stored
+AMOUNT_DIGITS, AMOUNT_DECIMALS = 5, 2
+MAX_AMOUNT = (
+    Decimal(10) ** (AMOUNT_DIGITS - AMOUNT_DECIMALS) - Decimal(10) ** -AMOUNT_DECIMALS
+)
+
 
 @dataclass(slots=True, kw_only=True, eq=False)
 class Order:

@@ -514,6 +514,28 @@ class TestOrderValidation:
         assert response.status_code == 422
 
     @pytest.mark.usefixtures("supported_contract_gb")
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"quantity": "1000"},
+            {"price": "1000"},
+            {"type": OrderType.MARKET, "price": "1000"},
+        ],
+    )
+    def test_an_order_the_journal_cannot_store_is_rejected_and_trading_goes_on(
+        self,
+        client: TestClient,
+        overrides: dict,
+    ):
+        # Test
+        response = client.post(self.url, json=self._order_payload(**overrides))
+        after = client.post(self.url, json=self._order_payload())
+
+        # Validation: rejected before matching, so the contract was never halted
+        assert response.status_code == 422
+        assert after.status_code == 200
+
+    @pytest.mark.usefixtures("supported_contract_gb")
     def test_unknown_contract_is_rejected(
         self,
         client: TestClient,

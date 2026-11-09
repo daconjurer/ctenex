@@ -94,7 +94,7 @@ A passing suite only shows that the tests agree with the code; a mutant that sur
 Run one after new logic on a correctness path (matching, persistence, recovery), before review.
 
 `just mutate` runs [mutmut](https://github.com/boxed/mutmut) against the whole suite, so it needs the test database up (`just test-db-up`).
-Give it the files or directories a change touches; with no argument it checks all of `ctenex/domain`:
+Give it the files or directories a change touches; with no argument it checks all of `ctenex/domain` and the order rules in `ctenex/api/v1/validation.py`:
 
 ```
 just mutate ctenex/domain/engine/recovery.py ctenex/domain/engine/dispatcher.py
