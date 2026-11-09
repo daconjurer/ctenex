@@ -1,13 +1,26 @@
 from dataclasses import asdict
-from typing import Callable
+from typing import Callable, Sequence
 
-from sqlalchemy import func, update
+from sqlalchemy import bindparam, func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.persistence.tables import OrderRow as OrderEntity
 from ctenex.domain.persistence.tables import TradeRow as TradeEntity
+
+# One statement for any number of orders, sent once with every order's values; the
+# parameter names differ from the columns', which SQLAlchemy requires
+_UPDATE_ORDERS = (
+    update(OrderEntity)
+    .where(OrderEntity.id == bindparam("order_id"))
+    .values(
+        remaining_quantity=bindparam("new_remaining_quantity"),
+        status=bindparam("new_status"),
+        cancel_reason=bindparam("new_cancel_reason"),
+        updated_at=func.now(),
+    )
+)
 
 
 class PostgresPersistence:
@@ -34,23 +47,31 @@ class PostgresPersistence:
             session.add(OrderEntity(**asdict(result.order)))
             # Trades reference the incoming order, so it goes in first
             await session.flush()
-            for resting in result.resting:
-                await self._update(session, resting)
+            if result.resting:
+                await self._update(session, result.resting)
             session.add_all(TradeEntity(**asdict(t)) for t in result.trades)
 
     async def save_cancel(self, order: Order) -> None:
         async with self._sessions(order.contract_id).begin() as session:
-            await self._update(session, order)
+            await self._update(session, [order])
 
     @staticmethod
-    async def _update(session: AsyncSession, order: Order) -> None:
-        await session.execute(
-            update(OrderEntity)
-            .where(OrderEntity.id == order.id)
-            .values(
-                remaining_quantity=order.remaining_quantity,
-                status=order.status,
-                cancel_reason=order.cancel_reason,
-                updated_at=func.now(),
-            ),
+    async def _update(session: AsyncSession, orders: Sequence[Order]) -> None:
+        """One round trip for all of a cycle's changed orders, however many it filled.
+
+        Run on the session's connection: through the session, SQLAlchemy would take a
+        list of parameters for its bulk update by primary key, which allows no WHERE.
+        """
+        connection = await session.connection()
+        await connection.execute(
+            _UPDATE_ORDERS,
+            [
+                {
+                    "order_id": order.id,
+                    "new_remaining_quantity": order.remaining_quantity,
+                    "new_status": order.status,
+                    "new_cancel_reason": order.cancel_reason,
+                }
+                for order in orders
+            ],
         )

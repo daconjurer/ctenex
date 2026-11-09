@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -87,6 +87,36 @@ class TestPostgresPersistence:
         # Validation
         (row,) = await _rows(sessions, OrderRow)
         assert (row.price, row.quantity) == (MAX_AMOUNT, MAX_AMOUNT)
+
+    async def test_a_cycle_that_fills_many_orders_updates_them_in_one_statement(
+        self,
+        pg,
+        sessions,
+    ):
+        # Setup: three sells; the buy fills two of them and part of the third
+        dispatcher = _dispatcher(sessions)
+        sells = [limit_order(uuid4(), OrderSide.SELL, "100", "4") for _ in range(3)]
+        for sell in sells:
+            await dispatcher.submit(sell)
+        updates: list[str] = []
+
+        @event.listens_for(pg.sync_engine, "before_cursor_execute")
+        def record(_conn, _cursor, statement: str, *_):
+            if statement.startswith("UPDATE"):
+                updates.append(statement)
+
+        # Test
+        await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100", "10"))
+
+        # Validation
+        rows = {o.id: o for o in await _rows(sessions, OrderRow)}
+        assert [(rows[s.id].status, rows[s.id].remaining_quantity) for s in sells] == [
+            ("filled", Decimal("0")),
+            ("filled", Decimal("0")),
+            ("partially_filled", Decimal("2")),
+        ]
+        assert all(rows[s.id].updated_at > rows[s.id].created_at for s in sells)
+        assert len(updates) == 1
 
     async def test_a_market_order_lands_without_a_price(self, sessions):
         # Setup
