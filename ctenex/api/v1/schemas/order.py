@@ -10,6 +10,8 @@ from ctenex.domain.enums import CancelReason, OrderSide, OrderStatus, OrderType
 
 
 class _OrderRequest(BaseModel):
+    """The fields every order request has, whatever its type."""
+
     contract_id: str
     trader_id: UUID
     side: OrderSide
@@ -17,6 +19,8 @@ class _OrderRequest(BaseModel):
 
 
 class LimitOrderRequest(_OrderRequest):
+    """Trades at its price or better, and rests in the book for what it cannot fill."""
+
     type: Literal[OrderType.LIMIT]
     price: Decimal
 
