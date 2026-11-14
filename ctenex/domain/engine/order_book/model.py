@@ -8,7 +8,6 @@ from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import (
     CancelReason,
     OrderSide,
-    OrderType,
     ProcessedOrderStatus,
 )
 
@@ -42,12 +41,7 @@ class OrderBook:
     def add_order(self, order: Order) -> UUID:
         """Add an order to the appropriate side of the book."""
 
-        # For market orders, set price to infinity (buy) or 0 (sell) to ensure matching
-        if order.type == OrderType.MARKET:
-            order.price = (
-                Decimal("999.99") if order.side == OrderSide.BUY else Decimal("0.00")
-            )
-        elif order.price is None:
+        if order.price is None:
             # pragma: no mutate start
             raise ValueError("Order must have a price")
             # pragma: no mutate end
