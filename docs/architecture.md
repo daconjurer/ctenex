@@ -10,7 +10,7 @@ Components
 
 ```mermaid
 flowchart LR
-    clients["Clients<br/>(CLI, bots, curl)"]
+    clients["HTTP clients<br/>(curl, scripts)"]
 
     subgraph app["API app (one process)"]
         controllers["Controllers<br/>/v1/... and /status"]

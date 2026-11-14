@@ -1,9 +1,6 @@
 class CoreException(Exception): ...
 
 
-class InvalidContractIdError(CoreException): ...
-
-
 class OrderNotCancellableError(CoreException): ...
 
 
