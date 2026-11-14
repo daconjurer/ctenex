@@ -1,6 +1,6 @@
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Iterator
 from uuid import UUID, uuid4
 
 import pytest

@@ -1,4 +1,4 @@
-from typing import AsyncIterable
+from collections.abc import AsyncIterable
 
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import ContractId, Order

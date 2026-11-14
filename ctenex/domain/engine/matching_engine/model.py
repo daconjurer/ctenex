@@ -1,6 +1,7 @@
 import threading
+from collections.abc import Callable, Iterable
 from functools import wraps
-from typing import Callable, Concatenate, Iterable, NamedTuple, ParamSpec, TypeVar
+from typing import Concatenate, NamedTuple
 from uuid import UUID
 
 from loguru import logger
@@ -16,11 +17,8 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 
-P = ParamSpec("P")
-R = TypeVar("R")
 
-
-def _single_thread(
+def _single_thread[**P, R](
     method: Callable[Concatenate["MatchingEngine", P], R],
 ) -> Callable[Concatenate["MatchingEngine", P], R]:
     """Fail loudly if the engine is used from a thread other than the one that started it."""

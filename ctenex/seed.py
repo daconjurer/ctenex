@@ -45,7 +45,7 @@ def build_contracts() -> list[ContractRow]:
         ContractRow(
             contract_id=UK_BL_MAR_25,
             tick_size=Decimal("0.01"),
-            contract_size=Decimal("1"),
+            contract_size=Decimal(1),
             location="GB",
             quantity_unit="MW",
             currency="GBP",
@@ -57,7 +57,7 @@ def build_contracts() -> list[ContractRow]:
         ContractRow(
             contract_id=DE_BL_MAR_25,
             tick_size=Decimal("0.05"),
-            contract_size=Decimal("1"),
+            contract_size=Decimal(1),
             location="DE",
             quantity_unit="MW",
             currency="EUR",
@@ -69,7 +69,7 @@ def build_contracts() -> list[ContractRow]:
         ContractRow(
             contract_id=UK_BL_Q2_25,
             tick_size=Decimal("0.01"),
-            contract_size=Decimal("5"),
+            contract_size=Decimal(5),
             location="GB",
             quantity_unit="MW",
             currency="GBP",

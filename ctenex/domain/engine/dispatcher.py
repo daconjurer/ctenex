@@ -1,7 +1,7 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
-from typing import Awaitable, Callable
 from uuid import UUID
 
 from loguru import logger

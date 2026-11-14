@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import ClassVar
 
 from sqlalchemy import CheckConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -72,7 +73,7 @@ class BaseOrder(AbstractBase):
 
 class ContractRow(AbstractBase):
     __tablename__ = "contracts"
-    __table_args__ = {"schema": "metadata"}
+    __table_args__: ClassVar = {"schema": "metadata"}
 
     contract_id: Mapped[str] = mapped_column(
         type_=String,
@@ -107,7 +108,7 @@ class ContractRow(AbstractBase):
 
 class Country(AbstractBase):
     __tablename__ = "countries"
-    __table_args__ = {"schema": "metadata"}
+    __table_args__: ClassVar = {"schema": "metadata"}
 
     country_id: Mapped[str] = mapped_column(
         type_=String,
@@ -121,7 +122,7 @@ class Country(AbstractBase):
 
 class Unit(AbstractBase):
     __tablename__ = "units"
-    __table_args__ = {"schema": "metadata"}
+    __table_args__: ClassVar = {"schema": "metadata"}
 
     unit_id: Mapped[str] = mapped_column(
         type_=String,
@@ -135,7 +136,7 @@ class Unit(AbstractBase):
 
 class Currency(AbstractBase):
     __tablename__ = "currencies"
-    __table_args__ = {"schema": "metadata"}
+    __table_args__: ClassVar = {"schema": "metadata"}
 
     currency_id: Mapped[str] = mapped_column(
         type_=String,
@@ -206,7 +207,7 @@ class BaseTrade(AbstractBase):
 
 class TradeRow(BaseTrade):
     __tablename__ = "trades"
-    __table_args__ = {"schema": "book"}
+    __table_args__: ClassVar = {"schema": "book"}
 
     buy_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
     sell_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
@@ -235,12 +236,12 @@ class ProcessedOrder(BaseOrder):
 
 class HistoricOrder(ProcessedOrder):
     __tablename__ = "historic_orders"
-    __table_args__ = {"schema": "history"}
+    __table_args__: ClassVar = {"schema": "history"}
 
 
 class HistoricTrade(BaseTrade):
     __tablename__ = "trades_history"
-    __table_args__ = {"schema": "history"}
+    __table_args__: ClassVar = {"schema": "history"}
 
     buy_order_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("history.historic_orders.id"),

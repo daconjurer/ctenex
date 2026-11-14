@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from asyncio import current_task
-from contextlib import asynccontextmanager
-from typing import AsyncContextManager, AsyncIterator, Callable, Protocol
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from typing import Protocol
 
 from sqlalchemy import DDL, Connection, Table, event, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -133,7 +134,7 @@ class AsyncSessionStream(Protocol):
         self,
         connection: AsyncDatabaseConnection = db_connection,
         current_scope: Callable = current_task,
-    ) -> AsyncContextManager[async_scoped_session[AsyncSession]]: ...
+    ) -> AbstractAsyncContextManager[async_scoped_session[AsyncSession]]: ...
 
 
 @asynccontextmanager

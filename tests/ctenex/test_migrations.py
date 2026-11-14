@@ -3,14 +3,14 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
-from alembic.autogenerate import compare_metadata
-from alembic.migration import MigrationContext
 from ctenex.core.db.base import Base
 from ctenex.init_db import alembic_config
 from ctenex.settings.application import get_app_settings
@@ -141,8 +141,8 @@ class TestMigrations:
             await conn.execute(text(INSERT_COUNTRY), {"id": "FR"})
             await conn.execute(text(INSERT_CONTRACT), {"id": "C-FR", "country": "FR"})
 
-        # test and validation: no currency is guessed
-        with pytest.raises(Exception):
+        # test and validation: no currency is guessed, so the NOT NULL step fails
+        with pytest.raises(IntegrityError):
             await run(command.upgrade, "head")
 
     async def test_cancelled_orders_are_backfilled_with_the_user_reason(

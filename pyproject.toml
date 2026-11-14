@@ -28,7 +28,7 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
-    "ruff>=0.9.10,<0.18.0",
+    "ruff>=0.17.4,<0.18.0",
     "coverage>=7.6.12,<8.0.0",
     "pytest>=8.3.5,<10.0.0",
     "httpx>=0.28.1,<0.29.0",
@@ -48,6 +48,9 @@ dev = [
 # instead of formatting the message (G), so a filtered-out message costs nothing; the G
 # rules only check loguru's logger once it is listed in `logger-objects`.
 extend-select = ["RUF100", "PGH003", "PGH004", "COM812", "G"]
+# PLE1205 counts `%` placeholders, as the standard logging module uses; loguru's `{}`
+# placeholders look like none to it, so every loguru call with arguments is flagged.
+ignore = ["PLE1205"]
 logger-objects = ["loguru.logger"]
 
 [tool.basedpyright]

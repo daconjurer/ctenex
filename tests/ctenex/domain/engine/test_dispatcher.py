@@ -1,5 +1,6 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from uuid import uuid4
 
 import pytest
@@ -250,7 +251,7 @@ class TestDispatcher:
 
         # Validation
         stamps = [o.placed_at for o in orders]
-        assert all(a < b for a, b in zip(stamps, stamps[1:]))
+        assert all(a < b for a, b in pairwise(stamps))
         assert stamps[0] == NOW
 
     async def test_placed_at_is_per_contract(self):

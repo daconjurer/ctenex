@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Literal, Type
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -54,7 +54,7 @@ class BaseFilterParams(BaseModel):
     def apply_to_statement(
         self,
         statement: Select,
-        model: Type[AbstractBase],
+        model: type[AbstractBase],
     ) -> Select:
         filters = self._get_filters()
 
@@ -70,14 +70,15 @@ class BaseFilterParams(BaseModel):
         timestamp_filters = {
             key: value
             for key, value in filters.items()
-            if key.endswith(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX)
-            or key.endswith(TIMESTAMP_BEFORE_FILTER_SUFFIX)
+            if key.endswith(
+                (TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX, TIMESTAMP_BEFORE_FILTER_SUFFIX),
+            )
         }
 
         # Check if any timestamp filter is valid (exists in table_column_names
         timestamp_column_names_from_valid_filters = {}
 
-        for key in timestamp_filters.keys():
+        for key in timestamp_filters:
             if key.endswith(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX):
                 potentially_valid_timestamp_column_name = (
                     (key.split(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX)[0])

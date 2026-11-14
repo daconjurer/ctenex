@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <4.0"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -321,7 +321,7 @@ dev = [
     { name = "mutmut", specifier = ">=3.8.1,<4.0.0" },
     { name = "pytest", specifier = ">=8.3.5,<10.0.0" },
     { name = "pyyaml", specifier = ">=6.0.2,<7.0.0" },
-    { name = "ruff", specifier = ">=0.9.10,<0.18.0" },
+    { name = "ruff", specifier = ">=0.17.4,<0.18.0" },
     { name = "sortedcontainers-stubs", specifier = ">=2.4.3,<3.0.0" },
 ]
 

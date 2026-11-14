@@ -1,5 +1,4 @@
 import uuid
-from typing import Type
 
 from loguru import logger
 from sqlalchemy import Select, column, select
@@ -11,7 +10,7 @@ from ctenex.domain.exceptions import CoreException
 
 
 class GenericReader(IRead[Entity]):
-    model: Type[Entity]
+    model: type[Entity]
 
     def __init__(self, db: AsyncSessionStream):
         self.db = db
@@ -92,7 +91,7 @@ class GenericReader(IRead[Entity]):
             )
 
         # Apply pagination
-        page = 1 if page < 1 else page
+        page = max(page, 1)
         offset = (page - 1) * limit
         statement = statement.offset(offset).limit(limit)
 

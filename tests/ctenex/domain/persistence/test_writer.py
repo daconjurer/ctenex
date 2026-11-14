@@ -70,11 +70,11 @@ class TestPostgresPersistence:
         # Validation
         orders = {o.id: o for o in await _rows(sessions, OrderRow)}
         (trade,) = await _rows(sessions, TradeRow)
-        assert orders[sell.id].remaining_quantity == Decimal("6")
+        assert orders[sell.id].remaining_quantity == Decimal(6)
         assert orders[sell.id].status == "partially_filled"
         assert orders[buy.id].status == "filled"
         assert (trade.buy_order_id, trade.sell_order_id) == (buy.id, sell.id)
-        assert (trade.price, trade.quantity) == (Decimal("100"), Decimal("4"))
+        assert (trade.price, trade.quantity) == (Decimal(100), Decimal(4))
 
     async def test_the_largest_amount_the_api_accepts_lands(self, sessions):
         # Setup
@@ -111,9 +111,9 @@ class TestPostgresPersistence:
         # Validation
         rows = {o.id: o for o in await _rows(sessions, OrderRow)}
         assert [(rows[s.id].status, rows[s.id].remaining_quantity) for s in sells] == [
-            ("filled", Decimal("0")),
-            ("filled", Decimal("0")),
-            ("partially_filled", Decimal("2")),
+            ("filled", Decimal(0)),
+            ("filled", Decimal(0)),
+            ("partially_filled", Decimal(2)),
         ]
         assert all(rows[s.id].updated_at > rows[s.id].created_at for s in sells)
         assert len(updates) == 1
@@ -131,7 +131,7 @@ class TestPostgresPersistence:
         row = {o.id: o for o in await _rows(sessions, OrderRow)}[market.id]
         assert row.price is None
         assert row.status == ProcessedOrderStatus.CANCELLED
-        assert row.remaining_quantity == Decimal("6")
+        assert row.remaining_quantity == Decimal(6)
         assert row.cancel_reason == CancelReason.MARKET_REMAINDER
 
     async def test_a_self_match_cancel_lands_with_its_reason(self, sessions):

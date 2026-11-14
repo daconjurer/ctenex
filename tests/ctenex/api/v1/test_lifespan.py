@@ -28,7 +28,7 @@ async def _onboard_april_contract() -> None:
                 contract_id="UK-BL-APR-25",
                 commodity=Commodity.POWER,
                 delivery_period=DeliveryPeriod.MONTHLY,
-                contract_size=Decimal("1"),
+                contract_size=Decimal(1),
                 tick_size=Decimal("0.01"),
                 location="GB",
                 quantity_unit="MW",
@@ -136,9 +136,11 @@ class TestOwnership:
         other_process = create_custom_engine(str(get_app_settings().db.uri))
         async with ContractOwnership(other_process).owning(SEEDED_CONTRACTS):
             # test
-            with pytest.raises(ContractAlreadyOwnedError):
-                with TestClient(create_app(routers=[], lifespan=lifespan)):
-                    pass
+            with (
+                pytest.raises(ContractAlreadyOwnedError),
+                TestClient(create_app(routers=[], lifespan=lifespan)),
+            ):
+                pass
         await other_process.dispose()
 
     @pytest.mark.usefixtures("supported_contract_gb")
@@ -177,9 +179,11 @@ class TestOwnership:
         asyncio.run(
             execute("UPDATE book.orders SET price = 99 WHERE id = :id", id=ask["id"]),
         )
-        with pytest.raises(CrossedBookError):
-            with TestClient(create_app(routers=[router], lifespan=lifespan)):
-                pass
+        with (
+            pytest.raises(CrossedBookError),
+            TestClient(create_app(routers=[router], lifespan=lifespan)),
+        ):
+            pass
         asyncio.run(execute("DELETE FROM book.orders WHERE id = :id", id=ask["id"]))
 
         # test: the same process starts again once the data is repaired
