@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.seed import UK_BL_MAR_25
@@ -24,14 +23,15 @@ CLIENTS = 8
 
 
 def _post(client: TestClient, side: OrderSide, order_type: OrderType, price=None):
-    request = OrderAddRequest(
-        contract_id=UK_BL_MAR_25,
-        trader_id=uuid4(),
-        side=side,
-        type=order_type,
-        price=price,
-        quantity=Decimal("1.00"),
-    )
+    request = {
+        "contract_id": UK_BL_MAR_25,
+        "trader_id": uuid4(),
+        "side": side,
+        "type": order_type,
+        "quantity": Decimal("1.00"),
+    }
+    if price is not None:
+        request["price"] = price
     return client.post("/v1/orders", json=jsonable_encoder(request))
 
 

@@ -1,9 +1,8 @@
 from decimal import Decimal
 from typing import Protocol
 
-from ctenex.api.v1.schemas.order import OrderAddRequest
+from ctenex.api.v1.schemas.order import LimitOrderRequest, OrderAddRequest
 from ctenex.domain.engine.models import MAX_AMOUNT
-from ctenex.domain.enums import OrderType
 from ctenex.domain.exceptions import CoreException
 
 
@@ -32,18 +31,16 @@ def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> 
     # would trade in memory and then halt its contract
     if request.quantity > MAX_AMOUNT:
         raise OrderValidationError(f"Quantity must be at most {MAX_AMOUNT}")
-    # Market orders ignore their price, but it is still stored
-    if request.price is not None and request.price > MAX_AMOUNT:
-        raise OrderValidationError(f"Price must be at most {MAX_AMOUNT}")
 
     if request.quantity % contract.contract_size != 0:
         raise OrderValidationError(
             f"Quantity must be a multiple of the contract size ({contract.contract_size})",
         )
 
-    if request.type == OrderType.LIMIT:
-        if request.price is None:
-            raise OrderValidationError("Limit orders require a price")
+    # Only a limit order has a price; the schema refuses one on a market order
+    if isinstance(request, LimitOrderRequest):
+        if request.price > MAX_AMOUNT:
+            raise OrderValidationError(f"Price must be at most {MAX_AMOUNT}")
         if request.price <= 0:
             raise OrderValidationError("Price must be positive")
         if request.price % contract.tick_size != 0:

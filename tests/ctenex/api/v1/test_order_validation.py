@@ -3,6 +3,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 import pytest
+from pydantic import TypeAdapter
 
 from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
@@ -30,7 +31,10 @@ def make_request(**overrides) -> OrderAddRequest:
         "quantity": Decimal("10"),
         **overrides,
     }
-    return OrderAddRequest(**fields)
+    # A price of None leaves the field out, as a market order must
+    if fields["price"] is None:
+        del fields["price"]
+    return TypeAdapter(OrderAddRequest).validate_python(fields)
 
 
 def test_valid_limit_order_passes():
@@ -55,7 +59,6 @@ def test_a_price_below_one_passes():
             {"quantity": Decimal("7")},
             r"Quantity must be a multiple of the contract size \(5\)",
         ),
-        ({"price": None}, "Limit orders require a price"),
         ({"price": Decimal("0")}, "Price must be positive"),
         ({"price": Decimal("-0.05")}, "Price must be positive"),
         (
@@ -82,8 +85,6 @@ def test_the_largest_amount_the_journal_stores_passes():
     [
         {"quantity": Decimal("1000.00")},
         {"price": Decimal("1000.00")},
-        # A market order ignores its price, but the journal still stores it
-        {"type": OrderType.MARKET, "price": Decimal("1000.00")},
     ],
 )
 def test_an_amount_the_journal_cannot_store_is_rejected(overrides: dict):

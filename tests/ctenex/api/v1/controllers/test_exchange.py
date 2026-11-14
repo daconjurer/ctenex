@@ -5,7 +5,7 @@ import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
 
-from ctenex.api.v1.schemas.order import OrderAddRequest
+from ctenex.api.v1.schemas.order import LimitOrderRequest, MarketOrderRequest
 from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import (
     Commodity,
@@ -33,7 +33,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = OrderAddRequest(
+        order_request = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -69,7 +69,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = OrderAddRequest(
+        order_request = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
@@ -105,7 +105,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = OrderAddRequest(
+        order_request = MarketOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -129,7 +129,7 @@ class TestOrdersController:
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
         assert payload["type"] == order_request.type
-        assert payload["price"] == order_request.price
+        assert payload["price"] is None
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
@@ -140,7 +140,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = OrderAddRequest(
+        order_request = MarketOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
@@ -164,7 +164,7 @@ class TestOrdersController:
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
         assert payload["type"] == order_request.type
-        assert payload["price"] == order_request.price
+        assert payload["price"] is None
         assert payload["quantity"] == str(order_request.quantity)
         assert payload["status"] == ProcessedOrderStatus.CANCELLED
         assert payload["remaining_quantity"] == str(order_request.quantity)
@@ -175,7 +175,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        buy_request = OrderAddRequest(
+        buy_request = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -183,7 +183,7 @@ class TestOrdersController:
             price=Decimal("100.00"),
             quantity=Decimal("10.00"),
         )
-        sell_request = OrderAddRequest(
+        sell_request = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b214"),
             side=OrderSide.SELL,
@@ -213,7 +213,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request_1 = OrderAddRequest(
+        order_request_1 = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -221,7 +221,7 @@ class TestOrdersController:
             price=Decimal("100.00"),
             quantity=Decimal("10.00"),
         )
-        order_request_2 = OrderAddRequest(
+        order_request_2 = LimitOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -229,7 +229,7 @@ class TestOrdersController:
             price=Decimal("101.00"),
             quantity=Decimal("10.00"),
         )
-        order_request_3 = OrderAddRequest(
+        order_request_3 = MarketOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
             side=OrderSide.SELL,
@@ -306,7 +306,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        market_order = OrderAddRequest(
+        market_order = MarketOrderRequest(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -497,6 +497,8 @@ class TestOrderValidation:
             {"price": "-1"},
             {"price": None},
             {"price": "100.005"},  # tick size is 0.01
+            {"type": OrderType.MARKET},  # with the payload's price
+            {"type": OrderType.MARKET, "price": None},
         ],
     )
     def test_invalid_order_is_rejected(
@@ -519,7 +521,6 @@ class TestOrderValidation:
         [
             {"quantity": "1000"},
             {"price": "1000"},
-            {"type": OrderType.MARKET, "price": "1000"},
         ],
     )
     def test_an_order_the_journal_cannot_store_is_rejected_and_trading_goes_on(

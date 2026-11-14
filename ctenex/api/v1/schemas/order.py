@@ -1,20 +1,38 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.domain.enums import CancelReason, OrderSide, OrderStatus, OrderType
 
 
-class OrderAddRequest(BaseModel):
+class _OrderRequest(BaseModel):
     contract_id: str
     trader_id: UUID
     side: OrderSide
-    type: OrderType
-    price: Decimal | None = None
     quantity: Decimal
+
+
+class LimitOrderRequest(_OrderRequest):
+    type: Literal[OrderType.LIMIT]
+    price: Decimal
+
+
+class MarketOrderRequest(_OrderRequest):
+    """Trades at whatever the book holds, so it has no price; sending one is a 422."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal[OrderType.MARKET]
+
+
+OrderAddRequest = Annotated[
+    LimitOrderRequest | MarketOrderRequest,
+    Field(discriminator="type"),
+]
 
 
 class OrderAddResponse(BaseModel):
