@@ -1,16 +1,16 @@
-Exchange client
-================
+REST API
+========
 
-To place an order, do:
+The exchange routes are served under `/v1/`, for example `http://localhost:8000/v1/orders`.
+`GET /status` (unversioned) reports that the app is up, and the interactive API docs are served at the root, `http://localhost:8000/`.
 
-```
-python3 ctenex/exchange_client/cli.py place-order UK-BL-MAR-25 buy limit 5 100.0
-```
+Orders are matched in memory, and every order and trade is also stored in Postgres, which the list and lookup routes read.
+An order is stored before the response is sent.
+At startup the app rebuilds its books from the open and partially filled orders in Postgres, so resting orders keep their remaining quantity and time priority across restarts.
+Enum values are lowercase strings: `buy` or `sell` for the side, `limit` or `market` for the type.
 
-The arguments are the contract, the side, the order type, the quantity and the price.
-The client talks to the exchange at `http://localhost:8000`; set `BASE_URL` to use another address.
-It needs no database settings.
-The quantity must be a multiple of the contract size and the price a multiple of the tick size, see [Order validation](#order-validation).
+Contracts
+---------
 
 The exchange serves the contracts in its registry (the `metadata.contracts` table), each with its own book, so an order only ever trades against orders on the same contract.
 The default seed onboards these three:
@@ -24,23 +24,6 @@ The default seed onboards these three:
 The contract size is the lot: quantities are whole multiples of it, in the contract's quantity unit.
 Prices are in the contract's currency, per MWh for power.
 `GET /v1/supported-contracts` returns the unit and the currency of each contract.
-
-To list all the orders, do:
-
-```
-python3 ctenex/exchange_client/cli.py list-orders
-```
-
-REST API
-========
-
-The exchange routes are served under `/v1/`, for example `http://localhost:8000/v1/orders`.
-`GET /status` (unversioned) reports that the app is up, and the interactive API docs are served at the root, `http://localhost:8000/`.
-
-Orders are matched in memory, and every order and trade is also stored in Postgres, which the list and lookup routes read.
-An order is stored before the response is sent.
-At startup the app rebuilds its books from the open and partially filled orders in Postgres, so resting orders keep their remaining quantity and time priority across restarts.
-Enum values are lowercase strings: `buy` or `sell` for the side, `limit` or `market` for the type.
 
 Endpoints
 ---------
@@ -114,10 +97,13 @@ The rules are checked in this order and the first failure is reported:
 
 1. The contract exists.
 2. The quantity is positive.
-3. The quantity is a multiple of the contract's size.
-4. Limit orders carry a price.
-5. The price is positive.
-6. The price is a multiple of the contract's tick size.
+3. The quantity is at most 999.99.
+4. The price, if one is sent, is at most 999.99.
+5. The quantity is a multiple of the contract's size.
+6. Limit orders carry a price.
+7. The price is positive.
+8. The price is a multiple of the contract's tick size.
 
-Market orders skip the price rules.
+999.99 is the largest amount the journal stores (prices and quantities have 5 digits, 2 of them decimals), so a larger one is rejected rather than matched.
+Market orders skip rules 6 to 8; a price sent with a market order is ignored for matching but still stored, so rule 4 applies to it.
 Query parameters and enum values that are malformed (for example an unknown `side`) are rejected by the API with `422` as well.
