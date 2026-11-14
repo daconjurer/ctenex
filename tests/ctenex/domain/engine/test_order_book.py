@@ -54,8 +54,8 @@ class TestOrderBook:
         assert limit_sell_order.id in self.order_book.ask_queues[Decimal("100")]
         assert Decimal("100") in self.order_book.asks
 
-    def test_add_market_buy_order(self):
-        """Test adding a market buy order sets price to infinity."""
+    def test_add_market_order_raises_error(self):
+        """Test the book refuses a market order, which never rests."""
 
         # Setup
         market_order = Order(
@@ -68,33 +68,11 @@ class TestOrderBook:
             placed_at=datetime.now(UTC),
         )
 
-        # Test
-        order_id = self.order_book.add_order(market_order)
-
-        # Validation
-        assert market_order.price == Decimal("999.99")
-        assert self.order_book.orders_by_id[order_id] == market_order
-
-    def test_add_market_sell_order(self):
-        """Test adding a market sell order sets price to zero."""
-
-        # Setup
-        market_order = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.SELL,
-            type=OrderType.MARKET,
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-
-        # Test
-        order_id = self.order_book.add_order(market_order)
-
-        # Validation
-        assert market_order.price == 0.0
-        assert self.order_book.orders_by_id[order_id] == market_order
+        # Test and validation
+        with pytest.raises(ValueError, match="Order must have a price"):
+            self.order_book.add_order(market_order)
+        assert market_order.price is None
+        assert self.order_book.get_orders() == []
 
     def test_add_limit_order_without_price_raises_error(self):
         """Test adding a limit order without price raises ValueError."""
