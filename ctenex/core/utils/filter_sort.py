@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import Select, column
 
 from ctenex.core.db.base import AbstractBase
@@ -41,15 +41,19 @@ class BaseFilterParams(BaseModel):
     ```
     """
 
-    # Enum filters are compared against the stored (string) value
-    model_config = ConfigDict(use_enum_values=True)
-
     @property
     def total_number_of_filters(self) -> int:
         return len(self._get_filters())
 
     def _get_filters(self) -> dict[str, FilterType]:
-        return self.model_dump(exclude_none=True, exclude_unset=True)
+        # Enum filters are compared against the stored (string) value. Converted here
+        # rather than with `use_enum_values`, which would hand every model inheriting
+        # the filter (a list endpoint's query) strings where it declares enums.
+        return {
+            name: value.value if isinstance(value, Enum) else value
+            for name, value in self
+            if value is not None
+        }
 
     def apply_to_statement(
         self,

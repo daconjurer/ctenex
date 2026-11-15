@@ -68,6 +68,9 @@ The restart rebuilds the book from Postgres.
 ### Listing orders
 
 `GET /orders` accepts these optional query parameters: `contract_id`, `trader_id`, `side`, `type`, `status`, `price`, `quantity`, `placed_at_or_after`, `placed_before`, `sort_by`, `sort_order`, `limit` and `page`.
+`sort_by` takes `placed_at`, and `sort_order` takes `asc` (the default) or `desc`; without `sort_by` the orders are not sorted.
+`GET /supported-contracts` accepts `limit` and `page`.
+Both list endpoints answer `422` to a query parameter they do not accept, so a misspelled one is refused instead of ignored.
 
 ### Getting an order
 

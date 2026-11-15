@@ -74,7 +74,7 @@ class ExchangeService:
     async def get_orders(
         self,
         filter: OrderFilter,
-        sort: SortParams,
+        sort: SortParams | None,
         limit: int,
         page: int,
     ) -> list[OrderGetResponse]:

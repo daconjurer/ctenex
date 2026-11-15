@@ -1,9 +1,9 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
-from ctenex.api.middlewares.filter_sort import parse_sorting
+from ctenex.api.middlewares.filter_sort import ListQuery, PageQuery, SortQuery
 from ctenex.api.v1.dependencies import get_exchange, validated_order
 from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.api.v1.schemas.order import (
@@ -13,13 +13,24 @@ from ctenex.api.v1.schemas.order import (
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.api.v1.service import ExchangeService
-from ctenex.core.utils.filter_sort import SortParams
 from ctenex.domain.persistence.reader import (
     OrderFilter,
     OrderSortOptions,
 )
 
 router = APIRouter(prefix="/v1", tags=["exchange"])
+
+
+class OrderListQuery(
+    ListQuery,
+    OrderFilter,
+    SortQuery[OrderSortOptions],
+    PageQuery,
+): ...
+
+
+class ContractListQuery(ListQuery, PageQuery): ...
+
 
 Exchange = Annotated[ExchangeService, Depends(get_exchange)]
 
@@ -34,13 +45,15 @@ async def place_order(
 
 @router.get("/orders")
 async def get_orders(
-    filter: Annotated[OrderFilter, Depends()],
-    sort: Annotated[SortParams, Depends(parse_sorting(OrderSortOptions))],
+    query: Annotated[OrderListQuery, Query()],
     exchange: Exchange,
-    limit: int = 10,
-    page: int = 1,
 ) -> list[OrderGetResponse]:
-    return await exchange.get_orders(filter, sort, limit, page)
+    return await exchange.get_orders(
+        query.part(OrderFilter),
+        query.sort_params(),
+        query.limit,
+        query.page,
+    )
 
 
 @router.get("/orders/{order_id}")
@@ -60,8 +73,7 @@ async def get_trades(order_id: UUID, exchange: Exchange) -> list[TradeResponse]:
 
 @router.get("/supported-contracts")
 async def get_supported_contracts(
+    query: Annotated[ContractListQuery, Query()],
     exchange: Exchange,
-    limit: int = 10,
-    page: int = 1,
 ) -> list[ContractGetResponse]:
-    return await exchange.get_contracts(limit, page)
+    return await exchange.get_contracts(query.limit, query.page)
