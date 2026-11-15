@@ -5,10 +5,9 @@ from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, column
+from sqlalchemy import ColumnElement, Select, inspect
 
 from ctenex.core.db.base import AbstractBase
-from ctenex.core.db.utils import get_entity_fields
 
 # Filtering
 
@@ -62,12 +61,19 @@ class BaseFilterParams(BaseModel):
     ) -> Select:
         """`statement` narrowed to the rows of `model` matching every set field.
 
-        Raises `ValueError` for a timestamp bound on a column `model` lacks.
+        Raises `ValueError` for a field naming a column `model` lacks.
         """
-        columns = get_entity_fields(model)
         for key, value in self._get_filters().items():
-            statement = statement.where(_condition(key, value, columns))
+            statement = statement.where(_condition(key, value, model))
         return statement
+
+
+def model_column(model: type[AbstractBase], name: str) -> ColumnElement:
+    """The column of `model` called `name`; `ValueError` if it has none."""
+    columns = inspect(model).columns
+    if name not in columns:
+        raise ValueError(f"{model.__name__} has no column {name}")
+    return columns[name]
 
 
 # A `<name>_at_or_after` or `<name>_before` filter bounds the `<name>_at` column
@@ -77,18 +83,19 @@ _TIMESTAMP_BOUNDS = (
 )
 
 
-def _condition(key: str, value: FilterType, columns: list[str]) -> ColumnElement:
+def _condition(
+    key: str,
+    value: FilterType,
+    model: type[AbstractBase],
+) -> ColumnElement:
     """The condition filter `key` sets: a bound on a timestamp column for
     `<name>_at_or_after` (inclusive) and `<name>_before` (exclusive), and equality
     with the column of the same name otherwise."""
     for suffix, compare in _TIMESTAMP_BOUNDS:
         if key.endswith(suffix):
             name = key.removesuffix(suffix) + TIMESTAMP_FIELD_SUFFIX
-            if name not in columns:
-                # A filter class declaring a bound on a column the table lacks
-                raise ValueError(f"Invalid timestamp filter: {key}")
-            return compare(column(name), value)
-    return column(key) == value
+            return compare(model_column(model, name), value)
+    return model_column(model, key) == value
 
 
 # Sorting

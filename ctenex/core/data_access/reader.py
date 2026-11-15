@@ -1,9 +1,13 @@
 import uuid
 
 from loguru import logger
-from sqlalchemy import Select, column, select
+from sqlalchemy import Select, select
 
-from ctenex.core.data_access.filter_sort import BaseFilterParams, SortParams
+from ctenex.core.data_access.filter_sort import (
+    BaseFilterParams,
+    SortParams,
+    model_column,
+)
 from ctenex.core.data_access.interfaces import Entity, IRead
 from ctenex.core.db.async_session import AsyncSessionStream
 from ctenex.domain.exceptions import CoreException
@@ -28,7 +32,7 @@ class GenericReader(IRead[Entity]):
     ) -> Entity | None:
         logger.info("Getting one {} record by ID: {}", self.model.__name__, id)
 
-        statement = select(self.model).where(column("id") == id)
+        statement = select(self.model).where(model_column(self.model, "id") == id)
         statement = self._exclude_deleted(statement, include_deleted)
 
         async with self.db() as session:
@@ -84,10 +88,9 @@ class GenericReader(IRead[Entity]):
 
         # Apply sorting
         if sort:
+            by = model_column(self.model, sort.sort_by)
             statement = statement.order_by(
-                column(sort.sort_by).asc()
-                if sort.sort_order == "asc"
-                else column(sort.sort_by).desc(),
+                by.asc() if sort.sort_order == "asc" else by.desc(),
             )
 
         # Apply pagination

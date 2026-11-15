@@ -8,7 +8,6 @@ from ctenex.api.v1.schemas.order import (
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
-from ctenex.core.db.utils import get_entity_values
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.enums import OrderSide
@@ -111,10 +110,14 @@ class ExchangeService:
         else:
             filter = TradeFilterParams(sell_order_id=order_id)
         trades = await self.trades.get_many(filter=filter)
-        return [TradeResponse(**get_entity_values(trade)) for trade in trades]
+        return [
+            TradeResponse.model_validate(trade, from_attributes=True)
+            for trade in trades
+        ]
 
     async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
         contracts = await self.contracts.get_many(limit=limit, page=page)
         return [
-            ContractGetResponse(**get_entity_values(contract)) for contract in contracts
+            ContractGetResponse.model_validate(contract, from_attributes=True)
+            for contract in contracts
         ]
