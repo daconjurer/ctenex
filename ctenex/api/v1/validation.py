@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Protocol
 
-from ctenex.api.v1.schemas.order import LimitOrderRequest, OrderAddRequest
+from ctenex.domain.commands import PlaceLimitOrder, PlaceOrder
 from ctenex.domain.engine.models import MAX_AMOUNT
 from ctenex.domain.exceptions import CoreException
 
@@ -19,7 +19,7 @@ class ContractRules(Protocol):
     def contract_size(self) -> Decimal: ...
 
 
-def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> None:
+def validate_order(request: PlaceOrder, contract: ContractRules | None) -> None:
     """Validate an order against its contract (`None` means the contract is unknown)."""
     if contract is None:
         raise OrderValidationError(f"Unknown contract: {request.contract_id}")
@@ -38,7 +38,7 @@ def validate_order(request: OrderAddRequest, contract: ContractRules | None) -> 
         )
 
     # Only a limit order has a price; the schema refuses one on a market order
-    if isinstance(request, LimitOrderRequest):
+    if isinstance(request, PlaceLimitOrder):
         if request.price > MAX_AMOUNT:
             raise OrderValidationError(f"Price must be at most {MAX_AMOUNT}")
         if request.price <= 0:

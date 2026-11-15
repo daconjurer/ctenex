@@ -7,12 +7,12 @@ from ctenex.api.v1.dependencies import get_exchange, validated_order
 from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.api.v1.schemas.list_query import ListQuery, PageQuery, SortQuery
 from ctenex.api.v1.schemas.order import (
-    OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.api.v1.service import ExchangeService
+from ctenex.domain.commands import PlaceOrder
 from ctenex.domain.persistence.reader import (
     OrderFilter,
     OrderSortOptions,
@@ -37,10 +37,10 @@ Exchange = Annotated[ExchangeService, Depends(get_exchange)]
 
 @router.post("/orders")
 async def place_order(
-    body: Annotated[OrderAddRequest, Depends(validated_order)],
+    command: Annotated[PlaceOrder, Depends(validated_order)],
     exchange: Exchange,
 ) -> OrderAddResponse:
-    return await exchange.place_order(body)
+    return await exchange.place_order(command)
 
 
 @router.get("/orders")

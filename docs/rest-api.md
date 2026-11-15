@@ -111,4 +111,5 @@ The rules are checked in this order and the first failure is reported:
 999.99 is the largest amount the journal stores (prices and quantities have 5 digits, 2 of them decimals), so a larger one is rejected rather than matched.
 Rules 5 to 7 apply to limit orders only, since a market order has no price.
 The shape of the order is checked before these rules, also with `422` and the problem in `detail`: a limit order must carry a `price` and a market order must not.
+A field the order does not have, such as a misspelled one, is refused the same way rather than ignored.
 Query parameters and enum values that are malformed (for example an unknown `side`) are rejected by the API with `422` as well.

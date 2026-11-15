@@ -4,8 +4,9 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.encoders import jsonable_encoder
 from fastapi.testclient import TestClient
+from pydantic_core import to_jsonable_python
 
-from ctenex.api.v1.schemas.order import LimitOrderRequest, MarketOrderRequest
+from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder
 from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import (
     Commodity,
@@ -33,7 +34,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = LimitOrderRequest(
+        order_request = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -45,7 +46,7 @@ class TestOrdersController:
         # test
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request),
+            json=to_jsonable_python(order_request),
         )
 
         # validation
@@ -69,7 +70,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = LimitOrderRequest(
+        order_request = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
@@ -81,7 +82,7 @@ class TestOrdersController:
         # test
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request),
+            json=to_jsonable_python(order_request),
         )
 
         # validation
@@ -105,7 +106,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = MarketOrderRequest(
+        order_request = PlaceMarketOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -116,7 +117,7 @@ class TestOrdersController:
         # test
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request),
+            json=to_jsonable_python(order_request),
         )
 
         # validation
@@ -140,7 +141,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request = MarketOrderRequest(
+        order_request = PlaceMarketOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.SELL,
@@ -151,7 +152,7 @@ class TestOrdersController:
         # test
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request),
+            json=to_jsonable_python(order_request),
         )
 
         # validation
@@ -175,7 +176,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        buy_request = LimitOrderRequest(
+        buy_request = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -183,7 +184,7 @@ class TestOrdersController:
             price=Decimal("100.00"),
             quantity=Decimal("10.00"),
         )
-        sell_request = LimitOrderRequest(
+        sell_request = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b214"),
             side=OrderSide.SELL,
@@ -193,8 +194,8 @@ class TestOrdersController:
         )
 
         # test
-        client.post(url=self.url, json=jsonable_encoder(buy_request))
-        response = client.post(url=self.url, json=jsonable_encoder(sell_request))
+        client.post(url=self.url, json=to_jsonable_python(buy_request))
+        response = client.post(url=self.url, json=to_jsonable_python(sell_request))
 
         # validation
         payload = response.json()
@@ -213,7 +214,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        order_request_1 = LimitOrderRequest(
+        order_request_1 = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -221,7 +222,7 @@ class TestOrdersController:
             price=Decimal("100.00"),
             quantity=Decimal("10.00"),
         )
-        order_request_2 = LimitOrderRequest(
+        order_request_2 = PlaceLimitOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -229,7 +230,7 @@ class TestOrdersController:
             price=Decimal("101.00"),
             quantity=Decimal("10.00"),
         )
-        order_request_3 = MarketOrderRequest(
+        order_request_3 = PlaceMarketOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
             side=OrderSide.SELL,
@@ -243,18 +244,18 @@ class TestOrdersController:
         # therefore becoming the top of the book (best bid)
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request_1),
+            json=to_jsonable_python(order_request_1),
         )
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request_2),
+            json=to_jsonable_python(order_request_2),
         )
 
         # 1 market sell order, matched with the top of the book (best bid)
         # for 10 MW and with the second best bid for the remaining 2 MW
         response = client.post(
             url=self.url,
-            json=jsonable_encoder(order_request_3),
+            json=to_jsonable_python(order_request_3),
         )
 
         response = client.get(
@@ -306,7 +307,7 @@ class TestOrdersController:
         client: TestClient,
     ):
         # setup
-        market_order = MarketOrderRequest(
+        market_order = PlaceMarketOrder(
             contract_id=UK_BL_MAR_25,
             trader_id=UUID("391d8651-5ef8-4d17-9a0c-43c96c29b213"),
             side=OrderSide.BUY,
@@ -315,7 +316,7 @@ class TestOrdersController:
         )
 
         # test
-        posted = client.post(self.url, json=jsonable_encoder(market_order))
+        posted = client.post(self.url, json=to_jsonable_python(market_order))
         stored = client.get(f"{self.url}/{posted.json()['id']}")
 
         # validation
@@ -606,6 +607,7 @@ class TestOrderValidation:
             {"price": "100.005"},  # tick size is 0.01
             {"type": OrderType.MARKET},  # with the payload's price
             {"type": OrderType.MARKET, "price": None},
+            {"quantityy": "10"},  # a misspelled field is refused, not ignored
         ],
     )
     def test_invalid_order_is_rejected(

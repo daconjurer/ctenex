@@ -5,8 +5,8 @@ from uuid import uuid4
 import pytest
 from pydantic import TypeAdapter
 
-from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.validation import OrderValidationError, validate_order
+from ctenex.domain.commands import PlaceOrder
 from ctenex.domain.engine.models import MAX_AMOUNT, ContractId
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, build_contracts
@@ -21,7 +21,7 @@ class Rules:
 contract = Rules(tick_size=Decimal("0.05"), contract_size=Decimal(5))
 
 
-def make_request(**overrides) -> OrderAddRequest:
+def make_request(**overrides) -> PlaceOrder:
     fields = {
         "contract_id": UK_BL_MAR_25,
         "trader_id": uuid4(),
@@ -34,7 +34,7 @@ def make_request(**overrides) -> OrderAddRequest:
     # A price of None leaves the field out, as a market order must
     if fields["price"] is None:
         del fields["price"]
-    return TypeAdapter(OrderAddRequest).validate_python(fields)
+    return TypeAdapter(PlaceOrder).validate_python(fields)
 
 
 def test_valid_limit_order_passes():

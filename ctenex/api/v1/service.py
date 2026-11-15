@@ -1,14 +1,15 @@
+from dataclasses import asdict
 from uuid import UUID
 
 from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.api.v1.schemas.order import (
-    OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.utils import get_entity_values
+from ctenex.domain.commands import PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
@@ -45,10 +46,10 @@ class ExchangeService:
         self.trades = trades
         self.contracts = contracts
 
-    async def place_order(self, body: OrderAddRequest) -> OrderAddResponse:
-        placed, trades, _ = await self.dispatcher.submit(Order(**body.model_dump()))
+    async def place_order(self, command: PlaceOrder) -> OrderAddResponse:
+        placed, trades, _ = await self.dispatcher.submit(Order(**asdict(command)))
         return OrderAddResponse(
-            **body.model_dump(),
+            **asdict(command),
             id=placed.id,
             status=placed.status,
             remaining_quantity=placed.remaining_quantity,
