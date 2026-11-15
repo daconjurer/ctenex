@@ -103,12 +103,12 @@ The rules are checked in this order and the first failure is reported:
 1. The contract exists.
 2. The quantity is positive.
 3. The quantity is at most 999.99.
-4. The price, if one is sent, is at most 999.99.
-5. The quantity is a multiple of the contract's size.
-6. Limit orders carry a price.
-7. The price is positive.
-8. The price is a multiple of the contract's tick size.
+4. The quantity is a multiple of the contract's size.
+5. The price is at most 999.99.
+6. The price is positive.
+7. The price is a multiple of the contract's tick size.
 
 999.99 is the largest amount the journal stores (prices and quantities have 5 digits, 2 of them decimals), so a larger one is rejected rather than matched.
-Market orders skip rules 6 to 8; a price sent with a market order is ignored for matching but still stored, so rule 4 applies to it.
+Rules 5 to 7 apply to limit orders only, since a market order has no price.
+The shape of the order is checked before these rules, also with `422` and the problem in `detail`: a limit order must carry a `price` and a market order must not.
 Query parameters and enum values that are malformed (for example an unknown `side`) are rejected by the API with `422` as well.
