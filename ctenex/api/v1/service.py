@@ -13,7 +13,7 @@ from ctenex.domain.commands import PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
-from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
+from ctenex.domain.exceptions import CoreException
 from ctenex.domain.persistence.reader import (
     ContractReader,
     OrderFilter,
@@ -21,6 +21,12 @@ from ctenex.domain.persistence.reader import (
     TradeFilterParams,
     TradeReader,
 )
+
+
+class OrderNotCancellableError(CoreException): ...
+
+
+class OrderNotFoundError(CoreException): ...
 
 
 def _order_response(order: Order) -> OrderGetResponse:
