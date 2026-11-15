@@ -7,8 +7,8 @@ from ctenex.api.v1.schemas.order import (
     OrderGetResponse,
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
+from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.utils import get_entity_values
-from ctenex.core.utils.filter_sort import SortParams
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide

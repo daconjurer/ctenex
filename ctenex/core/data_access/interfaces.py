@@ -3,8 +3,8 @@ from typing import Protocol, TypeVar
 
 from pydantic import BaseModel
 
+from ctenex.core.data_access.filter_sort import BaseFilterParams, SortParams
 from ctenex.core.db.base import AbstractBase
-from ctenex.core.utils.filter_sort import BaseFilterParams, SortParams
 
 Entity = TypeVar("Entity", bound=AbstractBase)
 

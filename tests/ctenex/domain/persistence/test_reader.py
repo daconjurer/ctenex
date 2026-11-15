@@ -4,8 +4,8 @@ from uuid import uuid4
 
 import pytest
 
+from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.async_session import get_async_session
-from ctenex.core.utils.filter_sort import SortParams
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,

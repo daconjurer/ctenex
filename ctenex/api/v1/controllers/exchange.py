@@ -3,9 +3,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
-from ctenex.api.middlewares.filter_sort import ListQuery, PageQuery, SortQuery
 from ctenex.api.v1.dependencies import get_exchange, validated_order
 from ctenex.api.v1.schemas.contract import ContractGetResponse
+from ctenex.api.v1.schemas.list_query import ListQuery, PageQuery, SortQuery
 from ctenex.api.v1.schemas.order import (
     OrderAddRequest,
     OrderAddResponse,

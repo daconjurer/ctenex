@@ -8,9 +8,13 @@ from uuid import UUID
 from pydantic import field_validator
 from sqlalchemy import ColumnElement, select
 
+from ctenex.core.data_access.filter_sort import (
+    BaseFilterParams,
+    SortOptions,
+    SortParams,
+)
 from ctenex.core.data_access.reader import GenericReader
 from ctenex.core.db.utils import get_entity_values
-from ctenex.core.utils.filter_sort import BaseFilterParams, SortOptions, SortParams
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import (
     OpenOrderStatus,

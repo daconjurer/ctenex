@@ -41,9 +41,11 @@ class BaseFilterParams(BaseModel):
 
     @property
     def total_number_of_filters(self) -> int:
+        """How many fields are set, each one a condition."""
         return len(self._get_filters())
 
     def _get_filters(self) -> dict[str, FilterType]:
+        """The set fields by name, enums as their stored value."""
         # Enum filters are compared against the stored (string) value. Converted here
         # rather than with `use_enum_values`, which would hand every model inheriting
         # the filter (a list endpoint's query) strings where it declares enums.
@@ -58,6 +60,10 @@ class BaseFilterParams(BaseModel):
         statement: Select,
         model: type[AbstractBase],
     ) -> Select:
+        """`statement` narrowed to the rows of `model` matching every set field.
+
+        Raises `ValueError` for a timestamp bound on a column `model` lacks.
+        """
         columns = get_entity_fields(model)
         for key, value in self._get_filters().items():
             statement = statement.where(_condition(key, value, columns))
@@ -72,6 +78,9 @@ _TIMESTAMP_BOUNDS = (
 
 
 def _condition(key: str, value: FilterType, columns: list[str]) -> ColumnElement:
+    """The condition filter `key` sets: a bound on a timestamp column for
+    `<name>_at_or_after` (inclusive) and `<name>_before` (exclusive), and equality
+    with the column of the same name otherwise."""
     for suffix, compare in _TIMESTAMP_BOUNDS:
         if key.endswith(suffix):
             name = key.removesuffix(suffix) + TIMESTAMP_FIELD_SUFFIX

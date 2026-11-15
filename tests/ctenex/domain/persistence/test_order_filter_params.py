@@ -4,7 +4,7 @@ from datetime import datetime
 import pytest
 from sqlalchemy import select
 
-from ctenex.core.utils.filter_sort import BaseFilterParams
+from ctenex.core.data_access.filter_sort import BaseFilterParams
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,

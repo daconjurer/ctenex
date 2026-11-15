@@ -8,7 +8,7 @@ string, so only one model can refuse the parameters it does not know.
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from ctenex.core.utils.filter_sort import SortOptions, SortOrder, SortParams
+from ctenex.core.data_access.filter_sort import SortOptions, SortOrder, SortParams
 
 
 class ListQuery(BaseModel):
@@ -36,11 +36,14 @@ class SortQuery[S: SortOptions](BaseModel):
     )
 
     def sort_params(self) -> SortParams | None:
+        """The sorting the reader applies, or `None` to leave the rows unsorted."""
         if self.sort_by is None:
             return None
         return SortParams(sort_by=self.sort_by.value, sort_order=self.sort_order)
 
 
 class PageQuery(BaseModel):
+    """Which page of the results to return, and its size."""
+
     limit: int = Field(default=10, ge=1, le=100, description="The page size.")
     page: int = Field(default=1, ge=1, description="The page to return, from 1.")
