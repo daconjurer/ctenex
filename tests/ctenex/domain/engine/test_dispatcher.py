@@ -13,8 +13,8 @@ from ctenex.domain.engine.dispatcher import (
     utc_now,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
+from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive, PlaceOrderOutcome
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import place_limit
 
@@ -37,7 +37,7 @@ class TestDispatcher:
         # Setup
         active, peak, persisted = 0, 0, []
 
-        async def slow_persist(result: AddOrderResult):
+        async def slow_persist(result: PlaceOrderOutcome):
             nonlocal active, peak
             active += 1
             peak = max(peak, active)
@@ -59,7 +59,7 @@ class TestDispatcher:
         # Setup: persisting a UK order waits for the gate, persisting a DE order does not
         gate = asyncio.Event()
 
-        async def persist(result: AddOrderResult):
+        async def persist(result: PlaceOrderOutcome):
             if result.order.contract_id == UK_BL_MAR_25:
                 await gate.wait()
 
@@ -89,7 +89,7 @@ class TestDispatcher:
 
     async def test_a_halted_contract_leaves_the_others_running(self):
         # Setup
-        async def persist(result: AddOrderResult):
+        async def persist(result: PlaceOrderOutcome):
             if result.order.contract_id == UK_BL_MAR_25:
                 raise RuntimeError("db down")
 
@@ -113,7 +113,7 @@ class TestDispatcher:
 
     async def test_an_order_matches_the_book_as_persisted_by_the_previous_cycle(self):
         # Setup: two buys race for one resting sell while each cycle awaits its persist
-        async def slow_persist(_: AddOrderResult):
+        async def slow_persist(_: PlaceOrderOutcome):
             await asyncio.sleep(0.01)
 
         dispatcher = _dispatcher(slow_persist)
@@ -134,19 +134,24 @@ class TestDispatcher:
         ).order
 
         # Test
-        cancelled = await dispatcher.cancel(CancelOrder(order_id=sell.id))
+        outcome = await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
         # Validation
-        assert cancelled is not None
-        assert cancelled.status == ProcessedOrderStatus.CANCELLED
+        assert isinstance(outcome, CancelOrderOutcome)
+        assert outcome.order.status == ProcessedOrderStatus.CANCELLED
         assert dispatcher.engine.get_order(sell.id) is None
 
-    async def test_cancel_of_an_unknown_order_returns_none(self):
-        assert await _dispatcher().cancel(CancelOrder(order_id=uuid4())) is None
+    async def test_cancel_of_an_unknown_order_is_refused_as_not_live(self):
+        order_id = uuid4()
+        assert await _dispatcher().cancel(
+            CancelOrder(order_id=order_id),
+        ) == OrderNotLive(
+            order_id=order_id,
+        )
 
     async def test_a_failed_persist_halts_the_contract(self):
         # Setup
-        async def failing_persist(_: AddOrderResult):
+        async def failing_persist(_: PlaceOrderOutcome):
             raise RuntimeError("db down")
 
         dispatcher = _dispatcher(failing_persist)
@@ -186,8 +191,8 @@ class TestDispatcher:
         # Setup
         persisted = []
 
-        async def persist_cancel(order):
-            persisted.append(order.id)
+        async def persist_cancel(outcome: CancelOrderOutcome):
+            persisted.append(outcome.order.id)
 
         dispatcher = _dispatcher(persist_cancel=persist_cancel)
         sell = (

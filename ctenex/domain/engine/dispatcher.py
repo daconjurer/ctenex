@@ -10,10 +10,15 @@ from loguru import logger
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, Order
-from ctenex.domain.engine.result import AddOrderResult
+from ctenex.domain.outcomes import (
+    CancelOrderOutcome,
+    OrderNotLive,
+    PlaceOrderOutcome,
+    Result,
+)
 
-Persist = Callable[[AddOrderResult], Awaitable[None]]
-PersistCancel = Callable[[Order], Awaitable[None]]
+Persist = Callable[[PlaceOrderOutcome], Awaitable[None]]
+PersistCancel = Callable[[CancelOrderOutcome], Awaitable[None]]
 Clock = Callable[[], datetime]
 OrderIds = Callable[[], UUID]
 Owned = Callable[[ContractId], bool]
@@ -74,7 +79,7 @@ class Dispatcher:
         self._locks = {contract: asyncio.Lock() for contract in engine.order_books}
         self._halted: set[ContractId] = set()
 
-    async def submit(self, command: PlaceOrder) -> AddOrderResult:
+    async def submit(self, command: PlaceOrder) -> PlaceOrderOutcome:
         queued = perf_counter()
         contract = command.contract_id
         async with self._locks[contract]:
@@ -95,16 +100,20 @@ class Dispatcher:
             # pragma: no mutate end
             return result
 
-    async def cancel(self, command: CancelOrder) -> Order | None:
+    async def cancel(
+        self,
+        command: CancelOrder,
+    ) -> Result[CancelOrderOutcome, OrderNotLive]:
         order = self.engine.get_order(command.order_id)
         if order is None:
-            return None
+            return OrderNotLive(order_id=command.order_id)
         async with self._locks[order.contract_id]:
             self._refuse_if_halted(order.contract_id)
-            cancelled = self.engine.cancel_order(command)
-            if cancelled and self.persist_cancel:
-                await self._persisted(order.contract_id, self.persist_cancel(cancelled))
-            return cancelled
+            # Decided under the lock: the order may have filled while this waited
+            outcome = self.engine.cancel_order(command)
+            if isinstance(outcome, CancelOrderOutcome) and self.persist_cancel:
+                await self._persisted(order.contract_id, self.persist_cancel(outcome))
+            return outcome
 
     def continue_after(self, contract: ContractId, placed_at: datetime) -> None:
         """Stamp the contract's next order after `placed_at`, one already in its book."""

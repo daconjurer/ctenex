@@ -1,5 +1,8 @@
 import ast
+import importlib
 from pathlib import Path
+
+from ctenex.domain.outcomes import Outcome, Rejection
 
 ROOT = Path(__file__).parents[2]
 
@@ -46,8 +49,12 @@ def test_the_engine_does_not_import_persistence_sqlalchemy_or_the_api():
     assert _violations(files, ENGINE_FORBIDDEN) == []
 
 
-def test_the_commands_and_rules_do_not_import_the_api_or_the_database():
-    files = [ROOT / "ctenex/domain/commands.py", ROOT / "ctenex/domain/rules.py"]
+def test_the_commands_rules_and_outcomes_do_not_import_the_api_or_the_database():
+    files = [
+        ROOT / "ctenex/domain/commands.py",
+        ROOT / "ctenex/domain/rules.py",
+        ROOT / "ctenex/domain/outcomes.py",
+    ]
 
     assert _violations(files, (*ENGINE_FORBIDDEN, "fastapi")) == []
 
@@ -62,3 +69,17 @@ def test_only_persistence_the_migration_service_and_alembic_import_the_table_cla
     ]
 
     assert _violations(files, ("ctenex.domain.persistence.tables",)) == []
+
+
+def test_no_class_is_both_an_outcome_and_a_rejection():
+    # A command's result is told apart by its class, which needs the two disjoint
+    for path in (ROOT / "ctenex").rglob("*.py"):
+        importlib.import_module(".".join(path.relative_to(ROOT).with_suffix("").parts))
+
+    assert set(_subclasses(Outcome)) & set(_subclasses(Rejection)) == set()
+
+
+def _subclasses(cls: type) -> list[type]:
+    return [
+        sub for child in cls.__subclasses__() for sub in (child, *_subclasses(child))
+    ]

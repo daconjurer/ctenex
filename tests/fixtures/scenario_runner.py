@@ -23,6 +23,7 @@ from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import OrderSide, OrderType
+from ctenex.domain.outcomes import OrderNotLive
 from ctenex.seed import UK_BL_MAR_25
 
 CONTRACT = UK_BL_MAR_25
@@ -360,9 +361,10 @@ class _ScenarioRunner:
         }
 
     def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
-        cancelled = self.engine.cancel_order(CancelOrder(order_id=_uid(order)))
-        if cancelled is None:
+        outcome = self.engine.cancel_order(CancelOrder(order_id=_uid(order)))
+        if isinstance(outcome, OrderNotLive):
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
+        cancelled = outcome.order
         return f"cancel {order}", {
             "status": cancelled.status.value,
             "cancel_reason": _reason(cancelled),

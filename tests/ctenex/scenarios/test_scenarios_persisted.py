@@ -20,8 +20,8 @@ from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
-from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OpenOrderStatus
+from ctenex.domain.outcomes import PlaceOrderOutcome
 from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.seed import SEEDED_CONTRACTS
@@ -68,7 +68,7 @@ def test_scenario_through_postgres(path: Path):
         )
         returned: list[UUID] = []
 
-        def add_order(order: Order) -> AddOrderResult:
+        def add_order(order: Order) -> PlaceOrderOutcome:
             next_ids.append(order.id)
             result = runner.run(dispatcher.submit(_command(order)))
             returned.extend(t.id for t in result.trades)

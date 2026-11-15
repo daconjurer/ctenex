@@ -14,6 +14,7 @@ from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
+from ctenex.domain.outcomes import OrderNotLive
 from ctenex.domain.persistence.reader import (
     ContractReader,
     OrderFilter,
@@ -53,7 +54,8 @@ class ExchangeService:
         self.contracts = contracts
 
     async def place_order(self, command: PlaceOrder) -> OrderAddResponse:
-        placed, trades, _ = await self.dispatcher.submit(command)
+        outcome = await self.dispatcher.submit(command)
+        placed = outcome.order
         return OrderAddResponse(
             **asdict(command),
             id=placed.id,
@@ -62,13 +64,13 @@ class ExchangeService:
             cancel_reason=placed.cancel_reason,
             trades=[
                 TradeResponse.model_validate(trade, from_attributes=True)
-                for trade in trades
+                for trade in outcome.trades
             ],
         )
 
     async def cancel_order(self, command: CancelOrder) -> OrderGetResponse:
-        order = await self.dispatcher.cancel(command)
-        if order is None:
+        outcome = await self.dispatcher.cancel(command)
+        if isinstance(outcome, OrderNotLive):
             # Only live orders are in the book; Postgres tells unknown from finished
             stored = await self.orders.get_order(command.order_id)
             if stored is None:
@@ -76,7 +78,7 @@ class ExchangeService:
             raise OrderNotCancellableError(
                 f"Order {command.order_id} is {stored.status} and cannot be cancelled",
             )
-        return _order_response(order)
+        return _order_response(outcome.order)
 
     async def get_orders(
         self,

@@ -8,7 +8,7 @@ market order is refused rather than dropped.
 """
 
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Literal, final
 from uuid import UUID
 
 from pydantic import ConfigDict, Field
@@ -20,8 +20,15 @@ from ctenex.domain.enums import OrderSide, OrderType
 _COMMAND = ConfigDict(extra="forbid")
 
 
+class Command:
+    """An intent to change the exchange's state, which it may refuse."""
+
+    __slots__ = ()
+
+
+@final
 @dataclass(frozen=True, slots=True, kw_only=True, config=_COMMAND)
-class PlaceLimitOrder:
+class PlaceLimitOrder(Command):
     """Trade at `price` or better, and rest in the book for what cannot fill."""
 
     type: Literal[OrderType.LIMIT] = OrderType.LIMIT
@@ -32,8 +39,9 @@ class PlaceLimitOrder:
     price: Decimal
 
 
+@final
 @dataclass(frozen=True, slots=True, kw_only=True, config=_COMMAND)
-class PlaceMarketOrder:
+class PlaceMarketOrder(Command):
     """Trade at the prices of the orders met, and cancel what cannot fill."""
 
     type: Literal[OrderType.MARKET] = OrderType.MARKET
@@ -43,8 +51,9 @@ class PlaceMarketOrder:
     quantity: Decimal
 
 
+@final
 @dataclass(frozen=True, slots=True, kw_only=True, config=_COMMAND)
-class CancelOrder:
+class CancelOrder(Command):
     """Cancel what is left of a resting order."""
 
     order_id: UUID

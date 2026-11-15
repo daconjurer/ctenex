@@ -9,13 +9,18 @@ from loguru import logger
 from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
-from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
+)
+from ctenex.domain.outcomes import (
+    CancelOrderOutcome,
+    OrderNotLive,
+    PlaceOrderOutcome,
+    Result,
 )
 
 
@@ -66,7 +71,7 @@ class MatchingEngine:
         self.order_books.clear()
 
     @_single_thread
-    def add_order(self, order: Order) -> AddOrderResult:
+    def add_order(self, order: Order) -> PlaceOrderOutcome:
         """Add an order to the book and return the order plus any trades.
 
         The engine keeps no trade: they leave in the result, for the journal to store.
@@ -84,7 +89,7 @@ class MatchingEngine:
 
         self._settle_remainder(order, self_matched)
 
-        return AddOrderResult(order, trades, resting)
+        return PlaceOrderOutcome(order=order, trades=trades, resting=resting)
 
     def _settle_remainder(self, order: Order, self_matched: bool) -> None:
         """Decide what becomes of what matching left: nothing, a resting order or a cancel.
@@ -118,12 +123,15 @@ class MatchingEngine:
         return None
 
     @_single_thread
-    def cancel_order(self, command: CancelOrder) -> Order | None:
-        """Cancel a resting order. Returns `None` if it is not in any book."""
+    def cancel_order(
+        self,
+        command: CancelOrder,
+    ) -> Result[CancelOrderOutcome, OrderNotLive]:
+        """Cancel a resting order, or refuse: it is not in any book."""
         for book in self.order_books.values():
-            if command.order_id in book.orders_by_id:
-                return book.cancel_order(command.order_id)
-        return None
+            if (order := book.cancel_order(command.order_id)) is not None:
+                return CancelOrderOutcome(order=order)
+        return OrderNotLive(order_id=command.order_id)
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
         trades = []

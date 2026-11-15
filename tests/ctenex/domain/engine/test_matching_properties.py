@@ -28,6 +28,7 @@ from ctenex.domain.enums import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.domain.outcomes import CancelOrderOutcome
 from ctenex.seed import SEEDED_CONTRACTS
 
 TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common
@@ -84,7 +85,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         self.limit[order.id] = price
         self.sequence[order.id] = len(self.sequence)
 
-        _, trades, _ = self.engine.add_order(order)
+        trades = self.engine.add_order(order).trades
 
         self._check_trades(order, trades)
         self._check_remainder(order)
@@ -110,10 +111,10 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         order = data.draw(st.sampled_from(list(self.orders.values())))
         was_resting = order.id in self._book(order.contract_id).orders_by_id
 
-        cancelled = self.engine.cancel_order(CancelOrder(order_id=order.id))
+        outcome = self.engine.cancel_order(CancelOrder(order_id=order.id))
 
         # Only a resting order can be cancelled
-        assert (cancelled is not None) == was_resting
+        assert isinstance(outcome, CancelOrderOutcome) == was_resting
         assert order.id not in self._book(order.contract_id).orders_by_id
 
     # Operation postconditions
