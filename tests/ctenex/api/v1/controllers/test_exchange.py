@@ -802,6 +802,9 @@ class TestOrderLifecycle:
 
         # validation
         assert response.status_code == 409
+        assert response.json()["detail"] == (
+            f"Order {buy['id']} is filled and cannot be cancelled"
+        )
         assert client.get("/v1/trades", params={"order_id": buy["id"]}).json()
 
     # GET /trades

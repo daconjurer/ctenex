@@ -11,10 +11,8 @@ from sqlalchemy import ColumnElement, select
 from ctenex.core.data_access.filter_sort import (
     BaseFilterParams,
     SortOptions,
-    SortParams,
 )
 from ctenex.core.data_access.reader import GenericReader
-from ctenex.core.db.utils import get_entity_values
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import (
     OpenOrderStatus,
@@ -80,20 +78,6 @@ class OrderReader(GenericReader[OrderRow]):
     """Reads stored orders; writes go through the dispatcher."""
 
     model = OrderRow
-
-    async def get_orders(
-        self,
-        filter: OrderFilter,
-        limit: int,
-        page: int,
-        sort: SortParams | None,
-    ) -> list[Order]:
-        rows = await self.get_many(filter=filter, limit=limit, page=page, sort=sort)
-        return [Order(**get_entity_values(row)) for row in rows]
-
-    async def get_order(self, order_id: UUID) -> Order | None:
-        row = await self.get(order_id)
-        return Order(**get_entity_values(row)) if row else None
 
     async def stream_live_orders(self) -> AsyncIterator[Order]:
         """Every open and partially filled order, of every contract, in time priority.

@@ -11,7 +11,6 @@ from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.utils import get_entity_values
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.outcomes import OrderNotLive
@@ -30,7 +29,9 @@ class OrderNotCancellableError(CoreException): ...
 class OrderNotFoundError(CoreException): ...
 
 
-def _order_response(order: Order) -> OrderGetResponse:
+def _order_response(order: object) -> OrderGetResponse:
+    """The response for an order, from anything that has its fields: the engine's
+    order after a cancel, or its stored row for a read."""
     return OrderGetResponse.model_validate(order, from_attributes=True)
 
 
@@ -72,7 +73,7 @@ class ExchangeService:
         outcome = await self.dispatcher.cancel(command)
         if isinstance(outcome, OrderNotLive):
             # Only live orders are in the book; Postgres tells unknown from finished
-            stored = await self.orders.get_order(command.order_id)
+            stored = await self.orders.get(command.order_id)
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
@@ -87,25 +88,25 @@ class ExchangeService:
         limit: int,
         page: int,
     ) -> list[OrderGetResponse]:
-        orders = await self.orders.get_orders(
+        rows = await self.orders.get_many(
             filter=filter,
             page=page,
             limit=limit,
             sort=sort,
         )
-        return [_order_response(order) for order in orders]
+        return [_order_response(row) for row in rows]
 
     async def get_order(self, order_id: UUID) -> OrderGetResponse:
-        order = await self.orders.get_order(order_id)
-        if order is None:
+        row = await self.orders.get(order_id)
+        if row is None:
             raise OrderNotFoundError("Order not found")
-        return _order_response(order)
+        return _order_response(row)
 
     async def get_trades(self, order_id: UUID) -> list[TradeResponse]:
-        order = await self.orders.get_order(order_id)
-        if order is None:
+        row = await self.orders.get(order_id)
+        if row is None:
             raise OrderNotFoundError("Order not found")
-        if order.side == OrderSide.BUY:
+        if row.side == OrderSide.BUY:
             filter = TradeFilterParams(buy_order_id=order_id)
         else:
             filter = TradeFilterParams(sell_order_id=order_id)
