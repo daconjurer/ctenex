@@ -19,6 +19,7 @@ import yaml
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import OrderSide, OrderType
@@ -359,7 +360,7 @@ class _ScenarioRunner:
         }
 
     def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
-        cancelled = self.engine.cancel_order(_uid(order))
+        cancelled = self.engine.cancel_order(CancelOrder(order_id=_uid(order)))
         if cancelled is None:
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
         return f"cancel {order}", {

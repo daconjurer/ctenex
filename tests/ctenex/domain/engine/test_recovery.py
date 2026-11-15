@@ -14,7 +14,7 @@ from ctenex.domain.engine.recovery import (
 )
 from ctenex.domain.enums import OpenOrderStatus, OrderSide
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import limit_order
+from tests.fixtures.domain import limit_order, place_limit
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
 UK = UK_BL_MAR_25
@@ -91,7 +91,7 @@ class TestRebuild:
         await rebuild(dispatcher, _stream(older, newer))
 
         # Test
-        result = await dispatcher.submit(limit_order(uuid4(), OrderSide.SELL, "100"))
+        result = await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
 
         # Validation
         assert [(t.buy_order_id, t.quantity) for t in result.trades] == [
@@ -123,10 +123,10 @@ class TestRebuild:
         rebuilt = [_resting(OrderSide.BUY, "100", s) for s in (30, 60)]
         dispatcher = _dispatcher()
         await rebuild(dispatcher, _stream(*rebuilt))
-        new = limit_order(uuid4(), OrderSide.BUY, "100")
-
         # Test
-        await dispatcher.submit(new)
+        new = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
+        ).order
 
         # Validation
         assert new.placed_at > rebuilt[-1].placed_at

@@ -9,7 +9,7 @@ from ctenex.api.v1.schemas.order import (
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.utils import get_entity_values
-from ctenex.domain.commands import PlaceOrder
+from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
@@ -53,7 +53,7 @@ class ExchangeService:
         self.contracts = contracts
 
     async def place_order(self, command: PlaceOrder) -> OrderAddResponse:
-        placed, trades, _ = await self.dispatcher.submit(Order(**asdict(command)))
+        placed, trades, _ = await self.dispatcher.submit(command)
         return OrderAddResponse(
             **asdict(command),
             id=placed.id,
@@ -66,15 +66,15 @@ class ExchangeService:
             ],
         )
 
-    async def cancel_order(self, order_id: UUID) -> OrderGetResponse:
-        order = await self.dispatcher.cancel(order_id)
+    async def cancel_order(self, command: CancelOrder) -> OrderGetResponse:
+        order = await self.dispatcher.cancel(command)
         if order is None:
             # Only live orders are in the book; Postgres tells unknown from finished
-            stored = await self.orders.get_order(order_id)
+            stored = await self.orders.get_order(command.order_id)
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
-                f"Order {order_id} is {stored.status} and cannot be cancelled",
+                f"Order {command.order_id} is {stored.status} and cannot be cancelled",
             )
         return _order_response(order)
 

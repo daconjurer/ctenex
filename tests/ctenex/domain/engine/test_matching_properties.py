@@ -19,6 +19,7 @@ from hypothesis.stateful import (
 )
 from loguru import logger
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.enums import (
@@ -109,7 +110,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         order = data.draw(st.sampled_from(list(self.orders.values())))
         was_resting = order.id in self._book(order.contract_id).orders_by_id
 
-        cancelled = self.engine.cancel_order(order.id)
+        cancelled = self.engine.cancel_order(CancelOrder(order_id=order.id))
 
         # Only a resting order can be cancelled
         assert (cancelled is not None) == was_resting

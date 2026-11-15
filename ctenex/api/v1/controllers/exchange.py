@@ -12,7 +12,7 @@ from ctenex.api.v1.schemas.order import (
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.api.v1.service import ExchangeService
-from ctenex.domain.commands import PlaceOrder
+from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.persistence.reader import (
     OrderFilter,
     OrderSortOptions,
@@ -63,7 +63,7 @@ async def get_order(order_id: UUID, exchange: Exchange) -> OrderGetResponse:
 
 @router.delete("/orders/{order_id}")
 async def cancel_order(order_id: UUID, exchange: Exchange) -> OrderGetResponse:
-    return await exchange.cancel_order(order_id)
+    return await exchange.cancel_order(CancelOrder(order_id=order_id))
 
 
 @router.get("/trades")

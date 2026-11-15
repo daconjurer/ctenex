@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from ctenex.core.db.async_session import DatabaseManager, create_custom_engine
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import MAX_AMOUNT
@@ -18,7 +19,7 @@ from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
-from tests.fixtures.domain import limit_order, market_order
+from tests.fixtures.domain import limit_order, place_limit, place_market
 
 
 @pytest_asyncio.fixture
@@ -60,12 +61,14 @@ class TestPostgresPersistence:
     ):
         # Setup
         dispatcher = _dispatcher(sessions)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100", "10")
-        buy = limit_order(uuid4(), OrderSide.BUY, "100", "4")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100", "10"))
+        ).order
 
         # Test
-        await dispatcher.submit(buy)
+        buy = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100", "4"))
+        ).order
 
         # Validation
         orders = {o.id: o for o in await _rows(sessions, OrderRow)}
@@ -79,7 +82,7 @@ class TestPostgresPersistence:
     async def test_the_largest_amount_the_api_accepts_lands(self, sessions):
         # Setup
         dispatcher = _dispatcher(sessions)
-        largest = limit_order(uuid4(), OrderSide.SELL, str(MAX_AMOUNT), str(MAX_AMOUNT))
+        largest = place_limit(uuid4(), OrderSide.SELL, str(MAX_AMOUNT), str(MAX_AMOUNT))
 
         # Test
         await dispatcher.submit(largest)
@@ -95,9 +98,8 @@ class TestPostgresPersistence:
     ):
         # Setup: three sells; the buy fills two of them and part of the third
         dispatcher = _dispatcher(sessions)
-        sells = [limit_order(uuid4(), OrderSide.SELL, "100", "4") for _ in range(3)]
-        for sell in sells:
-            await dispatcher.submit(sell)
+        sell = place_limit(uuid4(), OrderSide.SELL, "100", "4")
+        sells = [(await dispatcher.submit(sell)).order for _ in range(3)]
         updates: list[str] = []
 
         @event.listens_for(pg.sync_engine, "before_cursor_execute")
@@ -106,7 +108,7 @@ class TestPostgresPersistence:
                 updates.append(statement)
 
         # Test
-        await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100", "10"))
+        await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100", "10"))
 
         # Validation
         rows = {o.id: o for o in await _rows(sessions, OrderRow)}
@@ -121,11 +123,10 @@ class TestPostgresPersistence:
     async def test_a_market_order_lands_without_a_price(self, sessions):
         # Setup
         dispatcher = _dispatcher(sessions)
-        await dispatcher.submit(limit_order(uuid4(), OrderSide.SELL, "100", "4"))
-        market = market_order(uuid4(), OrderSide.BUY, "10")
-
+        await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100", "4"))
         # Test: fills 4 of the 10 against the book, the rest cannot rest
-        await dispatcher.submit(market)
+        placed = await dispatcher.submit(place_market(uuid4(), OrderSide.BUY, "10"))
+        market = placed.order
 
         # Validation
         row = {o.id: o for o in await _rows(sessions, OrderRow)}[market.id]
@@ -138,11 +139,9 @@ class TestPostgresPersistence:
         # Setup
         dispatcher = _dispatcher(sessions)
         trader = uuid4()
-        await dispatcher.submit(limit_order(trader, OrderSide.SELL, "100"))
-        buy = limit_order(trader, OrderSide.BUY, "100")
-
+        await dispatcher.submit(place_limit(trader, OrderSide.SELL, "100"))
         # Test
-        await dispatcher.submit(buy)
+        buy = (await dispatcher.submit(place_limit(trader, OrderSide.BUY, "100"))).order
 
         # Validation
         row = {o.id: o for o in await _rows(sessions, OrderRow)}[buy.id]
@@ -152,11 +151,12 @@ class TestPostgresPersistence:
     async def test_a_cancel_lands(self, sessions):
         # Setup
         dispatcher = _dispatcher(sessions)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
 
         # Test
-        await dispatcher.cancel(sell.id)
+        await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
         # Validation
         (row,) = await _rows(sessions, OrderRow)
@@ -190,10 +190,10 @@ class TestPostgresPersistence:
 
         # Test
         with pytest.raises(IntegrityError):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
 
         # Validation
         assert await _rows(sessions, OrderRow) == []
         assert await _rows(sessions, TradeRow) == []
         with pytest.raises(ContractHaltedError):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))

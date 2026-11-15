@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import (
@@ -567,7 +568,7 @@ class TestOrderLifecycle:
         self.matching_engine.add_order(order)
 
         # Test
-        cancelled = self.matching_engine.cancel_order(order.id)
+        cancelled = self.matching_engine.cancel_order(CancelOrder(order_id=order.id))
 
         # Validation
         assert cancelled is order
@@ -576,7 +577,7 @@ class TestOrderLifecycle:
 
     def test_cancel_order_unknown_returns_none(self):
         # Test
-        cancelled = self.matching_engine.cancel_order(uuid4())
+        cancelled = self.matching_engine.cancel_order(CancelOrder(order_id=uuid4()))
 
         # Validation
         assert cancelled is None
@@ -585,7 +586,7 @@ class TestOrderLifecycle:
         # Setup
         buy = limit_order(uuid4(), OrderSide.BUY, "100")
         self.matching_engine.add_order(buy)
-        self.matching_engine.cancel_order(buy.id)
+        self.matching_engine.cancel_order(CancelOrder(order_id=buy.id))
 
         # Test
         sell = limit_order(uuid4(), OrderSide.SELL, "100")
@@ -602,7 +603,7 @@ class TestOrderLifecycle:
         self.matching_engine.add_order(limit_order(uuid4(), OrderSide.SELL, "100"))
 
         # Test
-        cancelled = self.matching_engine.cancel_order(buy.id)
+        cancelled = self.matching_engine.cancel_order(CancelOrder(order_id=buy.id))
 
         # Validation
         assert cancelled is None

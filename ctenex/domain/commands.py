@@ -43,6 +43,13 @@ class PlaceMarketOrder:
     quantity: Decimal
 
 
+@dataclass(frozen=True, slots=True, kw_only=True, config=_COMMAND)
+class CancelOrder:
+    """Cancel what is left of a resting order."""
+
+    order_id: UUID
+
+
 # Told apart by `type` when parsed
 PlaceOrder = Annotated[
     PlaceLimitOrder | PlaceMarketOrder,

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from loguru import logger
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
 from ctenex.domain.engine.result import AddOrderResult
@@ -117,11 +118,11 @@ class MatchingEngine:
         return None
 
     @_single_thread
-    def cancel_order(self, order_id: UUID) -> Order | None:
+    def cancel_order(self, command: CancelOrder) -> Order | None:
         """Cancel a resting order. Returns `None` if it is not in any book."""
         for book in self.order_books.values():
-            if order_id in book.orders_by_id:
-                return book.cancel_order(order_id)
+            if command.order_id in book.orders_by_id:
+                return book.cancel_order(command.order_id)
         return None
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
