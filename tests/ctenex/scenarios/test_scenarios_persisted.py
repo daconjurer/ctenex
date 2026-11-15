@@ -70,9 +70,9 @@ def test_scenario_through_postgres(path: Path):
 
         def add_order(order: Order) -> PlaceOrderOutcome:
             next_ids.append(order.id)
-            result = runner.run(dispatcher.submit(_command(order)))
-            returned.extend(t.id for t in result.trades)
-            return result
+            placed_order_outcome = runner.run(dispatcher.submit(_command(order)))
+            returned.extend(t.id for t in placed_order_outcome.trades)
+            return placed_order_outcome
 
         persisted = SimpleNamespace(
             add_order=add_order,

@@ -91,10 +91,12 @@ class TestRebuild:
         await rebuild(dispatcher, _stream(older, newer))
 
         # Test
-        result = await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        placed_order_outcome = await dispatcher.submit(
+            place_limit(uuid4(), OrderSide.SELL, "100"),
+        )
 
         # Validation
-        assert [(t.buy_order_id, t.quantity) for t in result.trades] == [
+        assert [(t.buy_order_id, t.quantity) for t in placed_order_outcome.trades] == [
             (older.id, Decimal(6)),
             (newer.id, Decimal(4)),
         ]

@@ -125,11 +125,14 @@ class TestPostgresPersistence:
         dispatcher = _dispatcher(sessions)
         await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100", "4"))
         # Test: fills 4 of the 10 against the book, the rest cannot rest
-        placed = await dispatcher.submit(place_market(uuid4(), OrderSide.BUY, "10"))
-        market = placed.order
+        placed_order_outcome = await dispatcher.submit(
+            place_market(uuid4(), OrderSide.BUY, "10"),
+        )
 
         # Validation
-        row = {o.id: o for o in await _rows(sessions, OrderRow)}[market.id]
+        row = {o.id: o for o in await _rows(sessions, OrderRow)}[
+            placed_order_outcome.order.id
+        ]
         assert row.price is None
         assert row.status == ProcessedOrderStatus.CANCELLED
         assert row.remaining_quantity == Decimal(6)

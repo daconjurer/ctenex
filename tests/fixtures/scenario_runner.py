@@ -329,7 +329,7 @@ class _ScenarioRunner:
         if order_id in self.names:
             raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
         self.names[order_id] = p.id
-        result = self.engine.add_order(
+        placed_order_outcome = self.engine.add_order(
             Order(
                 id=order_id,
                 contract_id=p.contract,
@@ -347,8 +347,8 @@ class _ScenarioRunner:
             f"{_num(p.quantity)}{price}"
         )
         return action, {
-            "status": result.order.status.value,
-            "cancel_reason": _reason(result.order),
+            "status": placed_order_outcome.order.status.value,
+            "cancel_reason": _reason(placed_order_outcome.order),
             "trades": [
                 _trade(
                     self.names[t.buy_order_id],
@@ -356,15 +356,17 @@ class _ScenarioRunner:
                     t.price,
                     t.quantity,
                 )
-                for t in result.trades
+                for t in placed_order_outcome.trades
             ],
         }
 
     def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
-        outcome = self.engine.cancel_order(CancelOrder(order_id=_uid(order)))
-        if isinstance(outcome, OrderNotLive):
+        cancel_order_result = self.engine.cancel_order(
+            CancelOrder(order_id=_uid(order)),
+        )
+        if isinstance(cancel_order_result, OrderNotLive):
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
-        cancelled = outcome.order
+        cancelled = cancel_order_result.order
         return f"cancel {order}", {
             "status": cancelled.status.value,
             "cancel_reason": _reason(cancelled),
