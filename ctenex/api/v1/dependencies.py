@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import Body, Request
 
 from ctenex.api.v1.service import ExchangeService
-from ctenex.api.v1.validation import validate_order
 from ctenex.domain.commands import PlaceOrder
+from ctenex.domain.rules import validate_order
 
 
 def validated_order(

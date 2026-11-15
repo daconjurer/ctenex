@@ -46,6 +46,12 @@ def test_the_engine_does_not_import_persistence_sqlalchemy_or_the_api():
     assert _violations(files, ENGINE_FORBIDDEN) == []
 
 
+def test_the_commands_and_rules_do_not_import_the_api_or_the_database():
+    files = [ROOT / "ctenex/domain/commands.py", ROOT / "ctenex/domain/rules.py"]
+
+    assert _violations(files, (*ENGINE_FORBIDDEN, "fastapi")) == []
+
+
 def test_only_persistence_the_migration_service_and_alembic_import_the_table_classes():
     allowed = tuple(str(ROOT / p) for p in TABLE_IMPORTERS)
     files = [

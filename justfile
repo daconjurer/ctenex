@@ -41,7 +41,7 @@ test-deep:
 # Always starts clean, because mutmut only rechecks mutants whose function changed (a
 # test added or removed since is ignored), and runs one mutant at a time, because
 # parallel runs share the test database and fail tests that the mutant did not break.
-mutate *paths="ctenex/domain ctenex/api/v1/validation.py":
+mutate *paths="ctenex/domain":
     #!/usr/bin/env bash
     set -euo pipefail
     # ctenex/domain/engine/recovery.py -> ctenex.domain.engine.recovery.*

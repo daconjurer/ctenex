@@ -138,7 +138,7 @@ class MatchingEngine:
 
             # For limit orders, check if the price is acceptable
             if buy_order.type == OrderType.LIMIT:
-                assert buy_order.price is not None  # api/v1/validation.py
+                assert buy_order.price is not None  # domain/rules.py
                 if best_ask_price > buy_order.price:
                     break
 
@@ -219,7 +219,7 @@ class MatchingEngine:
 
             # For limit orders, check if the price is acceptable
             if sell_order.type == OrderType.LIMIT:
-                assert sell_order.price is not None  # api/v1/validation.py
+                assert sell_order.price is not None  # domain/rules.py
                 if best_bid_price < sell_order.price:
                     break
 
