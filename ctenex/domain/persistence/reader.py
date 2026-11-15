@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from pydantic import field_validator
+from pydantic import ValidationInfo, field_validator
 from sqlalchemy import ColumnElement, select
 
 from ctenex.core.data_access.filter_sort import (
@@ -44,8 +44,8 @@ class OrderFilterParams(BaseFilterParams):
     placed_before: datetime | None = None
 
     @field_validator("placed_before")
-    def validate_placed_before(cls, v, values):
-        placed_at_or_after = values.data.get("placed_at_or_after")
+    def validate_placed_before(cls, v: datetime | None, info: ValidationInfo):
+        placed_at_or_after = info.data.get("placed_at_or_after")
 
         if placed_at_or_after and v and placed_at_or_after >= v:
             raise ValueError("Placed before must be after placed at or after")
@@ -95,9 +95,9 @@ class OrderReader(GenericReader[OrderRow]):
         )
         async with self.db() as session:
             result = await session.stream(statement)
-            async for batch in result.partitions():
+            async for batch in result.mappings().partitions():
                 for row in batch:
-                    yield Order(**row._mapping)
+                    yield Order(**row)
 
 
 class TradeReader(GenericReader[TradeRow]):

@@ -31,7 +31,7 @@ def _single_thread[**P, R](
 
     @wraps(method)
     def guarded(self: "MatchingEngine", *args: P.args, **kwargs: P.kwargs) -> R:
-        if threading.get_ident() != self._thread:
+        if threading.get_ident() != self.get_thread_id():
             raise RuntimeError(
                 "MatchingEngine is not thread-safe: call it from the thread that "
                 "started it (writes go through the Dispatcher, on the event loop)",
@@ -56,6 +56,9 @@ class MatchingEngine:
         # pragma: no mutate start
         self._thread = threading.get_ident()
         # pragma: no mutate end
+
+    def get_thread_id(self) -> int:
+        return self._thread
 
     def start(self, contracts: Iterable[ContractId]):
         """Start the matching engine with one order book per contract.
@@ -134,8 +137,8 @@ class MatchingEngine:
         return OrderNotLive(order_id=command.order_id)
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
-        trades = []
-        resting = []
+        trades: list[Trade] = []
+        resting: list[Order] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
@@ -213,8 +216,8 @@ class MatchingEngine:
         return Matched(trades, resting, self_match)
 
     def _match_sell_order(self, sell_order: Order) -> Matched:
-        trades = []
-        resting = []
+        trades: list[Trade] = []
+        resting: list[Order] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
