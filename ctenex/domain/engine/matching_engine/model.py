@@ -6,15 +6,21 @@ from uuid import UUID
 
 from loguru import logger
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.models import ContractId, Order, Trade
 from ctenex.domain.engine.order_book.model import OrderBook
-from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,
     OrderSide,
     OrderType,
     ProcessedOrderStatus,
+)
+from ctenex.domain.outcomes import (
+    CancelOrderOutcome,
+    OrderNotLive,
+    PlaceOrderOutcome,
+    Result,
 )
 
 
@@ -25,7 +31,7 @@ def _single_thread[**P, R](
 
     @wraps(method)
     def guarded(self: "MatchingEngine", *args: P.args, **kwargs: P.kwargs) -> R:
-        if threading.get_ident() != self._thread:
+        if threading.get_ident() != self.get_thread_id():
             raise RuntimeError(
                 "MatchingEngine is not thread-safe: call it from the thread that "
                 "started it (writes go through the Dispatcher, on the event loop)",
@@ -51,6 +57,9 @@ class MatchingEngine:
         self._thread = threading.get_ident()
         # pragma: no mutate end
 
+    def get_thread_id(self) -> int:
+        return self._thread
+
     def start(self, contracts: Iterable[ContractId]):
         """Start the matching engine with one order book per contract.
 
@@ -65,7 +74,7 @@ class MatchingEngine:
         self.order_books.clear()
 
     @_single_thread
-    def add_order(self, order: Order) -> AddOrderResult:
+    def add_order(self, order: Order) -> PlaceOrderOutcome:
         """Add an order to the book and return the order plus any trades.
 
         The engine keeps no trade: they leave in the result, for the journal to store.
@@ -83,7 +92,7 @@ class MatchingEngine:
 
         self._settle_remainder(order, self_matched)
 
-        return AddOrderResult(order, trades, resting)
+        return PlaceOrderOutcome(order=order, trades=trades, resting=resting)
 
     def _settle_remainder(self, order: Order, self_matched: bool) -> None:
         """Decide what becomes of what matching left: nothing, a resting order or a cancel.
@@ -117,16 +126,19 @@ class MatchingEngine:
         return None
 
     @_single_thread
-    def cancel_order(self, order_id: UUID) -> Order | None:
-        """Cancel a resting order. Returns `None` if it is not in any book."""
+    def cancel_order(
+        self,
+        command: CancelOrder,
+    ) -> Result[CancelOrderOutcome, OrderNotLive]:
+        """Cancel a resting order, or refuse: it is not in any book."""
         for book in self.order_books.values():
-            if order_id in book.orders_by_id:
-                return book.cancel_order(order_id)
-        return None
+            if (order := book.cancel_order(command.order_id)) is not None:
+                return CancelOrderOutcome(order=order)
+        return OrderNotLive(order_id=command.order_id)
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
-        trades = []
-        resting = []
+        trades: list[Trade] = []
+        resting: list[Order] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
@@ -138,7 +150,7 @@ class MatchingEngine:
 
             # For limit orders, check if the price is acceptable
             if buy_order.type == OrderType.LIMIT:
-                assert buy_order.price is not None  # api/v1/validation.py
+                assert buy_order.price is not None  # domain/rules.py
                 if best_ask_price > buy_order.price:
                     break
 
@@ -204,8 +216,8 @@ class MatchingEngine:
         return Matched(trades, resting, self_match)
 
     def _match_sell_order(self, sell_order: Order) -> Matched:
-        trades = []
-        resting = []
+        trades: list[Trade] = []
+        resting: list[Order] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
@@ -219,7 +231,7 @@ class MatchingEngine:
 
             # For limit orders, check if the price is acceptable
             if sell_order.type == OrderType.LIMIT:
-                assert sell_order.price is not None  # api/v1/validation.py
+                assert sell_order.price is not None  # domain/rules.py
                 if best_bid_price < sell_order.price:
                     break
 

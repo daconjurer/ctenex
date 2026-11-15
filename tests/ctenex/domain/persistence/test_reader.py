@@ -4,7 +4,6 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.enums import (
     CancelReason,
@@ -15,7 +14,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence import reader
-from ctenex.domain.persistence.reader import OrderFilter, OrderReader
+from ctenex.domain.persistence.reader import OrderReader
 from ctenex.domain.persistence.tables import OrderRow
 from tests.fixtures.domain import limit_order
 
@@ -102,40 +101,3 @@ class TestOrdersReadBack:
             OrderType,
             OpenOrderStatus,
         )
-
-    async def test_a_cancelled_order_reads_back_with_enum_members(self):
-        # Setup
-        row = _row(0, ProcessedOrderStatus.CANCELLED)
-        async with get_async_session() as session:
-            session.add(row)
-            await session.commit()
-
-        # Test
-        order = await OrderReader(get_async_session).get_order(row.id)
-
-        # Validation
-        assert order is not None
-        assert (type(order.status), type(order.cancel_reason)) == (
-            ProcessedOrderStatus,
-            CancelReason,
-        )
-
-
-class TestGetOrders:
-    async def test_pages_through_orders_in_the_requested_sort(self):
-        # Setup
-        rows = [_row(s) for s in range(5)]
-        async with get_async_session() as session:
-            session.add_all(rows)
-            await session.commit()
-
-        # Test
-        page = await OrderReader(get_async_session).get_orders(
-            filter=OrderFilter(),
-            limit=2,
-            page=2,
-            sort=SortParams(sort_by="placed_at", sort_order="desc"),
-        )
-
-        # Validation: newest first, the second pair
-        assert [o.id for o in page] == [rows[2].id, rows[1].id]

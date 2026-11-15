@@ -2,15 +2,15 @@ from typing import Annotated
 
 from fastapi import Body, Request
 
-from ctenex.api.v1.schemas.order import OrderAddRequest
 from ctenex.api.v1.service import ExchangeService
-from ctenex.api.v1.validation import validate_order
+from ctenex.domain.commands import PlaceOrder
+from ctenex.domain.rules import validate_order
 
 
 def validated_order(
     request: Request,
-    body: Annotated[OrderAddRequest, Body()],
-) -> OrderAddRequest:
+    body: Annotated[PlaceOrder, Body()],
+) -> PlaceOrder:
     """Reject orders that break the rules of their contract (a 422).
 
     The supported contracts are held in `app.state.contracts`, loaded at startup,

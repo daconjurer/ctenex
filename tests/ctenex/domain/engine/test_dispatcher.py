@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.dispatcher import (
     Clock,
     ContractHaltedError,
@@ -12,10 +13,10 @@ from ctenex.domain.engine.dispatcher import (
     utc_now,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.result import AddOrderResult
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
+from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive, PlaceOrderOutcome
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import limit_order
+from tests.fixtures.domain import place_limit
 
 
 def _dispatcher(
@@ -36,40 +37,45 @@ class TestDispatcher:
         # Setup
         active, peak, persisted = 0, 0, []
 
-        async def slow_persist(result: AddOrderResult):
+        async def slow_persist(placed_order_outcome: PlaceOrderOutcome):
             nonlocal active, peak
             active += 1
             peak = max(peak, active)
             await asyncio.sleep(0.01)
-            persisted.append(result.order.id)
+            persisted.append(placed_order_outcome.order.id)
             active -= 1
 
         dispatcher = _dispatcher(slow_persist)
-        orders = [limit_order(uuid4(), OrderSide.BUY, "100") for _ in range(5)]
+        commands = [place_limit(uuid4(), OrderSide.BUY, "100") for _ in range(5)]
 
         # Test
-        await asyncio.gather(*(dispatcher.submit(o) for o in orders))
+        placed_order_outcomes = await asyncio.gather(
+            *(dispatcher.submit(c) for c in commands),
+        )
 
         # Validation
         assert peak == 1
-        assert persisted == [o.id for o in orders]
+        assert persisted == [
+            placed_order_outcome.order.id
+            for placed_order_outcome in placed_order_outcomes
+        ]
 
     async def test_a_slow_cycle_on_one_contract_does_not_block_another(self):
         # Setup: persisting a UK order waits for the gate, persisting a DE order does not
         gate = asyncio.Event()
 
-        async def persist(result: AddOrderResult):
-            if result.order.contract_id == UK_BL_MAR_25:
+        async def persist(placed_order_outcome: PlaceOrderOutcome):
+            if placed_order_outcome.order.contract_id == UK_BL_MAR_25:
                 await gate.wait()
 
         dispatcher = _dispatcher(persist)
-        uk = limit_order(
+        uk = place_limit(
             uuid4(),
             OrderSide.BUY,
             "100",
             contract=UK_BL_MAR_25,
         )
-        de = limit_order(
+        de = place_limit(
             uuid4(),
             OrderSide.BUY,
             "100",
@@ -88,77 +94,88 @@ class TestDispatcher:
 
     async def test_a_halted_contract_leaves_the_others_running(self):
         # Setup
-        async def persist(result: AddOrderResult):
-            if result.order.contract_id == UK_BL_MAR_25:
+        async def persist(placed_order_outcome: PlaceOrderOutcome):
+            if placed_order_outcome.order.contract_id == UK_BL_MAR_25:
                 raise RuntimeError("db down")
 
         dispatcher = _dispatcher(persist)
         with pytest.raises(RuntimeError):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
 
         # Test
-        de = limit_order(
+        de = place_limit(
             uuid4(),
             OrderSide.BUY,
             "100",
             contract=DE_BL_MAR_25,
         )
-        placed = await dispatcher.submit(de)
+        placed_order_outcome = await dispatcher.submit(de)
 
         # Validation
-        assert placed.order.id == de.id
+        assert placed_order_outcome.order.contract_id == DE_BL_MAR_25
         with pytest.raises(ContractHaltedError):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
 
     async def test_an_order_matches_the_book_as_persisted_by_the_previous_cycle(self):
         # Setup: two buys race for one resting sell while each cycle awaits its persist
-        async def slow_persist(_: AddOrderResult):
+        async def slow_persist(_: PlaceOrderOutcome):
             await asyncio.sleep(0.01)
 
         dispatcher = _dispatcher(slow_persist)
-        await dispatcher.submit(limit_order(uuid4(), OrderSide.SELL, "100", "10"))
-        buys = [limit_order(uuid4(), OrderSide.BUY, "100", "10") for _ in range(2)]
+        await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100", "10"))
+        buys = [place_limit(uuid4(), OrderSide.BUY, "100", "10") for _ in range(2)]
 
         # Test
-        results = await asyncio.gather(*(dispatcher.submit(b) for b in buys))
+        placed_order_outcomes = await asyncio.gather(
+            *(dispatcher.submit(b) for b in buys),
+        )
 
         # Validation
-        assert [len(r.trades) for r in results] == [1, 0]
+        assert [
+            len(placed_order_outcome.trades)
+            for placed_order_outcome in placed_order_outcomes
+        ] == [1, 0]
 
     async def test_cancel_removes_a_resting_order(self):
         # Setup
         dispatcher = _dispatcher()
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
 
         # Test
-        cancelled = await dispatcher.cancel(sell.id)
+        cancel_order_result = await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
         # Validation
-        assert cancelled is not None
-        assert cancelled.status == ProcessedOrderStatus.CANCELLED
+        assert isinstance(cancel_order_result, CancelOrderOutcome)
+        assert cancel_order_result.order.status == ProcessedOrderStatus.CANCELLED
         assert dispatcher.engine.get_order(sell.id) is None
 
-    async def test_cancel_of_an_unknown_order_returns_none(self):
-        assert await _dispatcher().cancel(uuid4()) is None
+    async def test_cancel_of_an_unknown_order_is_refused_as_not_live(self):
+        order_id = uuid4()
+        assert await _dispatcher().cancel(
+            CancelOrder(order_id=order_id),
+        ) == OrderNotLive(
+            order_id=order_id,
+        )
 
     async def test_a_failed_persist_halts_the_contract(self):
         # Setup
-        async def failing_persist(_: AddOrderResult):
+        async def failing_persist(_: PlaceOrderOutcome):
             raise RuntimeError("db down")
 
         dispatcher = _dispatcher(failing_persist)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
 
         # Test
         with pytest.raises(RuntimeError):
-            await dispatcher.submit(sell)
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        [sell] = dispatcher.engine.get_orders(UK_BL_MAR_25)  # matched, not stored
 
         # Validation: the book changed and Postgres did not, so nothing more is accepted
         with pytest.raises(ContractHaltedError, match=UK_BL_MAR_25):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
         with pytest.raises(ContractHaltedError):
-            await dispatcher.cancel(sell.id)
+            await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
     async def test_a_contract_is_refused_once_its_ownership_is_lost(self):
         # Setup
@@ -166,32 +183,34 @@ class TestDispatcher:
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
         dispatcher = Dispatcher(engine, owned=lambda contract: contract not in lost)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
 
         # Test
         lost.add(UK_BL_MAR_25)
 
         # Validation: another process may be writing it now; the others still serve
         with pytest.raises(ContractHaltedError):
-            await dispatcher.cancel(sell.id)
+            await dispatcher.cancel(CancelOrder(order_id=sell.id))
         await dispatcher.submit(
-            limit_order(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
+            place_limit(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
         )
 
     async def test_cancel_is_persisted(self):
         # Setup
         persisted = []
 
-        async def persist_cancel(order):
-            persisted.append(order.id)
+        async def persist_cancel(cancel_order_result: CancelOrderOutcome):
+            persisted.append(cancel_order_result.order.id)
 
         dispatcher = _dispatcher(persist_cancel=persist_cancel)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
 
         # Test
-        await dispatcher.cancel(sell.id)
+        await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
         # Validation
         assert persisted == [sell.id]
@@ -202,34 +221,34 @@ class TestDispatcher:
             raise RuntimeError("db down")
 
         dispatcher = _dispatcher(persist_cancel=failing_persist_cancel)
-        sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        await dispatcher.submit(sell)
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
 
         # Test
         with pytest.raises(RuntimeError):
-            await dispatcher.cancel(sell.id)
+            await dispatcher.cancel(CancelOrder(order_id=sell.id))
 
         # Validation
         with pytest.raises(ContractHaltedError):
-            await dispatcher.submit(limit_order(uuid4(), OrderSide.BUY, "100"))
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
         await dispatcher.submit(
-            limit_order(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
+            place_limit(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
         )
 
     async def test_placed_at_follows_the_order_cycles_run_in(self):
-        # Setup: built in one order, submitted in the other
-        first_built = limit_order(uuid4(), OrderSide.BUY, "100")
-        second_built = limit_order(uuid4(), OrderSide.BUY, "100")
+        # Setup
         dispatcher = _dispatcher()
+        buy = place_limit(uuid4(), OrderSide.BUY, "100")
 
-        # Test
-        await dispatcher.submit(second_built)
-        await dispatcher.submit(first_built)
+        # Test: a command carries no time, the dispatcher stamps it in its cycle
+        first = (await dispatcher.submit(buy)).order
+        second = (await dispatcher.submit(buy)).order
 
         # Validation: recovery replays by placed_at, so it must match the queue
-        assert second_built.placed_at < first_built.placed_at
+        assert first.placed_at < second.placed_at
         queue = dispatcher.engine.get_orders(UK_BL_MAR_25)
-        assert [o.id for o in queue] == [second_built.id, first_built.id]
+        assert [o.id for o in queue] == [first.id, second.id]
 
     @pytest.mark.parametrize(
         "clock_readings",
@@ -243,14 +262,16 @@ class TestDispatcher:
         # Setup
         readings = iter(clock_readings)
         dispatcher = _dispatcher(clock=lambda: next(readings))
-        orders = [limit_order(uuid4(), OrderSide.BUY, "100") for _ in clock_readings]
+        buy = place_limit(uuid4(), OrderSide.BUY, "100")
 
         # Test
-        for order in orders:
-            await dispatcher.submit(order)
+        placed_order_outcomes = [await dispatcher.submit(buy) for _ in clock_readings]
 
         # Validation
-        stamps = [o.placed_at for o in orders]
+        stamps = [
+            placed_order_outcome.order.placed_at
+            for placed_order_outcome in placed_order_outcomes
+        ]
         assert all(a < b for a, b in pairwise(stamps))
         assert stamps[0] == NOW
 
@@ -258,20 +279,20 @@ class TestDispatcher:
         # Setup: a DE cycle far in the future does not push UK stamps forward
         readings = iter([NOW + timedelta(days=1), NOW])
         dispatcher = _dispatcher(clock=lambda: next(readings))
-        de = limit_order(
+        de = place_limit(
             uuid4(),
             OrderSide.BUY,
             "100",
             contract=DE_BL_MAR_25,
         )
-        uk = limit_order(uuid4(), OrderSide.BUY, "100")
+        uk = place_limit(uuid4(), OrderSide.BUY, "100")
 
         # Test
         await dispatcher.submit(de)
-        await dispatcher.submit(uk)
+        placed_order_outcome = await dispatcher.submit(uk)
 
         # Validation
-        assert uk.placed_at == NOW
+        assert placed_order_outcome.order.placed_at == NOW
 
     async def test_continuing_after_an_older_stamp_keeps_the_newer_one(self):
         # Setup: continuing never moves a contract's stamps back
@@ -280,8 +301,9 @@ class TestDispatcher:
 
         # Test
         dispatcher.continue_after(UK_BL_MAR_25, NOW + timedelta(seconds=1))
-        order = limit_order(uuid4(), OrderSide.BUY, "100")
-        await dispatcher.submit(order)
+        order = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
+        ).order
 
         # Validation
         assert order.placed_at > NOW + timedelta(seconds=2)

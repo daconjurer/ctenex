@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import (
@@ -13,6 +14,7 @@ from ctenex.domain.enums import (
     OrderType,
     ProcessedOrderStatus,
 )
+from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive
 from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import limit_order
 
@@ -56,10 +58,10 @@ class TestMatchingEngine:
         # Setup
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(limit_buy_order)
+        placed_order_outcome = self.matching_engine.add_order(limit_buy_order)
 
         # Validation
-        assert limit_buy_order.id == placed_order.id
+        assert limit_buy_order.id == placed_order_outcome.order.id
         assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert limit_buy_order.remaining_quantity == limit_buy_order.quantity
         assert limit_buy_order in self.matching_engine.get_orders(
@@ -75,10 +77,10 @@ class TestMatchingEngine:
         # Setup
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(limit_sell_order)
+        placed_order_outcome = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == placed_order.id
+        assert limit_sell_order.id == placed_order_outcome.order.id
         assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert limit_sell_order.remaining_quantity == limit_sell_order.quantity
         assert limit_sell_order in self.matching_engine.get_orders(
@@ -97,10 +99,10 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(limit_sell_order)
+        placed_order_outcome = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert limit_sell_order.id == placed_order.id
+        assert limit_sell_order.id == placed_order_outcome.order.id
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.remaining_quantity == 0
@@ -121,12 +123,12 @@ class TestMatchingEngine:
 
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        placed_order, _, _ = self.matching_engine.add_order(
+        placed_order_outcome = self.matching_engine.add_order(
             limit_sell_order,
         )  # Quantity: 5.0
 
         # Validation
-        assert limit_sell_order.id == placed_order.id
+        assert limit_sell_order.id == placed_order_outcome.order.id
         assert limit_buy_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.remaining_quantity == 5.0
@@ -148,12 +150,12 @@ class TestMatchingEngine:
 
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
-        placed_order, _, _ = self.matching_engine.add_order(
+        placed_order_outcome = self.matching_engine.add_order(
             second_limit_sell_order,
         )  # Quantity: 15.0
 
         # Validation
-        assert second_limit_sell_order.id == placed_order.id
+        assert second_limit_sell_order.id == placed_order_outcome.order.id
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
         assert second_limit_sell_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_buy_order.status == ProcessedOrderStatus.FILLED
@@ -184,10 +186,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(market_order)
+        placed_order_outcome = self.matching_engine.add_order(market_order)
 
         # Validation
-        assert market_order.id == placed_order.id
+        assert market_order.id == placed_order_outcome.order.id
         assert market_order.status == ProcessedOrderStatus.FILLED
         assert limit_sell_order.status == ProcessedOrderStatus.FILLED
 
@@ -213,10 +215,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(market_order)
+        placed_order_outcome = self.matching_engine.add_order(market_order)
 
         # Validation
-        assert market_order.id == placed_order.id
+        assert market_order.id == placed_order_outcome.order.id
         assert market_order.status == ProcessedOrderStatus.FILLED
         assert limit_buy_order.status == OpenOrderStatus.PARTIALLY_FILLED
         assert limit_buy_order.remaining_quantity == 5.0
@@ -259,10 +261,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(buy_order)
+        placed_order_outcome = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == placed_order.id
+        assert buy_order.id == placed_order_outcome.order.id
         assert sell1.status == ProcessedOrderStatus.FILLED
         assert sell2.status == OpenOrderStatus.PARTIALLY_FILLED
         assert buy_order.status == ProcessedOrderStatus.FILLED
@@ -306,10 +308,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(buy_order)
+        placed_order_outcome = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == placed_order.id
+        assert buy_order.id == placed_order_outcome.order.id
         assert sell1.status == ProcessedOrderStatus.FILLED
         assert sell2.status == OpenOrderStatus.PARTIALLY_FILLED
         assert buy_order.status == ProcessedOrderStatus.FILLED
@@ -324,11 +326,11 @@ class TestMatchingEngine:
         self.matching_engine.add_order(limit_buy_order)
 
         # Test
-        _, trades, _ = self.matching_engine.add_order(limit_sell_order)
+        placed_order_outcome = self.matching_engine.add_order(limit_sell_order)
 
         # Validation
-        assert len(trades) == 1
-        assert all(t.contract_id == UK_BL_MAR_25 for t in trades)
+        assert len(placed_order_outcome.trades) == 1
+        assert all(t.contract_id == UK_BL_MAR_25 for t in placed_order_outcome.trades)
 
     def test_limit_buy_order_respects_price_limit(self):
         """Test that a limit buy order does not match with asks above its limit price."""
@@ -358,10 +360,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(buy_order)
+        placed_order_outcome = self.matching_engine.add_order(buy_order)
 
         # Validation
-        assert buy_order.id == placed_order.id
+        assert buy_order.id == placed_order_outcome.order.id
         assert buy_order.status == OpenOrderStatus.OPEN
         assert sell_order.status == OpenOrderStatus.OPEN
         assert buy_order.remaining_quantity == 5.0
@@ -401,10 +403,10 @@ class TestMatchingEngine:
         )
 
         # Test
-        placed_order, _, _ = self.matching_engine.add_order(sell_order)
+        placed_order_outcome = self.matching_engine.add_order(sell_order)
 
         # Validation
-        assert sell_order.id == placed_order.id
+        assert sell_order.id == placed_order_outcome.order.id
         assert buy_order.status == OpenOrderStatus.OPEN
         assert sell_order.status == OpenOrderStatus.OPEN
         assert buy_order.remaining_quantity == 5.0
@@ -438,16 +440,16 @@ class TestSelfMatchPrevention:
 
         # Test
         incoming = limit_order(trader, side, "100")
-        _, trades, _ = self.matching_engine.add_order(incoming)
+        placed_order_outcome = self.matching_engine.add_order(incoming)
 
         # Validation
-        assert trades == []
+        assert placed_order_outcome.trades == []
         assert incoming.status == ProcessedOrderStatus.CANCELLED
         assert self.matching_engine.get_order(incoming.id) is None
         assert own.status == OpenOrderStatus.OPEN
         assert self.matching_engine.get_order(own.id) is own
 
-    def test_result_lists_the_resting_orders_the_cycle_changed(self):
+    def test_outcome_lists_the_resting_orders_the_cycle_changed(self):
         # Setup: a sell that will be filled and one that will be part-filled
         filled = limit_order(uuid4(), OrderSide.SELL, "100", "5")
         partial = limit_order(uuid4(), OrderSide.SELL, "101", "10")
@@ -457,10 +459,10 @@ class TestSelfMatchPrevention:
 
         # Test
         buy = limit_order(uuid4(), OrderSide.BUY, "101", "8")
-        result = self.matching_engine.add_order(buy)
+        placed_order_outcome = self.matching_engine.add_order(buy)
 
         # Validation
-        assert [o.id for o in result.resting] == [filled.id, partial.id]
+        assert [o.id for o in placed_order_outcome.resting] == [filled.id, partial.id]
 
     @pytest.mark.parametrize("side", [OrderSide.BUY, OrderSide.SELL])
     def test_fills_before_reaching_the_own_order_stand(self, side: OrderSide):
@@ -474,10 +476,10 @@ class TestSelfMatchPrevention:
 
         # Test
         incoming = limit_order(trader, side, "100", "5")
-        _, trades, _ = self.matching_engine.add_order(incoming)
+        placed_order_outcome = self.matching_engine.add_order(incoming)
 
         # Validation: the trade stands, only the remainder is cancelled
-        assert [t.quantity for t in trades] == [Decimal(3)]
+        assert [t.quantity for t in placed_order_outcome.trades] == [Decimal(3)]
         assert incoming.status == ProcessedOrderStatus.CANCELLED
         assert incoming.remaining_quantity == Decimal(2)
         assert self.matching_engine.get_order(incoming.id) is None
@@ -506,10 +508,10 @@ class TestSelfMatchPrevention:
 
         # Test
         incoming = limit_order(trader, side, next_price)
-        _, trades, _ = self.matching_engine.add_order(incoming)
+        placed_order_outcome = self.matching_engine.add_order(incoming)
 
         # Validation
-        assert trades == []
+        assert placed_order_outcome.trades == []
         assert incoming.status == ProcessedOrderStatus.CANCELLED
         assert other.status == OpenOrderStatus.OPEN
 
@@ -528,10 +530,10 @@ class TestSelfMatchPrevention:
             type=OrderType.MARKET,
             quantity=Decimal(5),
         )
-        _, trades, _ = self.matching_engine.add_order(market)
+        placed_order_outcome = self.matching_engine.add_order(market)
 
         # Validation
-        assert trades == []
+        assert placed_order_outcome.trades == []
         assert market.status == ProcessedOrderStatus.CANCELLED
 
 
@@ -567,32 +569,37 @@ class TestOrderLifecycle:
         self.matching_engine.add_order(order)
 
         # Test
-        cancelled = self.matching_engine.cancel_order(order.id)
+        cancel_order_result = self.matching_engine.cancel_order(
+            CancelOrder(order_id=order.id),
+        )
 
         # Validation
-        assert cancelled is order
+        assert cancel_order_result == CancelOrderOutcome(order=order)
         assert order.status == ProcessedOrderStatus.CANCELLED
         assert self.matching_engine.get_orders(UK_BL_MAR_25) == []
 
     def test_cancel_order_unknown_returns_none(self):
         # Test
-        cancelled = self.matching_engine.cancel_order(uuid4())
+        order_id = uuid4()
+        cancel_order_result = self.matching_engine.cancel_order(
+            CancelOrder(order_id=order_id),
+        )
 
         # Validation
-        assert cancelled is None
+        assert cancel_order_result == OrderNotLive(order_id=order_id)
 
     def test_cancelled_order_is_not_matched(self):
         # Setup
         buy = limit_order(uuid4(), OrderSide.BUY, "100")
         self.matching_engine.add_order(buy)
-        self.matching_engine.cancel_order(buy.id)
+        self.matching_engine.cancel_order(CancelOrder(order_id=buy.id))
 
         # Test
         sell = limit_order(uuid4(), OrderSide.SELL, "100")
-        _, trades, _ = self.matching_engine.add_order(sell)
+        placed_order_outcome = self.matching_engine.add_order(sell)
 
         # Validation
-        assert trades == []
+        assert placed_order_outcome.trades == []
         assert sell.status == OpenOrderStatus.OPEN
 
     def test_filled_order_cannot_be_cancelled(self):
@@ -602,10 +609,12 @@ class TestOrderLifecycle:
         self.matching_engine.add_order(limit_order(uuid4(), OrderSide.SELL, "100"))
 
         # Test
-        cancelled = self.matching_engine.cancel_order(buy.id)
+        cancel_order_result = self.matching_engine.cancel_order(
+            CancelOrder(order_id=buy.id),
+        )
 
         # Validation
-        assert cancelled is None
+        assert cancel_order_result == OrderNotLive(order_id=buy.id)
         assert buy.status == ProcessedOrderStatus.FILLED
 
     def test_trades_name_the_orders_that_traded(self):
@@ -617,9 +626,11 @@ class TestOrderLifecycle:
         self.matching_engine.add_order(other)
 
         # Test
-        _, trades, _ = self.matching_engine.add_order(sell)
+        placed_order_outcome = self.matching_engine.add_order(sell)
 
         # Validation
-        assert [(t.buy_order_id, t.sell_order_id) for t in trades] == [
+        assert [
+            (t.buy_order_id, t.sell_order_id) for t in placed_order_outcome.trades
+        ] == [
             (buy.id, sell.id),
         ]

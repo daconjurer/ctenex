@@ -1,18 +1,18 @@
+from dataclasses import asdict
 from uuid import UUID
 
 from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.api.v1.schemas.order import (
-    OrderAddRequest,
     OrderAddResponse,
     OrderGetResponse,
 )
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
-from ctenex.core.db.utils import get_entity_values
+from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import Order
 from ctenex.domain.enums import OrderSide
-from ctenex.domain.exceptions import OrderNotCancellableError, OrderNotFoundError
+from ctenex.domain.exceptions import CoreException
+from ctenex.domain.outcomes import OrderNotLive
 from ctenex.domain.persistence.reader import (
     ContractReader,
     OrderFilter,
@@ -22,7 +22,15 @@ from ctenex.domain.persistence.reader import (
 )
 
 
-def _order_response(order: Order) -> OrderGetResponse:
+class OrderNotCancellableError(CoreException): ...
+
+
+class OrderNotFoundError(CoreException): ...
+
+
+def _order_response(order: object) -> OrderGetResponse:
+    """The response for an order, from anything that has its fields: the engine's
+    order after a cancel, or its stored row for a read."""
     return OrderGetResponse.model_validate(order, from_attributes=True)
 
 
@@ -45,31 +53,32 @@ class ExchangeService:
         self.trades = trades
         self.contracts = contracts
 
-    async def place_order(self, body: OrderAddRequest) -> OrderAddResponse:
-        placed, trades, _ = await self.dispatcher.submit(Order(**body.model_dump()))
+    async def place_order(self, command: PlaceOrder) -> OrderAddResponse:
+        outcome = await self.dispatcher.submit(command)
+        placed = outcome.order
         return OrderAddResponse(
-            **body.model_dump(),
+            **asdict(command),
             id=placed.id,
             status=placed.status,
             remaining_quantity=placed.remaining_quantity,
             cancel_reason=placed.cancel_reason,
             trades=[
                 TradeResponse.model_validate(trade, from_attributes=True)
-                for trade in trades
+                for trade in outcome.trades
             ],
         )
 
-    async def cancel_order(self, order_id: UUID) -> OrderGetResponse:
-        order = await self.dispatcher.cancel(order_id)
-        if order is None:
+    async def cancel_order(self, command: CancelOrder) -> OrderGetResponse:
+        outcome = await self.dispatcher.cancel(command)
+        if isinstance(outcome, OrderNotLive):
             # Only live orders are in the book; Postgres tells unknown from finished
-            stored = await self.orders.get_order(order_id)
+            stored = await self.orders.get(command.order_id)
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
-                f"Order {order_id} is {stored.status} and cannot be cancelled",
+                f"Order {command.order_id} is {stored.status} and cannot be cancelled",
             )
-        return _order_response(order)
+        return _order_response(outcome.order)
 
     async def get_orders(
         self,
@@ -78,33 +87,37 @@ class ExchangeService:
         limit: int,
         page: int,
     ) -> list[OrderGetResponse]:
-        orders = await self.orders.get_orders(
+        rows = await self.orders.get_many(
             filter=filter,
             page=page,
             limit=limit,
             sort=sort,
         )
-        return [_order_response(order) for order in orders]
+        return [_order_response(row) for row in rows]
 
     async def get_order(self, order_id: UUID) -> OrderGetResponse:
-        order = await self.orders.get_order(order_id)
-        if order is None:
+        row = await self.orders.get(order_id)
+        if row is None:
             raise OrderNotFoundError("Order not found")
-        return _order_response(order)
+        return _order_response(row)
 
     async def get_trades(self, order_id: UUID) -> list[TradeResponse]:
-        order = await self.orders.get_order(order_id)
-        if order is None:
+        row = await self.orders.get(order_id)
+        if row is None:
             raise OrderNotFoundError("Order not found")
-        if order.side == OrderSide.BUY:
+        if row.side == OrderSide.BUY:
             filter = TradeFilterParams(buy_order_id=order_id)
         else:
             filter = TradeFilterParams(sell_order_id=order_id)
         trades = await self.trades.get_many(filter=filter)
-        return [TradeResponse(**get_entity_values(trade)) for trade in trades]
+        return [
+            TradeResponse.model_validate(trade, from_attributes=True)
+            for trade in trades
+        ]
 
     async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
         contracts = await self.contracts.get_many(limit=limit, page=page)
         return [
-            ContractGetResponse(**get_entity_values(contract)) for contract in contracts
+            ContractGetResponse.model_validate(contract, from_attributes=True)
+            for contract in contracts
         ]

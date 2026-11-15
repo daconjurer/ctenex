@@ -54,5 +54,17 @@ def test_timestamp_filter_without_its_column_raises():
     params = SettledFilter(settled_before=datetime(2025, 3, 1))
 
     # Test / Validation
-    with pytest.raises(ValueError, match="settled_before"):
+    with pytest.raises(ValueError, match="settled_at"):
+        params.apply_to_statement(select(OrderRow), OrderRow)
+
+
+def test_filter_without_its_column_raises():
+    # Setup: orders have no `venue` column
+    class VenueFilter(BaseFilterParams):
+        venue: str | None = None
+
+    params = VenueFilter(venue="EEX")
+
+    # Test / Validation
+    with pytest.raises(ValueError, match="venue"):
         params.apply_to_statement(select(OrderRow), OrderRow)

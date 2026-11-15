@@ -5,7 +5,7 @@ from sqlalchemy import bindparam, func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.domain.engine.models import ContractId, Order
-from ctenex.domain.engine.result import AddOrderResult
+from ctenex.domain.outcomes import CancelOrderOutcome, PlaceOrderOutcome
 from ctenex.domain.persistence.tables import OrderRow as OrderEntity
 from ctenex.domain.persistence.tables import TradeRow as TradeEntity
 
@@ -41,19 +41,19 @@ class PostgresPersistence:
     ):
         self._sessions = sessions
 
-    async def save(self, result: AddOrderResult) -> None:
-        async with self._sessions(result.order.contract_id).begin() as session:
+    async def save(self, outcome: PlaceOrderOutcome) -> None:
+        async with self._sessions(outcome.order.contract_id).begin() as session:
             # Postgres stamps created_at and updated_at
-            session.add(OrderEntity(**asdict(result.order)))
+            session.add(OrderEntity(**asdict(outcome.order)))
             # Trades reference the incoming order, so it goes in first
             await session.flush()
-            if result.resting:
-                await self._update(session, result.resting)
-            session.add_all(TradeEntity(**asdict(t)) for t in result.trades)
+            if outcome.resting:
+                await self._update(session, outcome.resting)
+            session.add_all(TradeEntity(**asdict(t)) for t in outcome.trades)
 
-    async def save_cancel(self, order: Order) -> None:
-        async with self._sessions(order.contract_id).begin() as session:
-            await self._update(session, [order])
+    async def save_cancel(self, outcome: CancelOrderOutcome) -> None:
+        async with self._sessions(outcome.order.contract_id).begin() as session:
+            await self._update(session, [outcome.order])
 
     @staticmethod
     async def _update(session: AsyncSession, orders: Sequence[Order]) -> None:

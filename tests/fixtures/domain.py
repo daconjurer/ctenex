@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.main import app
 from ctenex.core.db.async_session import create_custom_engine
+from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
 from ctenex.domain.persistence.tables import ContractRow, Country
@@ -21,6 +22,36 @@ from ctenex.seed import (
     build_units,
 )
 from ctenex.settings.application import get_app_settings
+
+
+def place_limit(
+    trader_id: UUID,
+    side: OrderSide,
+    price: str,
+    quantity: str = "10",
+    contract: ContractId = UK_BL_MAR_25,
+) -> PlaceLimitOrder:
+    return PlaceLimitOrder(
+        contract_id=contract,
+        trader_id=trader_id,
+        side=side,
+        price=Decimal(price),
+        quantity=Decimal(quantity),
+    )
+
+
+def place_market(
+    trader_id: UUID,
+    side: OrderSide,
+    quantity: str = "10",
+    contract: ContractId = UK_BL_MAR_25,
+) -> PlaceMarketOrder:
+    return PlaceMarketOrder(
+        contract_id=contract,
+        trader_id=trader_id,
+        side=side,
+        quantity=Decimal(quantity),
+    )
 
 
 def limit_order(
