@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.core.utils.filter_sort import SortOrder, SortParams
+from ctenex.core.data_access.filter_sort import SortOrder, SortParams
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.persistence.reader import OrderFilterParams
 from ctenex.domain.persistence.tables import OrderRow

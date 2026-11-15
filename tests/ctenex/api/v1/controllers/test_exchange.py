@@ -432,6 +432,103 @@ class TestOrdersController:
         if param == "side":
             assert len(orders) == 1
 
+    def _place_buys(self, client: TestClient, count: int) -> list[str]:
+        """Resting buys at falling prices, so none matches; their ids in placing order."""
+        ids = []
+        for i in range(count):
+            response = client.post(
+                self.url,
+                json={
+                    "contract_id": UK_BL_MAR_25,
+                    "trader_id": str(uuid4()),
+                    "side": OrderSide.BUY,
+                    "type": OrderType.LIMIT,
+                    "price": str(100 - i),
+                    "quantity": "10",
+                },
+            )
+            assert response.status_code == 200
+            ids.append(response.json()["id"])
+        return ids
+
+    @pytest.mark.parametrize(
+        "params, newest_first",
+        [
+            ({"sort_by": "placed_at", "sort_order": "desc"}, True),
+            ({"sort_by": "placed_at", "sort_order": "asc"}, False),
+            # The order defaults to ascending
+            ({"sort_by": "placed_at"}, False),
+        ],
+    )
+    def test_get_orders_sorted(
+        self,
+        client: TestClient,
+        params: dict,
+        newest_first: bool,
+    ):
+        # setup
+        placed = self._place_buys(client, 3)
+
+        # test
+        response = client.get(self.url, params=params)
+
+        # validation
+        assert response.status_code == 200
+        expected = placed[::-1] if newest_first else placed
+        assert [order["id"] for order in response.json()] == expected
+
+    def test_get_orders_between_placing_times(self, client: TestClient):
+        # setup
+        self._place_buys(client, 3)
+        placed = client.get(self.url, params={"sort_by": "placed_at"}).json()
+        first, second, third = (order["placed_at"] for order in placed)
+
+        # test
+        response = client.get(
+            self.url,
+            # The lower bound is inclusive and the upper one exclusive
+            params={"placed_at_or_after": second, "placed_before": third},
+        )
+
+        # validation
+        assert response.status_code == 200
+        assert [order["placed_at"] for order in response.json()] == [second]
+        assert first < second < third
+
+    def test_get_orders_pages(self, client: TestClient):
+        # setup
+        placed = self._place_buys(client, 3)
+        params = {"sort_by": "placed_at", "limit": 2}
+
+        # test
+        first = client.get(self.url, params={**params, "page": 1}).json()
+        second = client.get(self.url, params={**params, "page": 2}).json()
+
+        # validation
+        assert [order["id"] for order in first + second] == placed
+
+    @pytest.mark.parametrize(
+        "params",
+        [
+            {"sort_by": "price"},  # not a sort option of orders
+            {"sort_order": "sideways"},
+            {"sortby": "placed_at"},  # a typo is refused, not ignored
+            {"limit": 0},
+            {"limit": 101},
+            {"page": 0},
+            {
+                "placed_at_or_after": "2025-03-02T00:00:00Z",
+                "placed_before": "2025-03-01T00:00:00Z",
+            },
+        ],
+    )
+    def test_get_orders_refuses_a_bad_query(self, client: TestClient, params: dict):
+        # test
+        response = client.get(self.url, params=params)
+
+        # validation
+        assert response.status_code == 422
+
 
 class TestContractsController:
     def setup_method(self):
@@ -469,6 +566,16 @@ class TestContractsController:
 
         assert response.status_code == 200
         assert len(response.json()) == 0
+
+    async def test_get_supported_contracts_refuses_an_unknown_parameter(
+        self,
+        client: TestClient,
+    ):
+        # test: contracts take no filters
+        response = client.get(self.url, params={"contract_id": UK_BL_MAR_25})
+
+        # validation
+        assert response.status_code == 422
 
 
 class TestOrderValidation:

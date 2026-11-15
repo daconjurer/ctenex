@@ -3,9 +3,9 @@ import uuid
 from loguru import logger
 from sqlalchemy import Select, column, select
 
+from ctenex.core.data_access.filter_sort import BaseFilterParams, SortParams
 from ctenex.core.data_access.interfaces import Entity, IRead
 from ctenex.core.db.async_session import AsyncSessionStream
-from ctenex.core.utils.filter_sort import BaseFilterParams, SortParams
 from ctenex.domain.exceptions import CoreException
 
 
