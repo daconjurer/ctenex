@@ -201,10 +201,10 @@ class TestOrdersController:
 
         assert response.status_code == 200
         assert payload["status"] == ProcessedOrderStatus.FILLED
-        assert Decimal(payload["remaining_quantity"]) == Decimal("0")
+        assert Decimal(payload["remaining_quantity"]) == Decimal(0)
         assert len(payload["trades"]) == 1
-        assert Decimal(payload["trades"][0]["quantity"]) == Decimal("5")
-        assert Decimal(payload["trades"][0]["price"]) == Decimal("100")
+        assert Decimal(payload["trades"][0]["quantity"]) == Decimal(5)
+        assert Decimal(payload["trades"][0]["price"]) == Decimal(100)
 
     # GET /orders
 
@@ -715,7 +715,7 @@ class TestOrderLifecycle:
         assert len(trades) == 1
         assert trades[0]["buy_order_id"] == buy["id"]
         assert trades[0]["sell_order_id"] == sell["id"]
-        assert Decimal(trades[0]["quantity"]) == Decimal("10")
+        assert Decimal(trades[0]["quantity"]) == Decimal(10)
 
     # Self-trade prevention and failure handling, through the dispatcher
 

@@ -1,24 +1,25 @@
-from typing import Callable, Type, TypeAlias, get_args
+from collections.abc import Callable
+from typing import Annotated, get_args
 
 from fastapi import Query
 
 from ctenex.core.utils.filter_sort import SortOptions, SortOrder, SortParams
 
 
-def parse_sorting(options: Type[SortOptions]) -> Callable:
+def parse_sorting(options: type[SortOptions]) -> Callable:
     # FastAPI builds the OpenAPI enum from this Literal, which is only known at runtime
-    OptionsAlias: TypeAlias = options  # pyright: ignore[reportGeneralTypeIssues, reportInvalidTypeForm]
-
     async def _parse_sort(
-        sort_by: OptionsAlias | None = Query(
-            default=None,
-            examples=None,
-            description=f"A key to sort by. Options: {', '.join(options)}",
-        ),
-        sort_order: SortOrder | None = Query(
-            default=None,
-            description=f"Options: {', '.join(list(get_args(SortOrder)))}",
-        ),
+        sort_by: Annotated[
+            options | None,  # pyright: ignore[reportInvalidTypeForm]
+            Query(
+                examples=None,
+                description=f"A key to sort by. Options: {', '.join(options)}",
+            ),
+        ] = None,
+        sort_order: Annotated[
+            SortOrder | None,
+            Query(description=f"Options: {', '.join(get_args(SortOrder))}"),
+        ] = None,
     ):
         if sort_by and sort_order:
             return SortParams(

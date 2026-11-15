@@ -57,7 +57,7 @@ class TestRebuild:
         await rebuild(dispatcher, _stream(first, second, third))
 
         # Validation
-        queue = dispatcher.engine.order_books[UK].bid_queues[Decimal("100")]
+        queue = dispatcher.engine.order_books[UK].bid_queues[Decimal(100)]
         assert list(queue) == [first.id, second.id, third.id]
 
     async def test_orders_out_of_time_priority_fail_the_rebuild(self):
@@ -95,8 +95,8 @@ class TestRebuild:
 
         # Validation
         assert [(t.buy_order_id, t.quantity) for t in result.trades] == [
-            (older.id, Decimal("6")),
-            (newer.id, Decimal("4")),
+            (older.id, Decimal(6)),
+            (newer.id, Decimal(4)),
         ]
 
     @pytest.mark.parametrize("bid_price", ["100", "101"], ids=["locked", "crossed"])
@@ -130,5 +130,5 @@ class TestRebuild:
 
         # Validation
         assert new.placed_at > rebuilt[-1].placed_at
-        queue = dispatcher.engine.order_books[UK].bid_queues[Decimal("100")]
+        queue = dispatcher.engine.order_books[UK].bid_queues[Decimal(100)]
         assert next(reversed(queue)) == new.id

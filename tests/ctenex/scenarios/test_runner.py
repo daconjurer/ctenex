@@ -140,14 +140,20 @@ expect_book: {bids: [], asks: []}
         "text",
         [
             "name: x\nsteps: []\nbogus: 1",
-            "name: x\nsteps:\n  - place: {id: a, trader: t, side: sideways, type: limit,"
-            ' price: "1", quantity: "1"}',
+            (
+                "name: x\nsteps:\n  - place: {id: a, trader: t, side: sideways, type: limit,"
+                ' price: "1", quantity: "1"}'
+            ),
             "name: x\nsteps:\n  - cancel: nobody",
-            "name: x\nsteps:\n  - cancel: a\n    place: {id: a, trader: t, side: buy,"
-            ' type: limit, price: "1", quantity: "1"}',
-            "name: x\nsteps:\n"
-            '  - place: {id: a, trader: t, side: buy, type: limit, price: "1", quantity: "1"}\n'
-            '  - place: {id: a, trader: t, side: buy, type: limit, price: "1", quantity: "1"}',
+            (
+                "name: x\nsteps:\n  - cancel: a\n    place: {id: a, trader: t, side: buy,"
+                ' type: limit, price: "1", quantity: "1"}'
+            ),
+            (
+                "name: x\nsteps:\n"
+                '  - place: {id: a, trader: t, side: buy, type: limit, price: "1", quantity: "1"}\n'
+                '  - place: {id: a, trader: t, side: buy, type: limit, price: "1", quantity: "1"}'
+            ),
         ],
         ids=[
             "unknown-field",

@@ -112,14 +112,16 @@ class TestContractOwnership:
         other = ContractOwnership(other_pg)
 
         # Test: the database drops the owner's session, as a restart or failover would
-        async with ContractOwnership(pg).owning(CONTRACTS):
-            async with other_pg.connect() as conn:
-                await conn.execute(
-                    text(
-                        "SELECT pg_terminate_backend(pid) FROM pg_locks "
-                        "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
-                    ),
-                )
+        async with (
+            ContractOwnership(pg).owning(CONTRACTS),
+            other_pg.connect() as conn,
+        ):
+            await conn.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_locks "
+                    "WHERE locktype = 'advisory' AND pid <> pg_backend_pid()",
+                ),
+            )
 
         # Validation: the locks went with the session, and the exit did not raise
         await other.acquire(CONTRACTS)

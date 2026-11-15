@@ -1,5 +1,5 @@
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Iterable
 
 from loguru import logger
 from sqlalchemy import text

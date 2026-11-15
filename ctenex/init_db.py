@@ -2,10 +2,10 @@ import argparse
 import asyncio
 from pathlib import Path
 
+from alembic.config import Config
 from sqlalchemy import select
 
 from alembic import command
-from alembic.config import Config
 from ctenex.core.db.async_session import (
     DatabaseManager,
     create_custom_engine,

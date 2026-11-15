@@ -54,7 +54,6 @@ class TestMatchingEngine:
         """Test adding a limit buy order with no matching sells."""
 
         # Setup
-        ...
 
         # Test
         placed_order, _, _ = self.matching_engine.add_order(limit_buy_order)
@@ -74,7 +73,6 @@ class TestMatchingEngine:
         """Test adding a limit sell order with no matching buys."""
 
         # Setup
-        ...
 
         # Test
         placed_order, _, _ = self.matching_engine.add_order(limit_sell_order)
@@ -147,7 +145,6 @@ class TestMatchingEngine:
         """Test matching limit orders where one sell order is partially filled."""
 
         # Setup
-        ...
 
         # Test
         self.matching_engine.add_order(limit_buy_order)  # Quantity: 10.0
@@ -480,11 +477,11 @@ class TestSelfMatchPrevention:
         _, trades, _ = self.matching_engine.add_order(incoming)
 
         # Validation: the trade stands, only the remainder is cancelled
-        assert [t.quantity for t in trades] == [Decimal("3")]
+        assert [t.quantity for t in trades] == [Decimal(3)]
         assert incoming.status == ProcessedOrderStatus.CANCELLED
-        assert incoming.remaining_quantity == Decimal("2")
+        assert incoming.remaining_quantity == Decimal(2)
         assert self.matching_engine.get_order(incoming.id) is None
-        assert own.remaining_quantity == Decimal("5")
+        assert own.remaining_quantity == Decimal(5)
 
     @pytest.mark.parametrize(
         "side, best_price, next_price",
@@ -529,7 +526,7 @@ class TestSelfMatchPrevention:
             trader_id=trader,
             side=side,
             type=OrderType.MARKET,
-            quantity=Decimal("5"),
+            quantity=Decimal(5),
         )
         _, trades, _ = self.matching_engine.add_order(market)
 

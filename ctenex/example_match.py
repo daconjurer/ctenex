@@ -18,8 +18,8 @@ def example_match():
             trader_id=UUID("1e1590fd-f479-4bd4-ad03-56f2e265ec33"),
             side=OrderSide.BUY,
             type=OrderType.LIMIT,
-            price=Decimal("100"),
-            quantity=Decimal("100"),
+            price=Decimal(100),
+            quantity=Decimal(100),
         ),
     )
 
@@ -31,7 +31,7 @@ def example_match():
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
             price=Decimal("101.50"),
-            quantity=Decimal("100"),
+            quantity=Decimal(100),
         ),
     )
 
@@ -42,7 +42,7 @@ def example_match():
             trader_id=UUID("2f5ab7d8-7c60-4728-9410-1e5108382176"),
             side=OrderSide.BUY,
             type=OrderType.MARKET,
-            quantity=Decimal("100"),
+            quantity=Decimal(100),
         ),
     )
 
@@ -54,7 +54,7 @@ def example_match():
             side=OrderSide.SELL,
             type=OrderType.LIMIT,
             price=Decimal("99.50"),
-            quantity=Decimal("100"),
+            quantity=Decimal(100),
         ),
     )
 

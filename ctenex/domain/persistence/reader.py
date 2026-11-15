@@ -1,7 +1,8 @@
+from collections.abc import AsyncIterator
 from dataclasses import fields
 from datetime import datetime
 from decimal import Decimal
-from typing import Any, AsyncIterator
+from typing import Any
 from uuid import UUID
 
 from pydantic import field_validator

@@ -104,7 +104,7 @@ class TestGenericReader:
         await store_order()
 
         # Test
-        found = await orders_reader.get_by(OrderFilterParams(price=Decimal("999")))
+        found = await orders_reader.get_by(OrderFilterParams(price=Decimal(999)))
 
         # Validation
         assert found is None
@@ -113,7 +113,7 @@ class TestGenericReader:
         # Test / Validation
         with pytest.raises(CoreException):
             await orders_reader.get_by(
-                OrderFilterParams(price=Decimal("100"), contract_id="UK-BL-MAR-25"),
+                OrderFilterParams(price=Decimal(100), contract_id="UK-BL-MAR-25"),
             )
 
     @pytest.mark.parametrize(
@@ -143,9 +143,9 @@ class TestGenericReader:
         page_3 = await orders_reader.get_many(sort=sort, limit=2, page=3)
 
         # Validation
-        assert prices(page_1) == [Decimal("100"), Decimal("101")]
-        assert prices(page_2) == [Decimal("102"), Decimal("103")]
-        assert prices(page_3) == [Decimal("104")]
+        assert prices(page_1) == [Decimal(100), Decimal(101)]
+        assert prices(page_2) == [Decimal(102), Decimal(103)]
+        assert prices(page_3) == [Decimal(104)]
 
     async def test_get_many_treats_page_below_one_as_first_page(self):
         # Setup
@@ -156,7 +156,7 @@ class TestGenericReader:
         found = await orders_reader.get_many(sort=sort, limit=2, page=0)
 
         # Validation
-        assert prices(found) == [Decimal("100"), Decimal("101")]
+        assert prices(found) == [Decimal(100), Decimal(101)]
 
     async def test_get_many_applies_filter(self):
         # Setup
@@ -165,7 +165,7 @@ class TestGenericReader:
 
         # Test
         found = await orders_reader.get_many(
-            filter=OrderFilterParams(price=Decimal("100")),
+            filter=OrderFilterParams(price=Decimal(100)),
         )
 
         # Validation

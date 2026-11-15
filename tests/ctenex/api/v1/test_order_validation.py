@@ -18,7 +18,7 @@ class Rules:
     contract_size: Decimal
 
 
-contract = Rules(tick_size=Decimal("0.05"), contract_size=Decimal("5"))
+contract = Rules(tick_size=Decimal("0.05"), contract_size=Decimal(5))
 
 
 def make_request(**overrides) -> OrderAddRequest:
@@ -28,7 +28,7 @@ def make_request(**overrides) -> OrderAddRequest:
         "side": OrderSide.BUY,
         "type": OrderType.LIMIT,
         "price": Decimal("100.05"),
-        "quantity": Decimal("10"),
+        "quantity": Decimal(10),
         **overrides,
     }
     # A price of None leaves the field out, as a market order must
@@ -53,13 +53,13 @@ def test_a_price_below_one_passes():
 @pytest.mark.parametrize(
     "overrides, message",
     [
-        ({"quantity": Decimal("0")}, "Quantity must be positive"),
-        ({"quantity": Decimal("-5")}, "Quantity must be positive"),
+        ({"quantity": Decimal(0)}, "Quantity must be positive"),
+        ({"quantity": Decimal(-5)}, "Quantity must be positive"),
         (
-            {"quantity": Decimal("7")},
+            {"quantity": Decimal(7)},
             r"Quantity must be a multiple of the contract size \(5\)",
         ),
-        ({"price": Decimal("0")}, "Price must be positive"),
+        ({"price": Decimal(0)}, "Price must be positive"),
         ({"price": Decimal("-0.05")}, "Price must be positive"),
         (
             {"price": Decimal("100.03")},

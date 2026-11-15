@@ -26,7 +26,6 @@ class TestOrderBook:
         """Test adding a limit buy order to the book."""
 
         # Setup
-        ...
 
         # Test
         order_id = self.order_book.add_order(limit_buy_order)
@@ -34,8 +33,8 @@ class TestOrderBook:
         # Validation
         assert isinstance(order_id, UUID)
         assert self.order_book.orders_by_id[order_id] == limit_buy_order
-        assert limit_buy_order.id in self.order_book.bid_queues[Decimal("100")]
-        assert -Decimal("100") in self.order_book.bids
+        assert limit_buy_order.id in self.order_book.bid_queues[Decimal(100)]
+        assert -Decimal(100) in self.order_book.bids
 
     def test_add_limit_sell_order(
         self,
@@ -44,15 +43,14 @@ class TestOrderBook:
         """Test adding a limit sell order to the book."""
 
         # Setup
-        ...
 
         # Test
         order_id = self.order_book.add_order(limit_sell_order)
 
         # Validation
         assert isinstance(order_id, UUID)
-        assert limit_sell_order.id in self.order_book.ask_queues[Decimal("100")]
-        assert Decimal("100") in self.order_book.asks
+        assert limit_sell_order.id in self.order_book.ask_queues[Decimal(100)]
+        assert Decimal(100) in self.order_book.asks
 
     def test_add_market_order_raises_error(self):
         """Test the book refuses a market order, which never rests."""
@@ -109,8 +107,8 @@ class TestOrderBook:
             assert cancelled_order == limit_buy_order
             assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
         assert order_id not in self.order_book.orders_by_id
-        assert limit_buy_order.id not in self.order_book.bid_queues[Decimal("100")]
-        assert -Decimal("100") not in self.order_book.bids
+        assert limit_buy_order.id not in self.order_book.bid_queues[Decimal(100)]
+        assert -Decimal(100) not in self.order_book.bids
 
     def test_cancel_existing_sell_order(
         self,
@@ -129,14 +127,13 @@ class TestOrderBook:
             assert cancelled_order == limit_sell_order
             assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
         assert order_id not in self.order_book.orders_by_id
-        assert limit_sell_order.id not in self.order_book.ask_queues[Decimal("100")]
-        assert Decimal("100") not in self.order_book.asks
+        assert limit_sell_order.id not in self.order_book.ask_queues[Decimal(100)]
+        assert Decimal(100) not in self.order_book.asks
 
     def test_cancel_nonexistent_order(self):
         """Test cancelling an order that doesn't exist returns None."""
 
         # Setup
-        ...
 
         # Test
         result = self.order_book.cancel_order(uuid4())
@@ -174,7 +171,6 @@ class TestOrderBook:
         """Test get_orders returns all orders in the book."""
 
         # Setup
-        ...
 
         # Test
         self.order_book.add_order(limit_buy_order)
@@ -190,7 +186,6 @@ class TestOrderBook:
         """Test get_orders returns empty list for empty book."""
 
         # Setup
-        ...
 
         # Test and validation
         assert self.order_book.get_orders() == []
@@ -226,7 +221,7 @@ class TestOrderBook:
 
         # Validation
         # Higher price should be first in bids
-        assert self.order_book.bids[0] == Decimal("-101")
+        assert self.order_book.bids[0] == Decimal(-101)
 
     def test_price_time_priority_sell_orders(self):
         """Test sell orders are stored with price-time priority."""
@@ -259,4 +254,4 @@ class TestOrderBook:
 
         # Validation
         # Lower price should be first in asks
-        assert self.order_book.asks[0] == Decimal("100")
+        assert self.order_book.asks[0] == Decimal(100)

@@ -7,11 +7,12 @@ priority is deterministic. See docs/dev-tools.md.
 """
 
 import difflib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Callable, Required, Self, TypedDict, cast
+from typing import Required, Self, TypedDict, cast
 from uuid import NAMESPACE_OID, UUID, uuid5
 
 import yaml

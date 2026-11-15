@@ -1,5 +1,5 @@
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
-from typing import Callable, Sequence
 
 from sqlalchemy import bindparam, func, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
