@@ -1,10 +1,11 @@
+import operator
 from datetime import datetime
 from enum import Enum
 from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import Select, column
+from sqlalchemy import ColumnElement, Select, column
 
 from ctenex.core.db.base import AbstractBase
 from ctenex.core.db.utils import get_entity_fields
@@ -25,19 +26,16 @@ class BaseFilterParams(BaseModel):
     Base class for filter parameters (this is the parameters container to be
     used in the query).
 
-    When subclassing, define the filter parameters as fields.
-
-    Note: datetime filters are only supported for datetime fields.
-
-    When using datetime filters, the field name must end with `_or_after` and
-    the name of the actual column must end with `_at`.
-    The value must be a datetime object.
+    When subclassing, define the filter parameters as fields. A field matches the
+    column of the same name, except for timestamp bounds: `<name>_at_or_after` and
+    `<name>_before` bound the `<name>_at` column (inclusive and exclusive).
 
     Example for a model with a `placed_at` field:
     ```
     class OrderFilterParams(BaseFilterParams):
         contract_id: str | None = None
-        placed_at_between: datetime | None = None
+        placed_at_or_after: datetime | None = None
+        placed_before: datetime | None = None
     ```
     """
 
@@ -60,70 +58,28 @@ class BaseFilterParams(BaseModel):
         statement: Select,
         model: type[AbstractBase],
     ) -> Select:
-        filters = self._get_filters()
-
-        table_column_names = get_entity_fields(model)
-
-        # Get timestamp keys
-        timestamp_column_names = [
-            column_name
-            for column_name in table_column_names
-            if column_name.endswith(TIMESTAMP_FIELD_SUFFIX)
-        ]
-
-        timestamp_filters = {
-            key: value
-            for key, value in filters.items()
-            if key.endswith(
-                (TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX, TIMESTAMP_BEFORE_FILTER_SUFFIX),
-            )
-        }
-
-        # Check if any timestamp filter is valid (exists in table_column_names
-        timestamp_column_names_from_valid_filters = {}
-
-        for key in timestamp_filters:
-            if key.endswith(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX):
-                potentially_valid_timestamp_column_name = (
-                    (key.split(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX)[0])
-                    + TIMESTAMP_FIELD_SUFFIX
-                )
-                if potentially_valid_timestamp_column_name in timestamp_column_names:
-                    timestamp_column_names_from_valid_filters[key] = (
-                        potentially_valid_timestamp_column_name
-                    )
-            elif key.endswith(TIMESTAMP_BEFORE_FILTER_SUFFIX):
-                potentially_valid_timestamp_column_name = (
-                    (key.split(TIMESTAMP_BEFORE_FILTER_SUFFIX)[0])
-                    + TIMESTAMP_FIELD_SUFFIX
-                )
-                if potentially_valid_timestamp_column_name in timestamp_column_names:
-                    timestamp_column_names_from_valid_filters[key] = (
-                        potentially_valid_timestamp_column_name
-                    )
-
-        if len(timestamp_column_names_from_valid_filters) != len(timestamp_filters):
-            raise ValueError(f"Invalid timestamp filters: {timestamp_filters}")
-
-        # Apply filters
-        for key, value in filters.items():
-            if key.endswith(TIMESTAMP_BEFORE_FILTER_SUFFIX) and isinstance(
-                value,
-                datetime,
-            ):
-                statement = statement.where(
-                    column(timestamp_column_names_from_valid_filters[key]) < value,
-                )
-            elif key.endswith(TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX) and isinstance(
-                value,
-                datetime,
-            ):
-                statement = statement.where(
-                    column(timestamp_column_names_from_valid_filters[key]) >= value,
-                )
-            else:
-                statement = statement.where(column(key) == value)
+        columns = get_entity_fields(model)
+        for key, value in self._get_filters().items():
+            statement = statement.where(_condition(key, value, columns))
         return statement
+
+
+# A `<name>_at_or_after` or `<name>_before` filter bounds the `<name>_at` column
+_TIMESTAMP_BOUNDS = (
+    (TIMESTAMP_AT_OR_AFTER_FILTER_SUFFIX, operator.ge),
+    (TIMESTAMP_BEFORE_FILTER_SUFFIX, operator.lt),
+)
+
+
+def _condition(key: str, value: FilterType, columns: list[str]) -> ColumnElement:
+    for suffix, compare in _TIMESTAMP_BOUNDS:
+        if key.endswith(suffix):
+            name = key.removesuffix(suffix) + TIMESTAMP_FIELD_SUFFIX
+            if name not in columns:
+                # A filter class declaring a bound on a column the table lacks
+                raise ValueError(f"Invalid timestamp filter: {key}")
+            return compare(column(name), value)
+    return column(key) == value
 
 
 # Sorting

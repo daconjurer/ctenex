@@ -1,7 +1,10 @@
 import warnings
+from datetime import datetime
 
 import pytest
+from sqlalchemy import select
 
+from ctenex.core.utils.filter_sort import BaseFilterParams
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
@@ -9,6 +12,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.persistence.reader import OrderFilterParams
+from ctenex.domain.persistence.tables import OrderRow
 
 
 @pytest.mark.parametrize(
@@ -40,3 +44,15 @@ def test_enum_filters_accept_raw_strings():
 
     # Validation
     assert params._get_filters() == {"side": "buy"}
+
+
+def test_timestamp_filter_without_its_column_raises():
+    # Setup: orders have no `settled_at` column
+    class SettledFilter(BaseFilterParams):
+        settled_before: datetime | None = None
+
+    params = SettledFilter(settled_before=datetime(2025, 3, 1))
+
+    # Test / Validation
+    with pytest.raises(ValueError, match="settled_before"):
+        params.apply_to_statement(select(OrderRow), OrderRow)

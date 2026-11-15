@@ -477,6 +477,24 @@ class TestOrdersController:
         expected = placed[::-1] if newest_first else placed
         assert [order["id"] for order in response.json()] == expected
 
+    def test_get_orders_between_placing_times(self, client: TestClient):
+        # setup
+        self._place_buys(client, 3)
+        placed = client.get(self.url, params={"sort_by": "placed_at"}).json()
+        first, second, third = (order["placed_at"] for order in placed)
+
+        # test
+        response = client.get(
+            self.url,
+            # The lower bound is inclusive and the upper one exclusive
+            params={"placed_at_or_after": second, "placed_before": third},
+        )
+
+        # validation
+        assert response.status_code == 200
+        assert [order["placed_at"] for order in response.json()] == [second]
+        assert first < second < third
+
     def test_get_orders_pages(self, client: TestClient):
         # setup
         placed = self._place_buys(client, 3)
@@ -495,6 +513,13 @@ class TestOrdersController:
             {"sort_by": "price"},  # not a sort option of orders
             {"sort_order": "sideways"},
             {"sortby": "placed_at"},  # a typo is refused, not ignored
+            {"limit": 0},
+            {"limit": 101},
+            {"page": 0},
+            {
+                "placed_at_or_after": "2025-03-02T00:00:00Z",
+                "placed_before": "2025-03-01T00:00:00Z",
+            },
         ],
     )
     def test_get_orders_refuses_a_bad_query(self, client: TestClient, params: dict):
