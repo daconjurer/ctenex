@@ -3,7 +3,7 @@
 # Builds for the host's platform (or `--platform`), so arm64 hosts run natively.
 # Pinned by digest, which Dependabot refreshes; it cannot read an image through a
 # build argument, so the version is written out.
-FROM python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54 as python-base
+FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b as python-base
 
 FROM ghcr.io/astral-sh/uv:0.13.7 as uv
 
