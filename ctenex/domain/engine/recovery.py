@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterable
 
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import ContractId, Order
+from ctenex.domain.engine.models import ContractId, LimitOrder
 from ctenex.domain.engine.order_book.model import OrderBook
 
 
@@ -12,7 +12,7 @@ class CrossedBookError(Exception):
     trader's opposite order, so a crossed book in Postgres means corrupt data.
     """
 
-    def __init__(self, contract: ContractId, bid: Order, ask: Order):
+    def __init__(self, contract: ContractId, bid: LimitOrder, ask: LimitOrder):
         super().__init__(
             f"contract {contract} rebuilt crossed: bid {bid.id} at {bid.price} "
             f">= ask {ask.id} at {ask.price}",
@@ -22,7 +22,7 @@ class CrossedBookError(Exception):
 class UnorderedRebuildError(Exception):
     """The live orders did not arrive in time priority, so the queues would be wrong."""
 
-    def __init__(self, order: Order, previous: Order):
+    def __init__(self, order: LimitOrder, previous: LimitOrder):
         super().__init__(
             f"contract {order.contract_id}: order {order.id} placed at "
             f"{order.placed_at} arrived after order {previous.id} placed at "
@@ -30,7 +30,10 @@ class UnorderedRebuildError(Exception):
         )
 
 
-async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
+async def rebuild(
+    dispatcher: Dispatcher,
+    orders: AsyncIterable[LimitOrder],
+) -> None:
     """Load the live orders from Postgres into the books, without matching.
 
     Matching them again would trade resting quantity that already traded. The orders
@@ -40,7 +43,7 @@ async def rebuild(dispatcher: Dispatcher, orders: AsyncIterable[Order]) -> None:
     the rebuilt ones whatever the wall clock says.
     """
     books = dispatcher.engine.order_books
-    previous: dict[ContractId, Order] = {}
+    previous: dict[ContractId, LimitOrder] = {}
     async for order in orders:
         last = previous.get(order.contract_id)
         # Stamps are unique per contract since the dispatcher took them over; the id

@@ -4,15 +4,13 @@ from uuid import UUID
 
 from sortedcontainers import SortedSet
 
-from ctenex.domain.engine.models import ContractId, Order
-from ctenex.domain.enums import (
-    CancelReason,
-    OrderSide,
-    ProcessedOrderStatus,
-)
+from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.enums import OrderSide
 
 
 class OrderBook:
+    """The resting orders of one contract, by price and time: only limit orders rest."""
+
     def __init__(self, contract_id: ContractId):
         self.contract_id = contract_id
 
@@ -25,26 +23,25 @@ class OrderBook:
 
         # Time-based queues at each price level, by order id: fills take the head and
         # cancels take any order, both in constant time
-        self.bid_queues: defaultdict[Decimal, OrderedDict[UUID, Order]] = defaultdict(
-            OrderedDict,
+        self.bid_queues: defaultdict[Decimal, OrderedDict[UUID, LimitOrder]] = (
+            defaultdict(
+                OrderedDict,
+            )
         )
-        self.ask_queues: defaultdict[Decimal, OrderedDict[UUID, Order]] = defaultdict(
-            OrderedDict,
+        self.ask_queues: defaultdict[Decimal, OrderedDict[UUID, LimitOrder]] = (
+            defaultdict(
+                OrderedDict,
+            )
         )
 
         # Fast lookup for orders by ID
-        self.orders_by_id: dict[UUID, Order] = {}
+        self.orders_by_id: dict[UUID, LimitOrder] = {}
 
-    def get_orders(self) -> list[Order]:
+    def get_orders(self) -> list[LimitOrder]:
         return list(self.orders_by_id.values())
 
-    def add_order(self, order: Order) -> UUID:
+    def add_order(self, order: LimitOrder) -> UUID:
         """Add an order to the appropriate side of the book."""
-
-        if order.price is None:
-            # pragma: no mutate start
-            raise ValueError("Order must have a price")
-            # pragma: no mutate end
 
         self.orders_by_id[order.id] = order
 
@@ -57,17 +54,12 @@ class OrderBook:
 
         return order.id
 
-    def cancel_order(self, order_id: UUID) -> Order | None:
-        """Cancel an order and remove it from the book."""
+    def remove_order(self, order_id: UUID) -> LimitOrder | None:
+        """Take an order off the book, or `None` if it is not resting here."""
         if order_id not in self.orders_by_id:
             return None
 
         order = self.orders_by_id[order_id]
-
-        if order.price is None:
-            # pragma: no mutate start
-            raise ValueError("Order cannot be cancelled as it has no price")
-            # pragma: no mutate end
 
         # Remove from price queue
         if order.side == OrderSide.BUY:
@@ -83,7 +75,4 @@ class OrderBook:
 
         # Remove from ID lookup
         del self.orders_by_id[order_id]
-
-        order.status = ProcessedOrderStatus.CANCELLED
-        order.cancel_reason = CancelReason.USER
         return order

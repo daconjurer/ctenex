@@ -52,7 +52,7 @@ def test_the_engine_does_not_import_persistence_sqlalchemy_or_the_api():
 def test_the_commands_rules_and_outcomes_do_not_import_the_api_or_the_database():
     files = [
         ROOT / "ctenex/domain/commands.py",
-        ROOT / "ctenex/domain/rules.py",
+        *(ROOT / "ctenex/domain/rules").rglob("*.py"),
         ROOT / "ctenex/domain/outcomes.py",
     ]
 

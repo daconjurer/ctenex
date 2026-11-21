@@ -19,7 +19,12 @@ import yaml
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
-from ctenex.domain.commands import CancelOrder
+from ctenex.domain.commands import (
+    CancelOrder,
+    PlaceLimitOrder,
+    PlaceMarketOrder,
+    PlaceOrder,
+)
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, Order
 from ctenex.domain.enums import OrderSide, OrderType
@@ -50,6 +55,26 @@ class Place(_Strict):
     type: OrderType = OrderType.LIMIT
     price: Decimal | None = None
     quantity: Decimal
+
+    @model_validator(mode="after")
+    def only_a_limit_order_has_a_price(self) -> Self:
+        if (self.type == OrderType.LIMIT) != (self.price is not None):
+            raise ValueError(
+                "a limit order needs a `price`, and a market order has none",
+            )
+        return self
+
+    def command(self) -> PlaceOrder:
+        """The place command this step sends."""
+        fields = {
+            "contract_id": self.contract,
+            "trader_id": _uid(self.trader),
+            "side": self.side,
+            "quantity": self.quantity,
+        }
+        if self.price is None:
+            return PlaceMarketOrder(**fields)
+        return PlaceLimitOrder(**fields, price=self.price)
 
 
 class ExpectedTrade(_Strict):
@@ -329,17 +354,10 @@ class _ScenarioRunner:
         if order_id in self.names:
             raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
         self.names[order_id] = p.id
-        placed_order_outcome = self.engine.add_order(
-            Order(
-                id=order_id,
-                contract_id=p.contract,
-                trader_id=_uid(p.trader),
-                side=p.side,
-                type=p.type,
-                price=p.price,
-                quantity=p.quantity,
-                placed_at=START + timedelta(milliseconds=no),
-            ),
+        placed_order_outcome = self.engine.place_order(
+            p.command(),
+            order_id=order_id,
+            placed_at=START + timedelta(milliseconds=no),
         )
         price = f" @ {_num(p.price)}" if p.price is not None else ""
         action = (

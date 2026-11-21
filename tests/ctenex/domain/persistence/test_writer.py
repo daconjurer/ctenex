@@ -19,7 +19,7 @@ from ctenex.domain.persistence.tables import OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
-from tests.fixtures.domain import limit_order, place_limit, place_market
+from tests.fixtures.domain import limit_order, place, place_limit, place_market
 
 
 @pytest_asyncio.fixture
@@ -189,7 +189,7 @@ class TestPostgresPersistence:
         # Setup: the resting sell never reached Postgres, so the trade's foreign key fails
         # after the incoming order's insert and the resting update were already issued
         dispatcher = _dispatcher(sessions)
-        dispatcher.engine.add_order(limit_order(uuid4(), OrderSide.SELL, "100"))
+        place(dispatcher.engine, place_limit(uuid4(), OrderSide.SELL, "100"))
 
         # Test
         with pytest.raises(IntegrityError):

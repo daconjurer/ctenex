@@ -1,21 +1,23 @@
 import threading
 from collections.abc import Callable, Iterable
+from datetime import datetime
 from functools import wraps
 from typing import Concatenate, NamedTuple
 from uuid import UUID
 
 from loguru import logger
 
-from ctenex.domain.commands import CancelOrder
-from ctenex.domain.engine.models import ContractId, Order, Trade
-from ctenex.domain.engine.order_book.model import OrderBook
-from ctenex.domain.enums import (
-    CancelReason,
-    OpenOrderStatus,
-    OrderSide,
-    OrderType,
-    ProcessedOrderStatus,
+from ctenex.domain.commands import CancelOrder, PlaceOrder
+from ctenex.domain.engine.models import (
+    ContractId,
+    LimitOrder,
+    MarketOrder,
+    Order,
+    Trade,
 )
+from ctenex.domain.engine.order_book.model import OrderBook
+from ctenex.domain.engine.transitions import accept, cancel, fill
+from ctenex.domain.enums import CancelReason, OrderSide
 from ctenex.domain.outcomes import (
     CancelOrderOutcome,
     OrderNotLive,
@@ -45,7 +47,7 @@ class Matched(NamedTuple):
     """What walking the book produced; the incoming order's fate is decided afterwards."""
 
     trades: list[Trade]
-    resting: list[Order]  # resting orders the walk changed
+    resting: list[LimitOrder]  # resting orders the walk changed
     self_matched: bool  # the walk stopped at the incoming order's own trader
 
 
@@ -74,15 +76,19 @@ class MatchingEngine:
         self.order_books.clear()
 
     @_single_thread
-    def add_order(self, order: Order) -> PlaceOrderOutcome:
-        """Add an order to the book and return the order plus any trades.
+    def place_order(
+        self,
+        command: PlaceOrder,
+        *,
+        order_id: UUID,
+        placed_at: datetime,
+    ) -> PlaceOrderOutcome:
+        """Place the order `command` asks for and return it plus any trades.
 
         The engine keeps no trade: they leave in the result, for the journal to store.
         """
-        logger.debug("Adding order: {}", order)
-
-        if order.remaining_quantity is None:
-            order.remaining_quantity = order.quantity
+        order = accept(command, order_id=order_id, placed_at=placed_at)
+        logger.debug("Placing order: {}", order)
 
         # Try to match the order first
         if order.side == OrderSide.BUY:
@@ -100,25 +106,21 @@ class MatchingEngine:
         Cancel-newest: an order that reached its own trader's order is cancelled.
         Immediate-or-cancel: so is whatever a market order could not fill.
         """
-        assert order.remaining_quantity is not None
         if order.remaining_quantity == 0:
             return
-        if self_matched or order.type == OrderType.MARKET:
-            order.status = ProcessedOrderStatus.CANCELLED
-            order.cancel_reason = (
-                CancelReason.SELF_TRADE
-                if self_matched
-                else CancelReason.MARKET_REMAINDER
-            )
+        if self_matched:
+            cancel(order, CancelReason.SELF_TRADE)
+        elif isinstance(order, MarketOrder):
+            cancel(order, CancelReason.MARKET_REMAINDER)
         else:
             self.order_books[order.contract_id].add_order(order)
 
     @_single_thread
-    def get_orders(self, contract_id: ContractId) -> list[Order]:
+    def get_orders(self, contract_id: ContractId) -> list[LimitOrder]:
         return self.order_books[contract_id].get_orders()
 
     @_single_thread
-    def get_order(self, order_id: UUID) -> Order | None:
+    def get_order(self, order_id: UUID) -> LimitOrder | None:
         """Find a resting order. Filled and cancelled orders are not kept."""
         for book in self.order_books.values():
             if order_id in book.orders_by_id:
@@ -132,13 +134,14 @@ class MatchingEngine:
     ) -> Result[CancelOrderOutcome, OrderNotLive]:
         """Cancel a resting order, or refuse: it is not in any book."""
         for book in self.order_books.values():
-            if (order := book.cancel_order(command.order_id)) is not None:
+            if (order := book.remove_order(command.order_id)) is not None:
+                cancel(order, CancelReason.USER)
                 return CancelOrderOutcome(order=order)
         return OrderNotLive(order_id=command.order_id)
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
         trades: list[Trade] = []
-        resting: list[Order] = []
+        resting: list[LimitOrder] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
@@ -149,16 +152,13 @@ class MatchingEngine:
             best_ask_price = order_book.asks[0]
 
             # For limit orders, check if the price is acceptable
-            if buy_order.type == OrderType.LIMIT:
-                assert buy_order.price is not None  # domain/rules.py
-                if best_ask_price > buy_order.price:
-                    break
+            if isinstance(buy_order, LimitOrder) and best_ask_price > buy_order.price:
+                break
 
             # Match against the asks at this price, first in time first
             ask_queue = order_book.ask_queues[best_ask_price]
             while buy_order.remaining_quantity and ask_queue:
                 sell_order = next(iter(ask_queue.values()))
-                assert sell_order.remaining_quantity is not None  # set when it rested
 
                 # Cancel-newest: reaching the trader's own order ends the incoming one
                 if sell_order.trader_id == buy_order.trader_id:
@@ -182,22 +182,12 @@ class MatchingEngine:
                 trades.append(trade)
                 resting.append(sell_order)
 
-                # Update order quantities
-                buy_order.remaining_quantity -= trade_quantity
-                sell_order.remaining_quantity -= trade_quantity
+                fill(buy_order, trade_quantity)
+                fill(sell_order, trade_quantity)
 
-                # Update order statuses
                 if sell_order.remaining_quantity == 0:
-                    sell_order.status = ProcessedOrderStatus.FILLED
                     del ask_queue[sell_order.id]
                     order_book.orders_by_id.pop(sell_order.id)
-                else:
-                    sell_order.status = OpenOrderStatus.PARTIALLY_FILLED
-
-                if buy_order.remaining_quantity == 0:
-                    buy_order.status = ProcessedOrderStatus.FILLED
-                else:
-                    buy_order.status = OpenOrderStatus.PARTIALLY_FILLED
 
             if self_match:
                 break
@@ -217,7 +207,7 @@ class MatchingEngine:
 
     def _match_sell_order(self, sell_order: Order) -> Matched:
         trades: list[Trade] = []
-        resting: list[Order] = []
+        resting: list[LimitOrder] = []
         # pragma: no mutate start
         self_match = False  # None is as falsy
         # pragma: no mutate end
@@ -230,16 +220,13 @@ class MatchingEngine:
             best_bid_price = -bid_key  # Convert back from negative
 
             # For limit orders, check if the price is acceptable
-            if sell_order.type == OrderType.LIMIT:
-                assert sell_order.price is not None  # domain/rules.py
-                if best_bid_price < sell_order.price:
-                    break
+            if isinstance(sell_order, LimitOrder) and best_bid_price < sell_order.price:
+                break
 
             # Match against the bids at this price, first in time first
             bid_queue = order_book.bid_queues[best_bid_price]
             while sell_order.remaining_quantity and bid_queue:
                 buy_order = next(iter(bid_queue.values()))
-                assert buy_order.remaining_quantity is not None  # set when it rested
 
                 # Cancel-newest: reaching the trader's own order ends the incoming one
                 if buy_order.trader_id == sell_order.trader_id:
@@ -263,22 +250,12 @@ class MatchingEngine:
                 trades.append(trade)
                 resting.append(buy_order)
 
-                # Update order quantities
-                sell_order.remaining_quantity -= trade_quantity
-                buy_order.remaining_quantity -= trade_quantity
+                fill(sell_order, trade_quantity)
+                fill(buy_order, trade_quantity)
 
-                # Update order statuses
                 if buy_order.remaining_quantity == 0:
-                    buy_order.status = ProcessedOrderStatus.FILLED
                     del bid_queue[buy_order.id]
                     order_book.orders_by_id.pop(buy_order.id)
-                else:
-                    buy_order.status = OpenOrderStatus.PARTIALLY_FILLED
-
-                if sell_order.remaining_quantity == 0:
-                    sell_order.status = ProcessedOrderStatus.FILLED
-                else:
-                    sell_order.status = OpenOrderStatus.PARTIALLY_FILLED
 
             if self_match:
                 break
