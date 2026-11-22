@@ -79,7 +79,7 @@ uv run pytest "tests/ctenex/scenarios/test_scenarios.py::test_scenario[exact_fil
 ### Property tests
 
 `tests/ctenex/domain/engine/test_matching_properties.py` runs the in-memory engine through random sequences of limit orders, market orders and cancels (Hypothesis stateful testing).
-After every step it checks the book invariants: remaining quantity stays within bounds, traded quantity is conserved, only live limit orders rest, orders rest in arrival order within a price, and the book is never crossed.
+After every step it checks the book invariants: every order keeps the order rules of `ctenex/domain/rules/orders.py`, traded quantity is conserved, only live limit orders rest, orders rest in arrival order within a price, and the book is never crossed.
 Each placement also checks its remainder (a cancelled order never rests, and a limit order is cancelled only by reaching its own trader's order) and its trades: no self-trades, every limit price is respected, trades execute at the resting price, and the book is walked best price first and oldest first.
 A failure is shrunk to a minimal sequence and printed as a reproduction.
 It runs with the rest of the suite and needs no database.

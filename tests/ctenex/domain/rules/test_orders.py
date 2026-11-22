@@ -169,3 +169,6 @@ def test_every_rule_broken_is_reported_in_the_rules_order():
     with pytest.raises(InvalidOrderError) as e:
         check_order(order)
     assert e.value.broken == broken_order_rules(order)
+    assert str(e.value) == (
+        "The quantity must be positive; The placing time must have a timezone"
+    )

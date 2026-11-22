@@ -173,7 +173,7 @@ class TestPostgresPersistence:
     ):
         # Setup
         order = limit_order(uuid4(), OrderSide.SELL, "100")
-        row = OrderRow(**{**asdict(order), "remaining_quantity": order.quantity})
+        row = OrderRow(**asdict(order))
         row.status = ProcessedOrderStatus.CANCELLED
 
         # Test and validation

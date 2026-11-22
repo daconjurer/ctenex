@@ -109,6 +109,11 @@ def test_every_rule_broken_is_reported_in_the_rules_order():
     with pytest.raises(OrderValidationError) as e:
         validate_place_order(command, contract)
     assert e.value.broken == broken_place_order_rules(command, contract)
+    # The message a client sees: every rule, one after the other
+    assert str(e.value) == (
+        "Quantity must be a multiple of the contract size (5); "
+        "Price must be a multiple of the tick size (0.05)"
+    )
 
 
 def test_a_market_order_is_not_checked_against_the_price_rules():

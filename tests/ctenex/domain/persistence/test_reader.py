@@ -1,5 +1,6 @@
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 import pytest
@@ -23,14 +24,27 @@ pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
 
 
+# What is left of 10 for each status, as the order rules (and the schema) want it
+REMAINING = {
+    OpenOrderStatus.OPEN: Decimal(10),
+    OpenOrderStatus.PARTIALLY_FILLED: Decimal(4),
+    ProcessedOrderStatus.FILLED: Decimal(0),
+    ProcessedOrderStatus.CANCELLED: Decimal(4),
+}
+
+
 def _row(seconds: int, status: OrderStatus = OpenOrderStatus.OPEN, **overrides):
-    order = limit_order(uuid4(), OrderSide.BUY, "100")
-    order.placed_at = NOW + timedelta(seconds=seconds)
-    order.status = status
-    if status == ProcessedOrderStatus.CANCELLED:
-        order.cancel_reason = CancelReason.USER
+    order = limit_order(uuid4(), OrderSide.BUY, "100", "10")
+    reason = CancelReason.USER if status == ProcessedOrderStatus.CANCELLED else None
     return OrderRow(
-        **{**asdict(order), "remaining_quantity": order.quantity, **overrides},
+        **{
+            **asdict(order),
+            "placed_at": NOW + timedelta(seconds=seconds),
+            "status": status,
+            "remaining_quantity": REMAINING[status],
+            "cancel_reason": reason,
+            **overrides,
+        },
     )
 
 
@@ -42,10 +56,12 @@ class TestStreamLiveOrders:
         # Setup: stored out of time order, with orders that must not come back
         monkeypatch.setattr(reader, "LIVE_ORDERS_BATCH", 2)
         live = {
-            s: _row(s)
+            s: _row(
+                s,
+                OpenOrderStatus.PARTIALLY_FILLED if s == 2 else OpenOrderStatus.OPEN,
+            )
             for s in (3, 1, 5, 2, 4)  # insertion order differs from time priority
         }
-        live[2].status = OpenOrderStatus.PARTIALLY_FILLED
         async with get_async_session() as session:
             session.add_all(live.values())
             session.add_all(

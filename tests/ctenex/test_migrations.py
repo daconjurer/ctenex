@@ -60,6 +60,23 @@ INSERT_ORDER = (
     "VALUES (:id, 'C', gen_random_uuid(), 'buy', 'limit', 100, 1, 1, :status, false, true)"
 )
 
+INSERT_ANY_ORDER = (
+    "INSERT INTO book.orders (id, contract_id, trader_id, side, type, price, quantity, "
+    "remaining_quantity, status, cancel_reason, is_deleted, is_active) "
+    "VALUES (:id, 'C', gen_random_uuid(), 'buy', :type, :price, :quantity, "
+    ":remaining, :status, :reason, false, true)"
+)
+# An open limit order, which every rule accepts; each test breaks one thing
+VALID_ORDER = {
+    "id": None,
+    "type": "limit",
+    "price": 100,
+    "quantity": 10,
+    "remaining": 10,
+    "status": "open",
+    "reason": None,
+}
+
 
 class TestMigrations:
     async def test_head_matches_the_models(self, engine: AsyncEngine):
@@ -185,4 +202,101 @@ class TestMigrations:
                 await conn.execute(
                     text(INSERT_ORDER),
                     {"id": uuid4(), "status": "cancelled"},
+                )
+
+    async def test_market_orders_lose_the_price_they_needed_before_0002(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup: a filled market order with a price, as the fourth revision allows
+        await run(command.upgrade, "0004")
+        async with engine.begin() as conn:
+            await conn.execute(
+                text(INSERT_ANY_ORDER),
+                {
+                    **VALID_ORDER,
+                    "id": uuid4(),
+                    "type": "market",
+                    "remaining": 0,
+                    "status": "filled",
+                },
+            )
+
+        # test
+        await run(command.upgrade, "head")
+
+        # validation
+        async with engine.connect() as conn:
+            price = await conn.scalar(text("SELECT price FROM book.orders"))
+        assert price is None
+
+    async def test_the_migrated_schema_accepts_an_order_that_keeps_the_rules(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test
+        async with engine.begin() as conn:
+            for order in (
+                VALID_ORDER,
+                {**VALID_ORDER, "price": -50},  # no rule on the price's sign
+                {**VALID_ORDER, "remaining": 4, "status": "partially_filled"},
+                {
+                    **VALID_ORDER,
+                    "remaining": 4,
+                    "status": "cancelled",
+                    "reason": "user",
+                },
+                {
+                    **VALID_ORDER,
+                    "type": "market",
+                    "price": None,
+                    "remaining": 0,
+                    "status": "filled",
+                },
+            ):
+                await conn.execute(text(INSERT_ANY_ORDER), {**order, "id": uuid4()})
+
+        # validation
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("SELECT count(*) FROM book.orders")) == 5
+
+    @pytest.mark.parametrize(
+        "broken, constraint",
+        [
+            ({"quantity": 0, "remaining": 0, "status": "filled"}, "quantity_positive"),
+            ({"price": None}, "price_iff_limit"),
+            (
+                {"type": "market", "remaining": 0, "status": "filled"},
+                "price_iff_limit",
+            ),
+            ({"remaining": 11}, "remaining_within_quantity"),
+            ({"remaining": 4}, "status_agrees_with_remaining"),
+            ({"status": "partially_filled"}, "status_agrees_with_remaining"),
+            ({"remaining": 4, "status": "filled"}, "status_agrees_with_remaining"),
+            (
+                {"remaining": 0, "status": "cancelled", "reason": "user"},
+                "status_agrees_with_remaining",
+            ),
+            ({"status": "pending"}, "status_agrees_with_remaining"),
+            ({"type": "market", "price": None}, "market_never_rests"),
+        ],
+    )
+    async def test_the_migrated_schema_rejects_an_order_that_breaks_a_rule(
+        self,
+        engine: AsyncEngine,
+        broken: dict,
+        constraint: str,
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test and validation
+        with pytest.raises(IntegrityError, match=f"ck_orders_{constraint}"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(INSERT_ANY_ORDER),
+                    {**VALID_ORDER, **broken, "id": uuid4()},
                 )
