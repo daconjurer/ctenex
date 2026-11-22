@@ -17,12 +17,12 @@ from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive, PlaceOrderOutcome
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import place_limit
+from tests.fixtures.domain import discard, place_limit
 
 
 def _dispatcher(
-    persist=None,
-    persist_cancel=None,
+    persist=discard,
+    persist_cancel=discard,
     clock: Clock = utc_now,
 ) -> Dispatcher:
     engine = MatchingEngine()
@@ -205,7 +205,12 @@ class TestDispatcher:
         lost = set()
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
-        dispatcher = Dispatcher(engine, owned=lambda contract: contract not in lost)
+        dispatcher = Dispatcher(
+            engine,
+            discard,
+            discard,
+            owned=lambda contract: contract not in lost,
+        )
         sell = (
             await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
         ).order

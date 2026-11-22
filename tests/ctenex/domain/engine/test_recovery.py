@@ -14,7 +14,7 @@ from ctenex.domain.engine.recovery import (
 )
 from ctenex.domain.enums import OpenOrderStatus, OrderSide
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import limit_order, place_limit
+from tests.fixtures.domain import discard, limit_order, place_limit
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
 UK = UK_BL_MAR_25
@@ -24,7 +24,7 @@ DE = DE_BL_MAR_25
 def _dispatcher(clock=lambda: NOW) -> Dispatcher:
     engine = MatchingEngine()
     engine.start(SEEDED_CONTRACTS)
-    return Dispatcher(engine, clock=clock)
+    return Dispatcher(engine, discard, discard, clock=clock)
 
 
 def _resting(

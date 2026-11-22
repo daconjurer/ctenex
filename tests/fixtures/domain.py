@@ -26,6 +26,10 @@ from ctenex.seed import (
 from ctenex.settings.application import get_app_settings
 
 
+async def discard(_: object) -> None:
+    """A dispatcher's persistence for tests that store nothing."""
+
+
 def place_limit(
     trader_id: UUID,
     side: OrderSide,
