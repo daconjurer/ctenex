@@ -6,7 +6,7 @@ import pytest
 
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import Order
+from ctenex.domain.engine.models import LimitOrder
 from ctenex.domain.engine.recovery import (
     CrossedBookError,
     UnorderedRebuildError,
@@ -42,7 +42,7 @@ def _resting(
     return order
 
 
-async def _stream(*orders: Order):
+async def _stream(*orders: LimitOrder):
     for order in orders:
         yield order
 

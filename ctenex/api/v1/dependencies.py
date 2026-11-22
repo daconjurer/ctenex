@@ -4,7 +4,7 @@ from fastapi import Body, Request
 
 from ctenex.api.v1.service import ExchangeService
 from ctenex.domain.commands import PlaceOrder
-from ctenex.domain.rules import validate_order
+from ctenex.domain.rules.place_order import OrderValidationError, validate_place_order
 
 
 def validated_order(
@@ -16,7 +16,11 @@ def validated_order(
     The supported contracts are held in `app.state.contracts`, loaded at startup,
     so an unknown contract id never reaches the database.
     """
-    validate_order(body, request.app.state.contracts.get(body.contract_id))
+    contract = request.app.state.contracts.get(body.contract_id)
+    if contract is None:
+        # No contract, nothing to check the order against: refused before any rule
+        raise OrderValidationError(f"Unknown contract: {body.contract_id}")
+    validate_place_order(body, contract)
     return body
 
 

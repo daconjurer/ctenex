@@ -153,10 +153,36 @@ class Currency(AbstractBase):
 
 class OrderRow(BaseOrder):
     __tablename__ = "orders"
+    # The order rules of `ctenex.domain.rules.orders` that a row can hold, so a stored
+    # order cannot break them either; nothing bounds the price's sign
     __table_args__ = (
+        CheckConstraint("quantity > 0", name="ck_orders_quantity_positive"),
+        CheckConstraint(
+            "(type = 'limit') = (price IS NOT NULL)",
+            name="ck_orders_price_iff_limit",
+        ),
+        CheckConstraint(
+            "remaining_quantity BETWEEN 0 AND quantity",
+            name="ck_orders_remaining_within_quantity",
+        ),
+        CheckConstraint(
+            "CASE status"
+            " WHEN 'open' THEN remaining_quantity = quantity"
+            " WHEN 'partially_filled' THEN remaining_quantity > 0"
+            " AND remaining_quantity < quantity"
+            " WHEN 'filled' THEN remaining_quantity = 0"
+            " WHEN 'cancelled' THEN remaining_quantity > 0"
+            " ELSE false END",
+            name="ck_orders_status_agrees_with_remaining",
+        ),
         CheckConstraint(
             "(status = 'cancelled') = (cancel_reason IS NOT NULL)",
             name="ck_orders_cancel_reason_iff_cancelled",
+        ),
+        # Only limit orders rest, so the rebuild reads live rows as limit orders
+        CheckConstraint(
+            "type = 'limit' OR status IN ('filled', 'cancelled')",
+            name="ck_orders_market_never_rests",
         ),
         {"schema": "book"},
     )

@@ -1,7 +1,7 @@
 from dataclasses import field
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import NewType
+from typing import Literal, NewType, final
 from uuid import UUID, uuid4
 
 from pydantic import ConfigDict, Field
@@ -31,14 +31,21 @@ MAX_AMOUNT = (
 )
 
 
+# A field no order of the type has (a market order's price) is refused, not dropped
+_ORDER = ConfigDict(extra="forbid")
+
+
 @dataclass(slots=True, kw_only=True, eq=False)
-class Order:
-    """An order as the engine holds it: only what matching and the journal need.
+class _OrderFields:
+    """What every order carries, whatever its type.
+
+    Orders are data only: their rules are checked in `ctenex.domain.rules`, and the
+    engine changes them through `ctenex.domain.engine.transitions` alone.
 
     A slots dataclass rather than a Pydantic model, because every resting order lives
     in memory and every fill writes to it: it costs about 40% of the memory and writes
-    are about 4 times cheaper. Pydantic's dataclass still validates the fields when an
-    order is built, so stored rows convert themselves, but not when one is assigned.
+    are about 4 times cheaper. Pydantic's dataclass still validates the fields' types
+    when an order is built, but not when one is assigned.
 
     An order is equal only to itself, as an entity is, rather than to any order with
     the same fields.
@@ -48,15 +55,32 @@ class Order:
     contract_id: ContractId
     trader_id: UUID
     side: OrderSide
-    type: OrderType
-    # Required for limit orders, ignored for market orders
-    price: Decimal | None = None
     quantity: Decimal
+    remaining_quantity: Decimal
     status: OrderStatus = OpenOrderStatus.OPEN
-    remaining_quantity: Decimal | None = None
     # Set exactly when the status is cancelled
     cancel_reason: CancelReason | None = None
     placed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+@final
+@dataclass(slots=True, kw_only=True, eq=False, config=_ORDER)
+class LimitOrder(_OrderFields):
+    """Trades at its price or better, and rests in the book for what it cannot fill."""
+
+    type: Literal[OrderType.LIMIT] = OrderType.LIMIT
+    price: Decimal
+
+
+@final
+@dataclass(slots=True, kw_only=True, eq=False, config=_ORDER)
+class MarketOrder(_OrderFields):
+    """Trades at the prices of the orders it meets, and is cancelled for the rest."""
+
+    type: Literal[OrderType.MARKET] = OrderType.MARKET
+
+
+Order = LimitOrder | MarketOrder
 
 
 @dataclass(slots=True, kw_only=True)

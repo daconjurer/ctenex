@@ -10,9 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ctenex.api.main import app
 from ctenex.core.db.async_session import create_custom_engine
-from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder
-from ctenex.domain.engine.models import ContractId, Order
-from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide, OrderType
+from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder, PlaceOrder
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide
+from ctenex.domain.outcomes import PlaceOrderOutcome
 from ctenex.domain.persistence.tables import ContractRow, Country
 from ctenex.seed import (
     UK_BL_MAR_25,
@@ -54,120 +56,45 @@ def place_market(
     )
 
 
+def place(engine: MatchingEngine, command: PlaceOrder) -> PlaceOrderOutcome:
+    """Place `command` as the dispatcher would, with a fresh id and the time now."""
+    return engine.place_order(command, order_id=uuid4(), placed_at=datetime.now(UTC))
+
+
 def limit_order(
     trader_id: UUID,
     side: OrderSide,
     price: str,
     quantity: str = "10",
     contract: ContractId = UK_BL_MAR_25,
-):
-    return Order(
-        id=uuid4(),
+) -> LimitOrder:
+    """A limit order as it rests, open with nothing filled, for code below the engine."""
+    return LimitOrder(
         contract_id=contract,
         trader_id=trader_id,
         side=side,
-        type=OrderType.LIMIT,
         price=Decimal(price),
         quantity=Decimal(quantity),
-        placed_at=datetime.now(UTC),
-    )
-
-
-def market_order(
-    trader_id: UUID,
-    side: OrderSide,
-    quantity: str = "10",
-    contract: ContractId = UK_BL_MAR_25,
-):
-    return Order(
-        id=uuid4(),
-        contract_id=contract,
-        trader_id=trader_id,
-        side=side,
-        type=OrderType.MARKET,
-        quantity=Decimal(quantity),
+        remaining_quantity=Decimal(quantity),
         placed_at=datetime.now(UTC),
     )
 
 
 @pytest.fixture
-def limit_buy_order():
-    return Order(
-        id=UUID("655889cb-b7c8-47f9-a302-cf9673f21445"),
-        contract_id=UK_BL_MAR_25,
-        trader_id=UUID("a0130b4b-5f77-4703-9a18-1af5a87cc8eb"),
-        side=OrderSide.BUY,
-        type=OrderType.LIMIT,
-        price=Decimal("100.0"),
-        quantity=Decimal("10.0"),
-        placed_at=datetime.now(UTC),
+def limit_buy_order() -> LimitOrder:
+    return limit_order(
+        UUID("a0130b4b-5f77-4703-9a18-1af5a87cc8eb"),
+        OrderSide.BUY,
+        "100",
     )
 
 
 @pytest.fixture
-def limit_sell_order():
-    return Order(
-        id=UUID("7a89806f-4435-47b5-b475-ff535d1c4bc9"),
-        contract_id=UK_BL_MAR_25,
-        trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
-        side=OrderSide.SELL,
-        type=OrderType.LIMIT,
-        price=Decimal("100.0"),
-        quantity=Decimal("10.0"),
-        placed_at=datetime.now(UTC),
-    )
-
-
-@pytest.fixture
-def second_limit_sell_order():
-    return Order(
-        id=UUID("7ec5a9b7-fc70-4056-802a-b466b5f6a162"),
-        contract_id=UK_BL_MAR_25,
-        trader_id=UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
-        side=OrderSide.SELL,
-        type=OrderType.LIMIT,
-        price=Decimal("100.0"),
-        quantity=Decimal("15.0"),
-        placed_at=datetime.now(UTC),
-    )
-
-
-@pytest.fixture
-def market_buy_order():
-    return Order(
-        id=uuid4(),
-        contract_id=UK_BL_MAR_25,
-        trader_id=uuid4(),
-        side=OrderSide.BUY,
-        type=OrderType.MARKET,
-        quantity=Decimal("10.0"),
-        placed_at=datetime.now(UTC),
-    )
-
-
-@pytest.fixture
-def second_market_buy_order():
-    return Order(
-        id=uuid4(),
-        contract_id=UK_BL_MAR_25,
-        trader_id=uuid4(),
-        side=OrderSide.BUY,
-        type=OrderType.MARKET,
-        quantity=Decimal("15.0"),
-        placed_at=datetime.now(UTC),
-    )
-
-
-@pytest.fixture
-def market_sell_order():
-    return Order(
-        id=uuid4(),
-        contract_id=UK_BL_MAR_25,
-        trader_id=uuid4(),
-        side=OrderSide.SELL,
-        type=OrderType.MARKET,
-        quantity=Decimal("5.0"),
-        placed_at=datetime.now(UTC),
+def limit_sell_order() -> LimitOrder:
+    return limit_order(
+        UUID("fe4f4479-6740-4103-9fb4-13f562b52b85"),
+        OrderSide.SELL,
+        "100",
     )
 
 

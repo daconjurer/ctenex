@@ -13,7 +13,7 @@ from ctenex.core.data_access.filter_sort import (
     SortOptions,
 )
 from ctenex.core.data_access.reader import GenericReader
-from ctenex.domain.engine.models import ContractId, Order
+from ctenex.domain.engine.models import ContractId, LimitOrder
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
@@ -26,8 +26,8 @@ LIVE_ORDERS_BATCH = 10_000
 
 
 def _order_columns() -> list[ColumnElement[Any]]:
-    """The columns an engine order is built from; the audit columns stay in Postgres."""
-    return [OrderRow.__table__.c[f.name] for f in fields(Order)]
+    """The columns a resting order is built from; the audit columns stay in Postgres."""
+    return [OrderRow.__table__.c[f.name] for f in fields(LimitOrder)]
 
 
 class OrderFilterParams(BaseFilterParams):
@@ -79,7 +79,7 @@ class OrderReader(GenericReader[OrderRow]):
 
     model = OrderRow
 
-    async def stream_live_orders(self) -> AsyncIterator[Order]:
+    async def stream_live_orders(self) -> AsyncIterator[LimitOrder]:
         """Every open and partially filled order, of every contract, in time priority.
 
         Streamed in batches of plain columns rather than loaded as ORM rows, so the
@@ -97,7 +97,7 @@ class OrderReader(GenericReader[OrderRow]):
             result = await session.stream(statement)
             async for batch in result.mappings().partitions():
                 for row in batch:
-                    yield Order(**row)
+                    yield LimitOrder(**row)
 
 
 class TradeReader(GenericReader[TradeRow]):

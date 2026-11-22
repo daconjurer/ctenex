@@ -1,13 +1,13 @@
-from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
 
-from ctenex.domain.engine.models import ContractId, Order
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.engine.order_book.model import OrderBook
-from ctenex.domain.enums import OrderSide, OrderType, ProcessedOrderStatus
+from ctenex.domain.enums import OpenOrderStatus, OrderSide
 from ctenex.seed import UK_BL_MAR_25
+from tests.fixtures.domain import limit_order
 
 
 @pytest.fixture
@@ -52,116 +52,54 @@ class TestOrderBook:
         assert limit_sell_order.id in self.order_book.ask_queues[Decimal(100)]
         assert Decimal(100) in self.order_book.asks
 
-    def test_add_market_order_raises_error(self):
-        """Test the book refuses a market order, which never rests."""
-
-        # Setup
-        market_order = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.BUY,
-            type=OrderType.MARKET,
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-
-        # Test and validation
-        with pytest.raises(ValueError, match="Order must have a price"):
-            self.order_book.add_order(market_order)
-        assert market_order.price is None
-        assert self.order_book.get_orders() == []
-
-    def test_add_limit_order_without_price_raises_error(self):
-        """Test adding a limit order without price raises ValueError."""
-
-        # Setup
-        order = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.BUY,
-            type=OrderType.LIMIT,
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-
-        # Test and validation
-        with pytest.raises(ValueError, match="Order must have a price"):
-            self.order_book.add_order(order)
-
-    def test_cancel_existing_buy_order(
+    def test_remove_resting_buy_order(
         self,
         limit_buy_order,
     ):
-        """Test cancelling an existing order."""
+        """Test taking an order off the book, which leaves its fields to the engine."""
 
         # Setup
         order_id = self.order_book.add_order(limit_buy_order)
 
         # Test
-        cancelled_order = self.order_book.cancel_order(order_id)
+        removed_order = self.order_book.remove_order(order_id)
 
         # Validation
-        if cancelled_order:
-            assert cancelled_order == limit_buy_order
-            assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
+        assert removed_order is limit_buy_order
+        assert limit_buy_order.status == OpenOrderStatus.OPEN
         assert order_id not in self.order_book.orders_by_id
         assert limit_buy_order.id not in self.order_book.bid_queues[Decimal(100)]
         assert -Decimal(100) not in self.order_book.bids
 
-    def test_cancel_existing_sell_order(
+    def test_remove_resting_sell_order(
         self,
         limit_sell_order,
     ):
-        """Test cancelling an existing order."""
+        """Test taking an order off the book, which leaves its fields to the engine."""
 
         # Setup
         order_id = self.order_book.add_order(limit_sell_order)
 
         # Test
-        cancelled_order = self.order_book.cancel_order(order_id)
+        removed_order = self.order_book.remove_order(order_id)
 
         # Validation
-        if cancelled_order:
-            assert cancelled_order == limit_sell_order
-            assert cancelled_order.status == ProcessedOrderStatus.CANCELLED
+        assert removed_order is limit_sell_order
+        assert limit_sell_order.status == OpenOrderStatus.OPEN
         assert order_id not in self.order_book.orders_by_id
         assert limit_sell_order.id not in self.order_book.ask_queues[Decimal(100)]
         assert Decimal(100) not in self.order_book.asks
 
-    def test_cancel_nonexistent_order(self):
-        """Test cancelling an order that doesn't exist returns None."""
+    def test_remove_nonexistent_order(self):
+        """Test removing an order that is not in the book returns None."""
 
         # Setup
 
         # Test
-        result = self.order_book.cancel_order(uuid4())
+        result = self.order_book.remove_order(uuid4())
 
         # Validation
         assert result is None
-
-    def test_cancel_order_without_price_raises_error(self):
-        """Test cancelling an order without price raises ValueError."""
-
-        # Setup
-        order = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.BUY,
-            type=OrderType.LIMIT,
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-        self.order_book.orders_by_id[order.id] = order
-
-        # Test and validation
-        with pytest.raises(
-            ValueError,
-            match="Order cannot be cancelled as it has no price",
-        ):
-            self.order_book.cancel_order(order.id)
 
     def test_get_orders_returns_all_orders(
         self,
@@ -194,26 +132,8 @@ class TestOrderBook:
         """Test buy orders are stored with price-time priority."""
 
         # Setup
-        order1 = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.BUY,
-            type=OrderType.LIMIT,
-            price=Decimal("100.0"),
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-        order2 = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.BUY,
-            type=OrderType.LIMIT,
-            price=Decimal("101.0"),
-            quantity=Decimal("5.0"),
-            placed_at=datetime.now(UTC),
-        )
+        order1 = limit_order(uuid4(), OrderSide.BUY, "100.0", "10.0")
+        order2 = limit_order(uuid4(), OrderSide.BUY, "101.0", "5.0")
 
         # Test
         self.order_book.add_order(order1)
@@ -227,26 +147,8 @@ class TestOrderBook:
         """Test sell orders are stored with price-time priority."""
 
         # Setup
-        order1 = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.SELL,
-            type=OrderType.LIMIT,
-            price=Decimal("101.0"),
-            quantity=Decimal("10.0"),
-            placed_at=datetime.now(UTC),
-        )
-        order2 = Order(
-            id=uuid4(),
-            contract_id=UK_BL_MAR_25,
-            trader_id=uuid4(),
-            side=OrderSide.SELL,
-            type=OrderType.LIMIT,
-            price=Decimal("100.0"),
-            quantity=Decimal("5.0"),
-            placed_at=datetime.now(UTC),
-        )
+        order1 = limit_order(uuid4(), OrderSide.SELL, "101.0", "10.0")
+        order2 = limit_order(uuid4(), OrderSide.SELL, "100.0", "5.0")
 
         # Test
         self.order_book.add_order(order1)

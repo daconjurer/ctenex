@@ -1,6 +1,5 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
 from uuid import UUID, uuid4
@@ -9,7 +8,7 @@ from loguru import logger
 
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, Order
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.outcomes import (
     CancelOrderOutcome,
     OrderNotLive,
@@ -85,14 +84,13 @@ class Dispatcher:
         async with self._locks[contract]:
             started = perf_counter()
             self._refuse_if_halted(contract)
-            # The order is born here, stamped in its contract's sequence; VS-570 moves
-            # its building into the engine, and VS-587 hands the engine its id and time
-            order = Order(
-                id=self._order_ids(),
-                **asdict(command),
+            # Stamped in its contract's sequence; VS-587 moves the id and time into
+            # the engine
+            result = self.engine.place_order(
+                command,
+                order_id=self._order_ids(),
                 placed_at=self._next_placed_at(contract),
             )
-            result = self.engine.add_order(order)
             if self.persist:
                 await self._persisted(contract, self.persist(result))
             # pragma: no mutate start

@@ -6,6 +6,7 @@ step; operation postconditions are asserted inside the rule that triggers them.
 A failing sequence is shrunk to a minimal counterexample.
 """
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -19,16 +20,21 @@ from hypothesis.stateful import (
 )
 from loguru import logger
 
-from ctenex.domain.commands import CancelOrder
+from ctenex.domain.commands import (
+    CancelOrder,
+    PlaceLimitOrder,
+    PlaceMarketOrder,
+    PlaceOrder,
+)
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, Order, Trade
+from ctenex.domain.engine.models import ContractId, LimitOrder, Order, Trade
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
-    OrderType,
     ProcessedOrderStatus,
 )
 from ctenex.domain.outcomes import CancelOrderOutcome
+from ctenex.domain.rules.orders import broken_order_rules
 from ctenex.seed import SEEDED_CONTRACTS
 
 TRADERS = [uuid4() for _ in range(3)]  # few traders, so self-matches are common
@@ -40,11 +46,6 @@ traders = st.sampled_from(TRADERS)
 sides = st.sampled_from([OrderSide.BUY, OrderSide.SELL])
 # Several contracts, so orders on one must never touch the book of another
 contracts = st.sampled_from(list(SEEDED_CONTRACTS))
-
-
-def remaining(order: Order) -> Decimal:
-    assert order.remaining_quantity is not None
-    return order.remaining_quantity
 
 
 class MatchingEngineMachine(RuleBasedStateMachine):
@@ -63,29 +64,18 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     # Operations
 
-    def _place(
-        self,
-        contract,
-        side: OrderSide,
-        order_type: OrderType,
-        price,
-        quantity,
-        trader,
-    ):
-        order = Order(
-            id=uuid4(),
-            contract_id=contract,
-            trader_id=trader,
-            side=side,
-            type=order_type,
-            price=price,
-            quantity=quantity,
-        )
-        self.orders[order.id] = order
-        self.limit[order.id] = price
-        self.sequence[order.id] = len(self.sequence)
+    def _place(self, command: PlaceOrder, price: Decimal | None):
+        order_id = uuid4()
+        self.limit[order_id] = price
+        self.sequence[order_id] = len(self.sequence)
 
-        placed_order_outcome = self.engine.add_order(order)
+        placed_order_outcome = self.engine.place_order(
+            command,
+            order_id=order_id,
+            placed_at=datetime.now(UTC),
+        )
+        order = placed_order_outcome.order
+        self.orders[order.id] = order
 
         self._check_trades(order, placed_order_outcome.trades)
         self._check_remainder(order)
@@ -99,11 +89,24 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         trader=traders,
     )
     def place_limit(self, contract, side, price, quantity, trader):
-        self._place(contract, side, OrderType.LIMIT, price, quantity, trader)
+        command = PlaceLimitOrder(
+            contract_id=contract,
+            trader_id=trader,
+            side=side,
+            price=price,
+            quantity=quantity,
+        )
+        self._place(command, price)
 
     @rule(contract=contracts, side=sides, quantity=quantities, trader=traders)
     def place_market(self, contract, side, quantity, trader):
-        self._place(contract, side, OrderType.MARKET, None, quantity, trader)
+        command = PlaceMarketOrder(
+            contract_id=contract,
+            trader_id=trader,
+            side=side,
+            quantity=quantity,
+        )
+        self._place(command, None)
 
     @precondition(lambda self: self.orders)
     @rule(data=st.data())
@@ -159,7 +162,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         assert (order.cancel_reason is not None) == (
             order.status == ProcessedOrderStatus.CANCELLED
         )
-        if remaining(order) == 0:
+        if order.remaining_quantity == 0:
             assert order.status == ProcessedOrderStatus.FILLED
             return
 
@@ -169,9 +172,8 @@ class MatchingEngineMachine(RuleBasedStateMachine):
             # A market order is cancelled whatever remains: no liquidity, or the same.
             assert order.id not in book.orders_by_id
             front = self._next_counterparty(order)
-            if order.type == OrderType.LIMIT:
+            if isinstance(order, LimitOrder):
                 assert front is not None and front.trader_id == order.trader_id
-                assert order.price is not None and front.price is not None
                 if order.side == OrderSide.BUY:
                     assert front.price <= order.price
                 else:
@@ -180,14 +182,14 @@ class MatchingEngineMachine(RuleBasedStateMachine):
                 assert front is None or front.trader_id == order.trader_id
         else:
             # What is left of a live order rests, and only a limit order can be live
-            assert order.type == OrderType.LIMIT
+            assert isinstance(order, LimitOrder)
             assert order.status in (
                 OpenOrderStatus.OPEN,
                 OpenOrderStatus.PARTIALLY_FILLED,
             )
             assert order.id in book.orders_by_id
 
-    def _next_counterparty(self, order: Order) -> Order | None:
+    def _next_counterparty(self, order: Order) -> LimitOrder | None:
         """The first resting order on the other side, as the book stands now."""
         book = self._book(order.contract_id)
         if order.side == OrderSide.BUY:
@@ -207,7 +209,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         return [self._book(contract) for contract in SEEDED_CONTRACTS]
 
     @staticmethod
-    def _resting(book) -> list[Order]:
+    def _resting(book) -> list[LimitOrder]:
         return [
             o
             for q in (*book.bid_queues.values(), *book.ask_queues.values())
@@ -215,9 +217,10 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         ]
 
     @invariant()
-    def remaining_quantity_is_within_bounds(self):
+    def every_order_keeps_the_order_rules(self):
+        # Fills and cancels are not checked as they happen, so they are here
         for o in self.orders.values():
-            assert 0 <= remaining(o) <= o.quantity
+            assert broken_order_rules(o) == ()
 
     @invariant()
     def quantity_is_conserved(self):
@@ -226,7 +229,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
             for order_id in (t.buy_order_id, t.sell_order_id):
                 traded[order_id] = traded.get(order_id, Decimal(0)) + t.quantity
         for o in self.orders.values():
-            assert o.quantity - remaining(o) == traded.get(o.id, 0)
+            assert o.quantity - o.remaining_quantity == traded.get(o.id, 0)
 
     @invariant()
     def only_live_orders_rest_and_the_indexes_agree(self):
@@ -237,8 +240,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
             assert len(resting) == len(book.orders_by_id)
             for o in resting:
                 assert o.contract_id == contract, "an order rests in another book"
-                assert o.type == OrderType.LIMIT
-                assert remaining(o) > 0
+                assert o.remaining_quantity > 0
                 assert o.status in (
                     OpenOrderStatus.OPEN,
                     OpenOrderStatus.PARTIALLY_FILLED,

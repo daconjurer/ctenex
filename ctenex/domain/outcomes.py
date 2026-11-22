@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import final
 from uuid import UUID
 
-from ctenex.domain.engine.models import Order, Trade
+from ctenex.domain.engine.models import LimitOrder, Order, Trade
 
 
 class Outcome:
@@ -42,7 +42,7 @@ class PlaceOrderOutcome(Outcome):
     order: Order
     trades: list[Trade]
     # Resting orders this cycle changed (including those now filled and off the book)
-    resting: Sequence[Order] = ()
+    resting: Sequence[LimitOrder] = ()
 
 
 @final
@@ -50,7 +50,7 @@ class PlaceOrderOutcome(Outcome):
 class CancelOrderOutcome(Outcome):
     """What cancelling an order did: the order, now cancelled."""
 
-    order: Order
+    order: LimitOrder
 
 
 @final

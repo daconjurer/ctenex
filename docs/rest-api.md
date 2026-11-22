@@ -97,8 +97,8 @@ It answers `404` if the order does not exist.
 Order validation
 ----------------
 
-`POST /orders` rejects an invalid order with `422` and a message in `detail`, for example `{"detail": "Quantity must be a multiple of the contract size (1)"}`.
-The rules are checked in this order and the first failure is reported:
+`POST /orders` rejects an invalid order with `422` and every rule it breaks in `detail`, separated by `; ` and in the order below, for example `{"detail": "Quantity must be a multiple of the contract size (1); Price must be a multiple of the tick size (0.01)"}`.
+An order for a contract that does not exist is rejected before any rule runs, with `Unknown contract: <id>` alone.
 
 1. The contract exists.
 2. The quantity is positive.

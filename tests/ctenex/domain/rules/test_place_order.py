@@ -8,7 +8,11 @@ from pydantic import TypeAdapter
 from ctenex.domain.commands import PlaceOrder
 from ctenex.domain.engine.models import MAX_AMOUNT, ContractId
 from ctenex.domain.enums import OrderSide, OrderType
-from ctenex.domain.rules import OrderValidationError, validate_order
+from ctenex.domain.rules.place_order import (
+    OrderValidationError,
+    broken_place_order_rules,
+    validate_place_order,
+)
 from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25, build_contracts
 
 
@@ -38,15 +42,15 @@ def make_command(**overrides) -> PlaceOrder:
 
 
 def test_valid_limit_order_passes():
-    validate_order(make_command(), contract)
+    validate_place_order(make_command(), contract)
 
 
 def test_market_order_needs_no_price():
-    validate_order(make_command(type=OrderType.MARKET, price=None), contract)
+    validate_place_order(make_command(type=OrderType.MARKET, price=None), contract)
 
 
 def test_a_price_below_one_passes():
-    validate_order(make_command(price=Decimal("0.05")), contract)
+    validate_place_order(make_command(price=Decimal("0.05")), contract)
 
 
 # The message is the 422's detail, so the client sees it
@@ -69,7 +73,7 @@ def test_a_price_below_one_passes():
 )
 def test_invalid_order_is_rejected(overrides: dict, message: str):
     with pytest.raises(OrderValidationError, match=f"^{message}$"):
-        validate_order(make_command(**overrides), contract)
+        validate_place_order(make_command(**overrides), contract)
 
 
 # Rules any two-decimal amount meets, so only the journal's bound decides
@@ -77,7 +81,10 @@ fine_grained = Rules(tick_size=Decimal("0.01"), contract_size=Decimal("0.01"))
 
 
 def test_the_largest_amount_the_journal_stores_passes():
-    validate_order(make_command(price=MAX_AMOUNT, quantity=MAX_AMOUNT), fine_grained)
+    validate_place_order(
+        make_command(price=MAX_AMOUNT, quantity=MAX_AMOUNT),
+        fine_grained,
+    )
 
 
 @pytest.mark.parametrize(
@@ -89,12 +96,30 @@ def test_the_largest_amount_the_journal_stores_passes():
 )
 def test_an_amount_the_journal_cannot_store_is_rejected(overrides: dict):
     with pytest.raises(OrderValidationError, match="at most 999.99"):
-        validate_order(make_command(**overrides), fine_grained)
+        validate_place_order(make_command(**overrides), fine_grained)
 
 
-def test_missing_contract_is_rejected():
-    with pytest.raises(OrderValidationError):
-        validate_order(make_command(), None)
+def test_every_rule_broken_is_reported_in_the_rules_order():
+    command = make_command(quantity=Decimal(7), price=Decimal("100.03"))
+
+    assert broken_place_order_rules(command, contract) == (
+        "Quantity must be a multiple of the contract size (5)",
+        "Price must be a multiple of the tick size (0.05)",
+    )
+    with pytest.raises(OrderValidationError) as e:
+        validate_place_order(command, contract)
+    assert e.value.broken == broken_place_order_rules(command, contract)
+    # The message a client sees: every rule, one after the other
+    assert str(e.value) == (
+        "Quantity must be a multiple of the contract size (5); "
+        "Price must be a multiple of the tick size (0.05)"
+    )
+
+
+def test_a_market_order_is_not_checked_against_the_price_rules():
+    command = make_command(type=OrderType.MARKET, price=None)
+
+    assert broken_place_order_rules(command, contract) == ()
 
 
 SEEDED = {
@@ -124,7 +149,7 @@ def test_an_order_is_checked_against_the_rules_of_its_own_contract(
             quantity=Decimal(quantity),
         )
         if code in accepted:
-            validate_order(request, seeded)
+            validate_place_order(request, seeded)
         else:
             with pytest.raises(OrderValidationError):
-                validate_order(request, seeded)
+                validate_place_order(request, seeded)
