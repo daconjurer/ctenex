@@ -54,8 +54,9 @@ class PlaceMarketOrder(Command):
 @final
 @dataclass(frozen=True, slots=True, kw_only=True, config=_COMMAND)
 class CancelOrder(Command):
-    """Cancel what is left of a resting order."""
+    """Cancel what is left of a resting order: an order id is unique in its contract."""
 
+    contract_id: ContractId
     order_id: UUID
 
 

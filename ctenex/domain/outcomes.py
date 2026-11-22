@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import final
 from uuid import UUID
 
-from ctenex.domain.engine.models import LimitOrder, Order, Trade
+from ctenex.domain.engine.models import ContractId, LimitOrder, Order, Trade
 
 
 class Outcome:
@@ -56,6 +56,10 @@ class CancelOrderOutcome(Outcome):
 @final
 @dataclass(frozen=True, slots=True, kw_only=True)
 class OrderNotLive(Rejection):
-    """A cancel refused: the order is not resting in any book (unknown or ended)."""
+    """A cancel refused: the order is not resting in its contract's book.
 
+    Unknown there, or ended: filled or cancelled already.
+    """
+
+    contract_id: ContractId
     order_id: UUID

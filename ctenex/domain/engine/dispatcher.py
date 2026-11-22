@@ -61,8 +61,8 @@ class Dispatcher:
     def __init__(
         self,
         engine: MatchingEngine,
-        persist: Persist | None = None,
-        persist_cancel: PersistCancel | None = None,
+        persist: Persist,
+        persist_cancel: PersistCancel,
         clock: Clock = utc_now,
         owned: Owned = lambda _: True,
         order_ids: OrderIds = uuid4,
@@ -91,8 +91,7 @@ class Dispatcher:
                 order_id=self._order_ids(),
                 placed_at=self._next_placed_at(contract),
             )
-            if self.persist:
-                await self._persisted(contract, self.persist(result))
+            await self._persisted(contract, self.persist(result))
             # pragma: no mutate start
             self._log_cycle(contract, queued, started)  # only logs
             # pragma: no mutate end
@@ -102,15 +101,15 @@ class Dispatcher:
         self,
         command: CancelOrder,
     ) -> Result[CancelOrderOutcome, OrderNotLive]:
-        order = self.engine.get_order(command.order_id)
-        if order is None:
-            return OrderNotLive(order_id=command.order_id)
-        async with self._locks[order.contract_id]:
-            self._refuse_if_halted(order.contract_id)
+        contract = command.contract_id
+        if contract not in self._locks:
+            return OrderNotLive(contract_id=contract, order_id=command.order_id)
+        async with self._locks[contract]:
+            self._refuse_if_halted(contract)
             # Decided under the lock: the order may have filled while this waited
             outcome = self.engine.cancel_order(command)
-            if isinstance(outcome, CancelOrderOutcome) and self.persist_cancel:
-                await self._persisted(order.contract_id, self.persist_cancel(outcome))
+            if isinstance(outcome, CancelOrderOutcome):
+                await self._persisted(contract, self.persist_cancel(outcome))
             return outcome
 
     def continue_after(self, contract: ContractId, placed_at: datetime) -> None:

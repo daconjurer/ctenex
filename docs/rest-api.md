@@ -34,9 +34,9 @@ Paths are relative to `/v1/`.
 |---|---|---|
 | `POST` | `/orders` | Place an order. Returns the order and any trades it produced. |
 | `GET` | `/orders` | List orders. |
-| `GET` | `/orders/{order_id}` | Get one order. |
-| `DELETE` | `/orders/{order_id}` | Cancel an order. |
-| `GET` | `/trades?order_id=...` | List the trades of an order. |
+| `GET` | `/contracts/{contract_id}/orders/{order_id}` | Get one order. |
+| `DELETE` | `/contracts/{contract_id}/orders/{order_id}` | Cancel an order. |
+| `GET` | `/trades?contract_id=...&order_id=...` | List the trades of an order. |
 | `GET` | `/supported-contracts` | List the contracts. |
 
 ### Placing an order
@@ -58,7 +58,7 @@ An order that matches is filled at the resting order's price.
 A trader's order never matches their own resting orders.
 An incoming order that reaches one of its own trader's resting orders is cancelled: fills it already made stand, the remainder is cancelled, and the resting order is untouched.
 A market order never rests: whatever it could not fill is cancelled.
-A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for `DELETE /orders/{order_id}`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
+A cancelled order carries a `cancel_reason` (`null` for every other order): `user` for a cancel through `DELETE`, `self_trade` for the self-match above and `market_remainder` for what a market order could not fill.
 If saving to Postgres fails, writes to that contract are refused with a `503` until the app is restarted, because the book and the database no longer agree.
 If the app loses its hold on a contract (that contract's ownership session in Postgres ends, as in a database restart or a broken connection), writes to that contract are refused with a `503` until it is restarted, because another process may be serving it.
 While Postgres is unreachable but the connection survives (a network stall), requests wait and are answered once it recovers, so set your client's timeout with that in mind.
@@ -76,23 +76,24 @@ Both list endpoints answer `422` to a query parameter they do not accept, so a m
 
 ### Getting an order
 
-`GET /orders/{order_id}` returns the order, or `404` if it does not exist.
+An order is named by its contract and its id, since an order id is unique only within its contract.
+`GET /contracts/{contract_id}/orders/{order_id}` returns the order, or `404` if that contract has no such order.
 
 ### Cancelling an order
 
-`DELETE /orders/{order_id}` cancels the order and returns it with the status `cancelled`.
+`DELETE /contracts/{contract_id}/orders/{order_id}` cancels the order and returns it with the status `cancelled`.
 A cancelled order is no longer matched.
 
 | Status | When |
 |---|---|
 | `200` | The order was open or partially filled and is now cancelled. |
-| `404` | The order does not exist. |
+| `404` | That contract has no such order. |
 | `409` | The order is already filled or cancelled. |
 
 ### Listing the trades of an order
 
-`GET /trades?order_id=<id>` returns the trades in which the order took part, as buyer or as seller.
-It answers `404` if the order does not exist.
+`GET /trades?contract_id=<contract>&order_id=<id>` returns the trades in which the order took part, as buyer or as seller.
+It answers `404` if that contract has no such order.
 
 Order validation
 ----------------

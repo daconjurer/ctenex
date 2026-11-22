@@ -159,7 +159,9 @@ class TestPostgresPersistence:
         ).order
 
         # Test
-        await dispatcher.cancel(CancelOrder(order_id=sell.id))
+        await dispatcher.cancel(
+            CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+        )
 
         # Validation
         (row,) = await _rows(sessions, OrderRow)

@@ -13,15 +13,16 @@ from ctenex.domain.engine.dispatcher import (
     utc_now,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive, PlaceOrderOutcome
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import place_limit
+from tests.fixtures.domain import discard, place_limit
 
 
 def _dispatcher(
-    persist=None,
-    persist_cancel=None,
+    persist=discard,
+    persist_cancel=discard,
     clock: Clock = utc_now,
 ) -> Dispatcher:
     engine = MatchingEngine()
@@ -144,20 +145,40 @@ class TestDispatcher:
         ).order
 
         # Test
-        cancel_order_result = await dispatcher.cancel(CancelOrder(order_id=sell.id))
+        cancel_order_result = await dispatcher.cancel(
+            CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+        )
 
         # Validation
         assert isinstance(cancel_order_result, CancelOrderOutcome)
         assert cancel_order_result.order.status == ProcessedOrderStatus.CANCELLED
-        assert dispatcher.engine.get_order(sell.id) is None
+        assert dispatcher.engine.get_order(sell.contract_id, sell.id) is None
 
     async def test_cancel_of_an_unknown_order_is_refused_as_not_live(self):
         order_id = uuid4()
         assert await _dispatcher().cancel(
-            CancelOrder(order_id=order_id),
+            CancelOrder(contract_id=UK_BL_MAR_25, order_id=order_id),
         ) == OrderNotLive(
+            contract_id=UK_BL_MAR_25,
             order_id=order_id,
         )
+
+    async def test_cancel_under_an_unknown_contract_is_refused_as_not_live(self):
+        # Setup
+        dispatcher = _dispatcher()
+        sell = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
+        ).order
+        unknown = ContractId("NO-SUCH")
+
+        # Test
+        refused = await dispatcher.cancel(
+            CancelOrder(contract_id=unknown, order_id=sell.id),
+        )
+
+        # Validation
+        assert refused == OrderNotLive(contract_id=unknown, order_id=sell.id)
+        assert dispatcher.engine.get_order(UK_BL_MAR_25, sell.id) is sell
 
     async def test_a_failed_persist_halts_the_contract(self):
         # Setup
@@ -175,14 +196,21 @@ class TestDispatcher:
         with pytest.raises(ContractHaltedError, match=UK_BL_MAR_25):
             await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
         with pytest.raises(ContractHaltedError):
-            await dispatcher.cancel(CancelOrder(order_id=sell.id))
+            await dispatcher.cancel(
+                CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+            )
 
     async def test_a_contract_is_refused_once_its_ownership_is_lost(self):
         # Setup
         lost = set()
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
-        dispatcher = Dispatcher(engine, owned=lambda contract: contract not in lost)
+        dispatcher = Dispatcher(
+            engine,
+            discard,
+            discard,
+            owned=lambda contract: contract not in lost,
+        )
         sell = (
             await dispatcher.submit(place_limit(uuid4(), OrderSide.SELL, "100"))
         ).order
@@ -192,7 +220,9 @@ class TestDispatcher:
 
         # Validation: another process may be writing it now; the others still serve
         with pytest.raises(ContractHaltedError):
-            await dispatcher.cancel(CancelOrder(order_id=sell.id))
+            await dispatcher.cancel(
+                CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+            )
         await dispatcher.submit(
             place_limit(uuid4(), OrderSide.BUY, "100", contract=DE_BL_MAR_25),
         )
@@ -210,7 +240,9 @@ class TestDispatcher:
         ).order
 
         # Test
-        await dispatcher.cancel(CancelOrder(order_id=sell.id))
+        await dispatcher.cancel(
+            CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+        )
 
         # Validation
         assert persisted == [sell.id]
@@ -227,7 +259,9 @@ class TestDispatcher:
 
         # Test
         with pytest.raises(RuntimeError):
-            await dispatcher.cancel(CancelOrder(order_id=sell.id))
+            await dispatcher.cancel(
+                CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+            )
 
         # Validation
         with pytest.raises(ContractHaltedError):

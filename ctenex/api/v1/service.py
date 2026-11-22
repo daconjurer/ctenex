@@ -10,6 +10,7 @@ from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.outcomes import OrderNotLive
@@ -72,11 +73,11 @@ class ExchangeService:
         outcome = await self.dispatcher.cancel(command)
         if isinstance(outcome, OrderNotLive):
             # Only live orders are in the book; Postgres tells unknown from finished
-            stored = await self.orders.get(command.order_id)
+            stored = await self._stored(command.contract_id, command.order_id)
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
-                f"Order {command.order_id} is {stored.status} and cannot be cancelled",
+                f"Order {command.order_id} is {stored.status.value} and cannot be cancelled",
             )
         return _order_response(outcome.order)
 
@@ -95,25 +96,48 @@ class ExchangeService:
         )
         return [_order_response(row) for row in rows]
 
-    async def get_order(self, order_id: UUID) -> OrderGetResponse:
-        row = await self.orders.get(order_id)
-        if row is None:
+    async def get_order(
+        self,
+        contract_id: ContractId,
+        order_id: UUID,
+    ) -> OrderGetResponse:
+        order = await self._stored(contract_id, order_id)
+        if order is None:
             raise OrderNotFoundError("Order not found")
-        return _order_response(row)
+        return order
 
-    async def get_trades(self, order_id: UUID) -> list[TradeResponse]:
-        row = await self.orders.get(order_id)
-        if row is None:
+    async def get_trades(
+        self,
+        contract_id: ContractId,
+        order_id: UUID,
+    ) -> list[TradeResponse]:
+        order = await self._stored(contract_id, order_id)
+        if order is None:
             raise OrderNotFoundError("Order not found")
-        if row.side == OrderSide.BUY:
-            filter = TradeFilterParams(buy_order_id=order_id)
+        if order.side == OrderSide.BUY:
+            filter = TradeFilterParams(contract_id=contract_id, buy_order_id=order_id)
         else:
-            filter = TradeFilterParams(sell_order_id=order_id)
+            filter = TradeFilterParams(contract_id=contract_id, sell_order_id=order_id)
         trades = await self.trades.get_many(filter=filter)
         return [
             TradeResponse.model_validate(trade, from_attributes=True)
             for trade in trades
         ]
+
+    async def _stored(
+        self,
+        contract_id: ContractId,
+        order_id: UUID,
+    ) -> OrderGetResponse | None:
+        """The stored order with this id, if it belongs to this contract.
+
+        Ids are UUIDs, unique across contracts, so the id finds the row and the
+        contract only has to match; VS-587 makes the key (contract_id, id).
+        """
+        row = await self.orders.get(order_id)
+        if row is None or row.contract_id != contract_id:
+            return None
+        return _order_response(row)
 
     async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
         contracts = await self.contracts.get_many(limit=limit, page=page)

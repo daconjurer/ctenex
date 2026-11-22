@@ -14,7 +14,7 @@ from ctenex.domain.engine.recovery import (
 )
 from ctenex.domain.enums import OpenOrderStatus, OrderSide
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
-from tests.fixtures.domain import limit_order, place_limit
+from tests.fixtures.domain import discard, limit_order, place_limit
 
 NOW = datetime(2025, 1, 1, tzinfo=UTC)
 UK = UK_BL_MAR_25
@@ -24,7 +24,7 @@ DE = DE_BL_MAR_25
 def _dispatcher(clock=lambda: NOW) -> Dispatcher:
     engine = MatchingEngine()
     engine.start(SEEDED_CONTRACTS)
-    return Dispatcher(engine, clock=clock)
+    return Dispatcher(engine, discard, discard, clock=clock)
 
 
 def _resting(
@@ -79,7 +79,7 @@ class TestRebuild:
         await rebuild(dispatcher, _stream(uk, de))
 
         # Validation
-        assert dispatcher.engine.get_order(de.id) is de
+        assert dispatcher.engine.get_order(de.contract_id, de.id) is de
 
     async def test_a_rebuilt_book_matches_by_remaining_quantity_and_time_priority(
         self,

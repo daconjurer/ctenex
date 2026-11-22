@@ -13,6 +13,7 @@ from ctenex.api.v1.schemas.order import (
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.api.v1.service import ExchangeService
 from ctenex.domain.commands import CancelOrder, PlaceOrder
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.persistence.reader import (
     OrderFilter,
     OrderSortOptions,
@@ -56,19 +57,33 @@ async def get_orders(
     )
 
 
-@router.get("/orders/{order_id}")
-async def get_order(order_id: UUID, exchange: Exchange) -> OrderGetResponse:
-    return await exchange.get_order(order_id)
+@router.get("/contracts/{contract_id}/orders/{order_id}")
+async def get_order(
+    contract_id: ContractId,
+    order_id: UUID,
+    exchange: Exchange,
+) -> OrderGetResponse:
+    return await exchange.get_order(contract_id, order_id)
 
 
-@router.delete("/orders/{order_id}")
-async def cancel_order(order_id: UUID, exchange: Exchange) -> OrderGetResponse:
-    return await exchange.cancel_order(CancelOrder(order_id=order_id))
+@router.delete("/contracts/{contract_id}/orders/{order_id}")
+async def cancel_order(
+    contract_id: ContractId,
+    order_id: UUID,
+    exchange: Exchange,
+) -> OrderGetResponse:
+    return await exchange.cancel_order(
+        CancelOrder(contract_id=contract_id, order_id=order_id),
+    )
 
 
 @router.get("/trades")
-async def get_trades(order_id: UUID, exchange: Exchange) -> list[TradeResponse]:
-    return await exchange.get_trades(order_id)
+async def get_trades(
+    contract_id: ContractId,
+    order_id: UUID,
+    exchange: Exchange,
+) -> list[TradeResponse]:
+    return await exchange.get_trades(contract_id, order_id)
 
 
 @router.get("/supported-contracts")

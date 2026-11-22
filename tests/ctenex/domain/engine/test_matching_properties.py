@@ -114,7 +114,9 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         order = data.draw(st.sampled_from(list(self.orders.values())))
         was_resting = order.id in self._book(order.contract_id).orders_by_id
 
-        cancel_order_result = self.engine.cancel_order(CancelOrder(order_id=order.id))
+        cancel_order_result = self.engine.cancel_order(
+            CancelOrder(contract_id=order.contract_id, order_id=order.id),
+        )
 
         # Only a resting order can be cancelled
         assert isinstance(cancel_order_result, CancelOrderOutcome) == was_resting
