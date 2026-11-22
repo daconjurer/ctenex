@@ -102,15 +102,15 @@ class Dispatcher:
         self,
         command: CancelOrder,
     ) -> Result[CancelOrderOutcome, OrderNotLive]:
-        order = self.engine.get_order(command.order_id)
-        if order is None:
-            return OrderNotLive(order_id=command.order_id)
-        async with self._locks[order.contract_id]:
-            self._refuse_if_halted(order.contract_id)
+        contract = command.contract_id
+        if contract not in self._locks:
+            return OrderNotLive(contract_id=contract, order_id=command.order_id)
+        async with self._locks[contract]:
+            self._refuse_if_halted(contract)
             # Decided under the lock: the order may have filled while this waited
             outcome = self.engine.cancel_order(command)
             if isinstance(outcome, CancelOrderOutcome) and self.persist_cancel:
-                await self._persisted(order.contract_id, self.persist_cancel(outcome))
+                await self._persisted(contract, self.persist_cancel(outcome))
             return outcome
 
     def continue_after(self, contract: ContractId, placed_at: datetime) -> None:

@@ -79,7 +79,7 @@ class TestRebuild:
         await rebuild(dispatcher, _stream(uk, de))
 
         # Validation
-        assert dispatcher.engine.get_order(de.id) is de
+        assert dispatcher.engine.get_order(de.contract_id, de.id) is de
 
     async def test_a_rebuilt_book_matches_by_remaining_quantity_and_time_priority(
         self,

@@ -315,6 +315,10 @@ class _ScenarioRunner:
         self.path = path
         self.engine = engine
         self.names: dict[UUID, str] = {}  # order UUID -> the scenario's name for it
+        self.contracts: dict[
+            str,
+            ContractId,
+        ] = {}  # the scenario's name -> its contract
 
     def run(self) -> ScenarioResult:
         scenario = load_scenario(self.path)
@@ -354,6 +358,7 @@ class _ScenarioRunner:
         if order_id in self.names:
             raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
         self.names[order_id] = p.id
+        self.contracts[p.id] = p.contract
         placed_order_outcome = self.engine.place_order(
             p.command(),
             order_id=order_id,
@@ -380,7 +385,11 @@ class _ScenarioRunner:
 
     def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
         cancel_order_result = self.engine.cancel_order(
-            CancelOrder(order_id=_uid(order)),
+            CancelOrder(
+                # An unknown name is refused below, as an order not resting
+                contract_id=self.contracts.get(order, CONTRACT),
+                order_id=_uid(order),
+            ),
         )
         if isinstance(cancel_order_result, OrderNotLive):
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")

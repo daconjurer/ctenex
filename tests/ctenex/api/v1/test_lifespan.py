@@ -98,7 +98,9 @@ class TestRestart:
             client.post("/v1/orders", json=order("sell", "100", "4"))  # first: 6 left
             ask = client.post("/v1/orders", json=order("sell", "105", "5")).json()
             cancelled = client.post("/v1/orders", json=order("sell", "101", "5")).json()
-            client.delete(f"/v1/orders/{cancelled['id']}")
+            client.delete(
+                f"/v1/contracts/{cancelled['contract_id']}/orders/{cancelled['id']}",
+            )
 
         # test
         with TestClient(create_app(routers=[router], lifespan=lifespan)) as client:

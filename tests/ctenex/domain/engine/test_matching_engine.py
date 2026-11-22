@@ -7,6 +7,7 @@ import pytest
 
 from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
+from ctenex.domain.engine.models import ContractId
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,
@@ -14,7 +15,7 @@ from ctenex.domain.enums import (
     ProcessedOrderStatus,
 )
 from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive
-from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
+from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import place, place_limit, place_market
 
 
@@ -342,9 +343,9 @@ class TestSelfMatchPrevention:
         assert placed_order_outcome.trades == []
         assert incoming.status == ProcessedOrderStatus.CANCELLED
         assert incoming.cancel_reason == CancelReason.SELF_TRADE
-        assert self.matching_engine.get_order(incoming.id) is None
+        assert self.matching_engine.get_order(incoming.contract_id, incoming.id) is None
         assert own.status == OpenOrderStatus.OPEN
-        assert self.matching_engine.get_order(own.id) is own
+        assert self.matching_engine.get_order(own.contract_id, own.id) is own
 
     def test_outcome_lists_the_resting_orders_the_cycle_changed(self):
         # Setup: a sell that will be filled and one that will be part-filled
@@ -392,7 +393,7 @@ class TestSelfMatchPrevention:
         assert [t.quantity for t in placed_order_outcome.trades] == [Decimal(3)]
         assert incoming.status == ProcessedOrderStatus.CANCELLED
         assert incoming.remaining_quantity == Decimal(2)
-        assert self.matching_engine.get_order(incoming.id) is None
+        assert self.matching_engine.get_order(incoming.contract_id, incoming.id) is None
         assert own.remaining_quantity == Decimal(5)
 
     @pytest.mark.parametrize(
@@ -464,14 +465,14 @@ class TestOrderLifecycle:
         ).order
 
         # Test
-        found = self.matching_engine.get_order(order.id)
+        found = self.matching_engine.get_order(order.contract_id, order.id)
 
         # Validation
         assert found is order
 
     def test_get_order_unknown_returns_none(self):
         # Test
-        found = self.matching_engine.get_order(uuid4())
+        found = self.matching_engine.get_order(UK_BL_MAR_25, uuid4())
 
         # Validation
         assert found is None
@@ -485,7 +486,7 @@ class TestOrderLifecycle:
 
         # Test
         cancel_order_result = self.matching_engine.cancel_order(
-            CancelOrder(order_id=order.id),
+            CancelOrder(contract_id=order.contract_id, order_id=order.id),
         )
 
         # Validation
@@ -495,15 +496,39 @@ class TestOrderLifecycle:
         assert order.cancel_reason == CancelReason.USER
         assert self.matching_engine.get_orders(UK_BL_MAR_25) == []
 
+    @pytest.mark.parametrize("contract", [DE_BL_MAR_25, "NO-SUCH"])
+    def test_an_order_is_not_cancelled_under_another_contract(self, contract: str):
+        # Setup
+        order = place(
+            self.matching_engine,
+            place_limit(uuid4(), OrderSide.BUY, "100"),
+        ).order
+        command = CancelOrder(contract_id=ContractId(contract), order_id=order.id)
+
+        # Test
+        cancel_order_result = self.matching_engine.cancel_order(command)
+
+        # Validation
+        assert cancel_order_result == OrderNotLive(
+            contract_id=ContractId(contract),
+            order_id=order.id,
+        )
+        assert self.matching_engine.get_order(ContractId(contract), order.id) is None
+        assert self.matching_engine.get_order(UK_BL_MAR_25, order.id) is order
+        assert order.status == OpenOrderStatus.OPEN
+
     def test_cancel_order_unknown_returns_none(self):
         # Test
         order_id = uuid4()
         cancel_order_result = self.matching_engine.cancel_order(
-            CancelOrder(order_id=order_id),
+            CancelOrder(contract_id=UK_BL_MAR_25, order_id=order_id),
         )
 
         # Validation
-        assert cancel_order_result == OrderNotLive(order_id=order_id)
+        assert cancel_order_result == OrderNotLive(
+            contract_id=UK_BL_MAR_25,
+            order_id=order_id,
+        )
 
     def test_cancelled_order_is_not_matched(self):
         # Setup
@@ -511,7 +536,9 @@ class TestOrderLifecycle:
             self.matching_engine,
             place_limit(uuid4(), OrderSide.BUY, "100"),
         ).order
-        self.matching_engine.cancel_order(CancelOrder(order_id=buy.id))
+        self.matching_engine.cancel_order(
+            CancelOrder(contract_id=buy.contract_id, order_id=buy.id),
+        )
 
         # Test
         placed_order_outcome = place(
@@ -533,11 +560,14 @@ class TestOrderLifecycle:
 
         # Test
         cancel_order_result = self.matching_engine.cancel_order(
-            CancelOrder(order_id=buy.id),
+            CancelOrder(contract_id=buy.contract_id, order_id=buy.id),
         )
 
         # Validation
-        assert cancel_order_result == OrderNotLive(order_id=buy.id)
+        assert cancel_order_result == OrderNotLive(
+            contract_id=buy.contract_id,
+            order_id=buy.id,
+        )
         assert buy.status == ProcessedOrderStatus.FILLED
 
     def test_trades_name_the_orders_that_traded(self):

@@ -22,6 +22,15 @@ from ctenex.seed import DE_BL_MAR_25, UK_BL_MAR_25, UK_BL_Q2_25
 pytestmark = pytest.mark.usefixtures("setup_and_teardown_db")
 
 
+def _order_url(order: dict) -> str:
+    """Where an order placed through the API lives: ids are unique per contract."""
+    return f"/v1/contracts/{order['contract_id']}/orders/{order['id']}"
+
+
+def _order_key(order: dict) -> dict[str, str]:
+    return {"contract_id": order["contract_id"], "order_id": order["id"]}
+
+
 @pytest.mark.usefixtures("supported_contract_gb")
 class TestOrdersController:
     def setup_method(self):
@@ -317,7 +326,7 @@ class TestOrdersController:
 
         # test
         posted = client.post(self.url, json=to_jsonable_python(market_order))
-        stored = client.get(f"{self.url}/{posted.json()['id']}")
+        stored = client.get(_order_url(posted.json()))
 
         # validation
         assert stored.status_code == 200
@@ -736,7 +745,7 @@ class TestOrderLifecycle:
         placed = self._place(client, OrderSide.BUY)
 
         # test
-        response = client.get(f"/v1/orders/{placed['id']}")
+        response = client.get(_order_url(placed))
 
         # validation
         assert response.status_code == 200
@@ -744,7 +753,7 @@ class TestOrderLifecycle:
 
     def test_get_unknown_order(self, client: TestClient):
         # test
-        response = client.get(f"/v1/orders/{uuid4()}")
+        response = client.get(f"/v1/contracts/{UK_BL_MAR_25}/orders/{uuid4()}")
 
         # validation
         assert response.status_code == 404
@@ -756,19 +765,19 @@ class TestOrderLifecycle:
         placed = self._place(client, OrderSide.BUY)
 
         # test
-        response = client.delete(f"/v1/orders/{placed['id']}")
+        response = client.delete(_order_url(placed))
 
         # validation
         assert response.status_code == 200
         assert response.json()["status"] == ProcessedOrderStatus.CANCELLED
         assert response.json()["cancel_reason"] == "user"
-        stored = client.get(f"/v1/orders/{placed['id']}").json()
+        stored = client.get(_order_url(placed)).json()
         assert stored["cancel_reason"] == "user"
 
     def test_cancelled_order_is_not_matched(self, client: TestClient):
         # setup
         placed = self._place(client, OrderSide.BUY)
-        client.delete(f"/v1/orders/{placed['id']}")
+        client.delete(_order_url(placed))
 
         # test
         sell = self._place(
@@ -783,7 +792,35 @@ class TestOrderLifecycle:
 
     def test_cancel_unknown_order(self, client: TestClient):
         # test
-        response = client.delete(f"/v1/orders/{uuid4()}")
+        response = client.delete(f"/v1/contracts/{UK_BL_MAR_25}/orders/{uuid4()}")
+
+        # validation
+        assert response.status_code == 404
+
+    def test_an_order_is_not_found_under_another_contract(self, client: TestClient):
+        # setup
+        placed = self._place(client, OrderSide.BUY)
+        elsewhere = {**placed, "contract_id": DE_BL_MAR_25}
+
+        # test
+        got = client.get(_order_url(elsewhere))
+        cancelled = client.delete(_order_url(elsewhere))
+        trades = client.get("/v1/trades", params=_order_key(elsewhere))
+
+        # validation: the order rests untouched in its own contract
+        assert (got.status_code, cancelled.status_code, trades.status_code) == (
+            404,
+            404,
+            404,
+        )
+        assert client.get(_order_url(placed)).json()["status"] == OpenOrderStatus.OPEN
+
+    def test_cancel_under_an_unknown_contract(self, client: TestClient):
+        # setup
+        placed = self._place(client, OrderSide.BUY)
+
+        # test
+        response = client.delete(_order_url({**placed, "contract_id": "NO-SUCH"}))
 
         # validation
         assert response.status_code == 404
@@ -798,14 +835,14 @@ class TestOrderLifecycle:
         )
 
         # test
-        response = client.delete(f"/v1/orders/{buy['id']}")
+        response = client.delete(_order_url(buy))
 
         # validation
         assert response.status_code == 409
         assert response.json()["detail"] == (
             f"Order {buy['id']} is filled and cannot be cancelled"
         )
-        assert client.get("/v1/trades", params={"order_id": buy["id"]}).json()
+        assert client.get("/v1/trades", params=_order_key(buy)).json()
 
     # GET /trades
 
@@ -819,7 +856,7 @@ class TestOrderLifecycle:
         )
 
         # test
-        response = client.get("/v1/trades", params={"order_id": sell["id"]})
+        response = client.get("/v1/trades", params=_order_key(sell))
 
         # validation
         assert response.status_code == 200
@@ -845,9 +882,9 @@ class TestOrderLifecycle:
         assert incoming["status"] == ProcessedOrderStatus.CANCELLED
         assert incoming["trades"] == []
         assert incoming["cancel_reason"] == "self_trade"
-        stored = client.get(f"/v1/orders/{incoming['id']}").json()
+        stored = client.get(_order_url(incoming)).json()
         assert stored["cancel_reason"] == "self_trade"
-        resting = client.get(f"/v1/orders/{own['id']}").json()
+        resting = client.get(_order_url(own)).json()
         assert resting["status"] == OpenOrderStatus.OPEN
         assert resting["cancel_reason"] is None
 

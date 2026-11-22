@@ -120,24 +120,29 @@ class MatchingEngine:
         return self.order_books[contract_id].get_orders()
 
     @_single_thread
-    def get_order(self, order_id: UUID) -> LimitOrder | None:
+    def get_order(self, contract_id: ContractId, order_id: UUID) -> LimitOrder | None:
         """Find a resting order. Filled and cancelled orders are not kept."""
-        for book in self.order_books.values():
-            if order_id in book.orders_by_id:
-                return book.orders_by_id[order_id]
-        return None
+        book = self.order_books.get(contract_id)
+        return None if book is None else book.orders_by_id.get(order_id)
 
     @_single_thread
     def cancel_order(
         self,
         command: CancelOrder,
     ) -> Result[CancelOrderOutcome, OrderNotLive]:
-        """Cancel a resting order, or refuse: it is not in any book."""
-        for book in self.order_books.values():
-            if (order := book.remove_order(command.order_id)) is not None:
-                cancel(order, CancelReason.USER)
-                return CancelOrderOutcome(order=order)
-        return OrderNotLive(order_id=command.order_id)
+        """Cancel a resting order, or refuse: it is not in its contract's book."""
+        not_live = OrderNotLive(
+            contract_id=command.contract_id,
+            order_id=command.order_id,
+        )
+        book = self.order_books.get(command.contract_id)
+        if book is None:
+            return not_live
+        order = book.remove_order(command.order_id)
+        if order is None:
+            return not_live
+        cancel(order, CancelReason.USER)
+        return CancelOrderOutcome(order=order)
 
     def _match_buy_order(self, buy_order: Order) -> Matched:
         trades: list[Trade] = []
