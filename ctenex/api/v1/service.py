@@ -77,7 +77,7 @@ class ExchangeService:
             if stored is None:
                 raise OrderNotFoundError("Order not found")
             raise OrderNotCancellableError(
-                f"Order {command.order_id} is {stored.status} and cannot be cancelled",
+                f"Order {command.order_id} is {stored.status.value} and cannot be cancelled",
             )
         return _order_response(outcome.order)
 
@@ -101,20 +101,20 @@ class ExchangeService:
         contract_id: ContractId,
         order_id: UUID,
     ) -> OrderGetResponse:
-        row = await self._stored(contract_id, order_id)
-        if row is None:
+        order = await self._stored(contract_id, order_id)
+        if order is None:
             raise OrderNotFoundError("Order not found")
-        return _order_response(row)
+        return order
 
     async def get_trades(
         self,
         contract_id: ContractId,
         order_id: UUID,
     ) -> list[TradeResponse]:
-        row = await self._stored(contract_id, order_id)
-        if row is None:
+        order = await self._stored(contract_id, order_id)
+        if order is None:
             raise OrderNotFoundError("Order not found")
-        if row.side == OrderSide.BUY:
+        if order.side == OrderSide.BUY:
             filter = TradeFilterParams(contract_id=contract_id, buy_order_id=order_id)
         else:
             filter = TradeFilterParams(contract_id=contract_id, sell_order_id=order_id)
@@ -124,15 +124,20 @@ class ExchangeService:
             for trade in trades
         ]
 
-    async def _stored(self, contract_id: ContractId, order_id: UUID):
+    async def _stored(
+        self,
+        contract_id: ContractId,
+        order_id: UUID,
+    ) -> OrderGetResponse | None:
         """The stored order with this id, if it belongs to this contract.
 
         Ids are UUIDs, unique across contracts, so the id finds the row and the
-        contract only has to match; VS-587 makes the key (contract_id, id). The row's
-        type is left to inference: only persistence names the table classes.
+        contract only has to match; VS-587 makes the key (contract_id, id).
         """
         row = await self.orders.get(order_id)
-        return row if row is not None and row.contract_id == contract_id else None
+        if row is None or row.contract_id != contract_id:
+            return None
+        return _order_response(row)
 
     async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
         contracts = await self.contracts.get_many(limit=limit, page=page)
