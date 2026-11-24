@@ -6,11 +6,11 @@ from ctenex.core.data_access.filter_sort import BaseFilterParams, SortParams
 from ctenex.core.db.base import AbstractBase
 
 
-class IRead[Entity: AbstractBase, Key](Protocol):
+class IRead[Entity: AbstractBase, Key: tuple[object, ...]](Protocol):
     """Interface for operations that read from the database.
 
-    `Key` is the entity's primary key: one value, or a tuple of them in the key's
-    column order.
+    `Key` is the entity's primary key: a tuple of its columns' values, in the key's
+    column order, with one value for a single-column key.
     """
 
     async def get(

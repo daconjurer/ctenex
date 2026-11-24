@@ -12,7 +12,9 @@ from ctenex.core.db.base import AbstractBase
 from ctenex.domain.exceptions import CoreException
 
 
-class GenericReader[Entity: AbstractBase, Key](IRead[Entity, Key]):
+class GenericReader[Entity: AbstractBase, Key: tuple[object, ...]](
+    IRead[Entity, Key],
+):
     model: type[Entity]
 
     def __init__(self, db: AsyncSessionStream):
@@ -29,13 +31,12 @@ class GenericReader[Entity: AbstractBase, Key](IRead[Entity, Key]):
         key: Key,
         include_deleted: bool = False,
     ) -> Entity | None:
-        """The record with this primary key: one value, or a tuple in the key's order."""
+        """The record with this primary key, its values in the key's column order."""
         logger.info("Getting one {} record by key: {}", self.model.__name__, key)
 
-        values = key if isinstance(key, tuple) else (key,)
         columns = inspect(self.model).primary_key
         statement = select(self.model).where(
-            *(c == v for c, v in zip(columns, values, strict=True)),
+            *(c == v for c, v in zip(columns, key, strict=True)),
         )
         statement = self._exclude_deleted(statement, include_deleted)
 

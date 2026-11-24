@@ -124,7 +124,7 @@ class TradeReader(GenericReader[TradeRow, tuple[str, int, int]]):
     model = TradeRow
 
 
-class ContractReader(GenericReader[ContractRow, UUID]):
+class ContractReader(GenericReader[ContractRow, tuple[UUID]]):
     """Reads the supported contracts."""
 
     model = ContractRow
