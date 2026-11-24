@@ -1,7 +1,7 @@
-from collections.abc import AsyncIterable, Mapping
+from collections.abc import AsyncIterable
 
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.engine.models import ContractId, LastSequences, LimitOrder
 from ctenex.domain.engine.order_book.model import OrderBook
 
 
@@ -33,7 +33,7 @@ class UnorderedRebuildError(Exception):
 async def rebuild(
     dispatcher: Dispatcher,
     orders: AsyncIterable[LimitOrder],
-    last_sequences: Mapping[ContractId, int],
+    last_sequences: LastSequences,
 ) -> None:
     """Load the live orders from Postgres into the books, without matching.
 

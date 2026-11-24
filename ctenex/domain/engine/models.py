@@ -27,6 +27,9 @@ ContractId = NewType("ContractId", str)
 # no order (cancels) take numbers too, so ids have gaps.
 type OrderId = int
 
+# Each contract's highest stored order id, so its next cycle is numbered after it
+type LastSequences = dict[ContractId, OrderId]
+
 # A price or quantity has at most 5 digits, 2 of them decimals, and the journal's
 # columns are sized to match: anything larger cannot be stored
 AMOUNT_DIGITS, AMOUNT_DECIMALS = 5, 2

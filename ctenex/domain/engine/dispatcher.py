@@ -7,7 +7,7 @@ from loguru import logger
 
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, OrderId
 from ctenex.domain.outcomes import (
     CancelOrderOutcome,
     OrderNotLive,
@@ -116,7 +116,7 @@ class Dispatcher:
         last = self._last_placed.get(contract, placed_at)
         self._last_placed[contract] = max(last, placed_at)
 
-    def continue_sequence(self, contract: ContractId, last: int) -> None:
+    def continue_sequence(self, contract: ContractId, last: OrderId) -> None:
         """Number the contract's next cycle after `last`, the highest stored for it.
 
         Stored numbers win over the ones in memory: a cycle that failed to be stored

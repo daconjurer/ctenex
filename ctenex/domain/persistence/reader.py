@@ -13,7 +13,12 @@ from ctenex.core.data_access.filter_sort import (
     SortOptions,
 )
 from ctenex.core.data_access.reader import GenericReader
-from ctenex.domain.engine.models import ContractId, LimitOrder, OrderId
+from ctenex.domain.engine.models import (
+    ContractId,
+    LastSequences,
+    LimitOrder,
+    OrderId,
+)
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
@@ -79,7 +84,7 @@ class OrderReader(GenericReader[OrderRow, tuple[str, OrderId]]):
 
     model = OrderRow
 
-    async def last_sequences(self) -> dict[ContractId, int]:
+    async def last_sequences(self) -> LastSequences:
         """Each contract's highest order id, over every stored order.
 
         Filled, cancelled and soft-deleted orders count too: their ids were taken, so
