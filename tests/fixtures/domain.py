@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
+from itertools import count
 from uuid import UUID, uuid4
 
 import pytest
@@ -24,6 +25,10 @@ from ctenex.seed import (
     build_units,
 )
 from ctenex.settings.application import get_app_settings
+
+# Ids for orders built outside a dispatcher: unique across every contract, so unique
+# within each as the dispatcher's sequences are
+_ids = count(1)
 
 
 async def discard(_: object) -> None:
@@ -61,8 +66,12 @@ def place_market(
 
 
 def place(engine: MatchingEngine, command: PlaceOrder) -> PlaceOrderOutcome:
-    """Place `command` as the dispatcher would, with a fresh id and the time now."""
-    return engine.place_order(command, order_id=uuid4(), placed_at=datetime.now(UTC))
+    """Place `command` as the dispatcher would, with a fresh sequence and the time now."""
+    return engine.place_order(
+        command,
+        sequence=next(_ids),
+        placed_at=datetime.now(UTC),
+    )
 
 
 def limit_order(
@@ -74,6 +83,7 @@ def limit_order(
 ) -> LimitOrder:
     """A limit order as it rests, open with nothing filled, for code below the engine."""
     return LimitOrder(
+        id=next(_ids),
         contract_id=contract,
         trader_id=trader_id,
         side=side,

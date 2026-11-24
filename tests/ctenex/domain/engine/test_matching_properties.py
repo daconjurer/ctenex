@@ -8,7 +8,7 @@ A failing sequence is shrunk to a minimal counterexample.
 
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from hypothesis import strategies as st
 from hypothesis.stateful import (
@@ -27,7 +27,7 @@ from ctenex.domain.commands import (
     PlaceOrder,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, LimitOrder, Order, Trade
+from ctenex.domain.engine.models import ContractId, LimitOrder, Order, OrderId, Trade
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
@@ -54,9 +54,13 @@ class MatchingEngineMachine(RuleBasedStateMachine):
         logger.disable("ctenex")  # a trace per generated step is noise here
         self.engine = MatchingEngine()
         self.engine.start(SEEDED_CONTRACTS)
-        self.orders: dict[UUID, Order] = {}  # every order ever placed
-        self.limit: dict[UUID, Decimal | None] = {}  # its limit price (None = market)
-        self.sequence: dict[UUID, int] = {}  # arrival order
+        # Ids are numbered across every contract here, so they also key these maps
+        self.orders: dict[OrderId, Order] = {}  # every order ever placed
+        self.limit: dict[
+            OrderId,
+            Decimal | None,
+        ] = {}  # its limit price (None = market)
+        self.sequence: dict[OrderId, int] = {}  # arrival order
         self.trades: list[Trade] = []
 
     def teardown(self):
@@ -65,13 +69,13 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     # Operations
 
     def _place(self, command: PlaceOrder, price: Decimal | None):
-        order_id = uuid4()
+        order_id = len(self.orders) + 1
         self.limit[order_id] = price
         self.sequence[order_id] = len(self.sequence)
 
         placed_order_outcome = self.engine.place_order(
             command,
-            order_id=order_id,
+            sequence=order_id,
             placed_at=datetime.now(UTC),
         )
         order = placed_order_outcome.order
@@ -125,6 +129,11 @@ class MatchingEngineMachine(RuleBasedStateMachine):
     # Operation postconditions
 
     def _check_trades(self, incoming: Order, trades: list[Trade]):
+        # Named by the cycle and their place in it, at the cycle's time
+        assert [t.fill for t in trades] == list(range(1, len(trades) + 1))
+        for t in trades:
+            assert t.sequence == incoming.id
+            assert t.generated_at == incoming.placed_at
         for t in trades:
             buy, sell = self.orders[t.buy_order_id], self.orders[t.sell_order_id]
             assert buy.contract_id == sell.contract_id == incoming.contract_id
@@ -226,7 +235,7 @@ class MatchingEngineMachine(RuleBasedStateMachine):
 
     @invariant()
     def quantity_is_conserved(self):
-        traded: dict[UUID, Decimal] = {}
+        traded: dict[OrderId, Decimal] = {}
         for t in self.trades:
             for order_id in (t.buy_order_id, t.sell_order_id):
                 traded[order_id] = traded.get(order_id, Decimal(0)) + t.quantity

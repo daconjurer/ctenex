@@ -57,6 +57,8 @@ sequenceDiagram
         L->>E: add it to its book (no matching)
         L->>D: continue time stamps after its placed_at
     end
+    L->>DB: each contract's highest order id, finished orders included
+    L->>D: continue each contract's sequence after it
     L->>L: refuse to start if a book is crossed
     Note over L: serve requests
 ```
@@ -69,6 +71,7 @@ The app also notices at once when a session ends and refuses that contract's wri
 A network stall ends nothing: the writes wait, and the contract carries on once the network recovers.
 These connections come from their own engine, outside the request pool, since each is held for as long as the app serves.
 The rebuild loads orders in their stored time order, so resting orders keep their remaining quantity and time priority across a restart.
+It also continues each contract's sequence after the highest order id stored for it, over every order and not only the live ones, so no id is ever given twice.
 If startup fails (a crossed book, a database error), the app releases the contract locks and closes its connections before exiting, as it does on a normal shutdown.
 
 An order cycle
@@ -87,8 +90,8 @@ sequenceDiagram
     S->>D: submit(order)
     activate D
     Note over D: take the contract's lock
-    D->>D: stamp placed_at, strictly increasing per contract
-    D->>E: add_order(order)
+    D->>D: number the cycle and stamp placed_at,<br/>both strictly increasing per contract
+    D->>E: place_order(command, sequence, placed_at)
     E-->>D: the order, its trades and the resting orders it changed
     D->>W: save(result)
     W->>DB: one transaction, on the session<br/>holding the contract's lock
@@ -110,3 +113,16 @@ sequenceDiagram
 - If a save fails, the engine has already changed the book and cannot undo it, so the contract is halted.
   A restart rebuilds the book from Postgres, which is the recovery.
 - Cancelling follows the same path: the order is removed from the book and its new status saved under the same lock.
+
+Ids
+---
+
+Each contract numbers its cycles: every order or cancel the engine carries out takes the contract's next sequence number, from 1, under the contract's lock.
+The number is a logical clock: it orders the contract's commands with no ties, which `placed_at` only approximates, and it moves once per cycle, never with time.
+
+- An order's id is the sequence number of the cycle that placed it, so an order is named by `(contract_id, id)`, and a contract's order ids skip the numbers its cancels took.
+- A trade is named by `(contract_id, sequence, fill)`: the cycle that made it (in continuous trading, the incoming order's id) and its position in that cycle, from 1.
+- The engine takes the sequence number and `placed_at` from the dispatcher, and every trade of a cycle carries the cycle's `placed_at`, so the same book and the same inputs always give the same trades.
+  The engine itself reads no clock and draws no id, and an architecture test holds it to that.
+
+These keys are unique across the exchange only because a contract id is never reused, not even for a contract that was deleted: a contract id names one instrument for good.

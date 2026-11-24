@@ -1,5 +1,5 @@
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
@@ -31,7 +31,7 @@ class TestOrderBook:
         order_id = self.order_book.add_order(limit_buy_order)
 
         # Validation
-        assert isinstance(order_id, UUID)
+        assert order_id == limit_buy_order.id
         assert self.order_book.orders_by_id[order_id] == limit_buy_order
         assert limit_buy_order.id in self.order_book.bid_queues[Decimal(100)]
         assert -Decimal(100) in self.order_book.bids
@@ -48,7 +48,7 @@ class TestOrderBook:
         order_id = self.order_book.add_order(limit_sell_order)
 
         # Validation
-        assert isinstance(order_id, UUID)
+        assert order_id == limit_sell_order.id
         assert limit_sell_order.id in self.order_book.ask_queues[Decimal(100)]
         assert Decimal(100) in self.order_book.asks
 
@@ -96,7 +96,7 @@ class TestOrderBook:
         # Setup
 
         # Test
-        result = self.order_book.remove_order(uuid4())
+        result = self.order_book.remove_order(999_999_999)
 
         # Validation
         assert result is None

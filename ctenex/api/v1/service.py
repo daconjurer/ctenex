@@ -1,5 +1,4 @@
 from dataclasses import asdict
-from uuid import UUID
 
 from ctenex.api.v1.schemas.contract import ContractGetResponse
 from ctenex.api.v1.schemas.order import (
@@ -10,7 +9,7 @@ from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.core.data_access.filter_sort import SortParams
 from ctenex.domain.commands import CancelOrder, PlaceOrder
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, OrderId
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.outcomes import OrderNotLive
@@ -99,7 +98,7 @@ class ExchangeService:
     async def get_order(
         self,
         contract_id: ContractId,
-        order_id: UUID,
+        order_id: OrderId,
     ) -> OrderGetResponse:
         order = await self._stored(contract_id, order_id)
         if order is None:
@@ -109,7 +108,7 @@ class ExchangeService:
     async def get_trades(
         self,
         contract_id: ContractId,
-        order_id: UUID,
+        order_id: OrderId,
     ) -> list[TradeResponse]:
         order = await self._stored(contract_id, order_id)
         if order is None:
@@ -127,17 +126,11 @@ class ExchangeService:
     async def _stored(
         self,
         contract_id: ContractId,
-        order_id: UUID,
+        order_id: OrderId,
     ) -> OrderGetResponse | None:
-        """The stored order with this id, if it belongs to this contract.
-
-        Ids are UUIDs, unique across contracts, so the id finds the row and the
-        contract only has to match; VS-587 makes the key (contract_id, id).
-        """
-        row = await self.orders.get(order_id)
-        if row is None or row.contract_id != contract_id:
-            return None
-        return _order_response(row)
+        """The stored order with this key: its id is unique only within its contract."""
+        row = await self.orders.get((contract_id, order_id))
+        return None if row is None else _order_response(row)
 
     async def get_contracts(self, limit: int, page: int) -> list[ContractGetResponse]:
         contracts = await self.contracts.get_many(limit=limit, page=page)

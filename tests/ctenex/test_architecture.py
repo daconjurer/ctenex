@@ -59,6 +59,47 @@ def test_the_commands_rules_and_outcomes_do_not_import_the_api_or_the_database()
     assert _violations(files, (*ENGINE_FORBIDDEN, "fastapi")) == []
 
 
+# The engine's core: given the same book and the same inputs, it gives the same
+# result, so it reads no clock and draws no id. The dispatcher and the rebuild are
+# its shell, and supply both.
+ENGINE_CORE = (
+    "ctenex/domain/engine/matching_engine",
+    "ctenex/domain/engine/order_book",
+    "ctenex/domain/engine/models.py",
+    "ctenex/domain/engine/transitions.py",
+)
+EFFECTS = {"uuid1", "uuid4", "now", "utcnow", "today", "time", "perf_counter"}
+
+
+def _effects(path: Path) -> list[str]:
+    tree = ast.parse(path.read_text())
+    calls = (n.func for n in ast.walk(tree) if isinstance(n, ast.Call))
+    names = (
+        f.attr if isinstance(f, ast.Attribute) else f.id
+        for f in calls
+        if isinstance(f, ast.Attribute | ast.Name)
+    )
+    imported = (
+        alias.name
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ImportFrom)
+        for alias in n.names
+    )
+    return sorted(set(names) & EFFECTS | set(imported) & EFFECTS)
+
+
+def test_the_engine_core_reads_no_clock_and_draws_no_id():
+    files = [
+        f
+        for p in ENGINE_CORE
+        for f in ((ROOT / p).rglob("*.py") if (ROOT / p).is_dir() else [ROOT / p])
+    ]
+
+    assert {
+        str(f.relative_to(ROOT)): effects for f in files if (effects := _effects(f))
+    } == {}
+
+
 def test_only_persistence_the_migration_service_and_alembic_import_the_table_classes():
     allowed = tuple(str(ROOT / p) for p in TABLE_IMPORTERS)
     files = [

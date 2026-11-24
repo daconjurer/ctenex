@@ -2,7 +2,6 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from time import perf_counter
-from uuid import UUID, uuid4
 
 from loguru import logger
 
@@ -19,7 +18,6 @@ from ctenex.domain.outcomes import (
 Persist = Callable[[PlaceOrderOutcome], Awaitable[None]]
 PersistCancel = Callable[[CancelOrderOutcome], Awaitable[None]]
 Clock = Callable[[], datetime]
-OrderIds = Callable[[], UUID]
 Owned = Callable[[ContractId], bool]
 
 TICK = timedelta(microseconds=1)  # Postgres timestamps resolve to the microsecond
@@ -54,8 +52,10 @@ class Dispatcher:
     increasing per contract, so `placed_at` order is the book's queue order whatever
     the wall clock does. Recovery replays the book in that order.
 
-    A command carries neither time nor id: the dispatcher reads both from its sources,
-    `clock` and `order_ids`, when the order is born.
+    Sequence: each cycle that changes the book takes its contract's next number under
+    the lock, from 1 and with no gaps, a logical clock per contract. A place cycle's
+    number is its order's id, so order ids skip the numbers cancels take. A command
+    carries neither time nor id: the dispatcher gives the engine both.
     """
 
     def __init__(
@@ -65,15 +65,14 @@ class Dispatcher:
         persist_cancel: PersistCancel,
         clock: Clock = utc_now,
         owned: Owned = lambda _: True,
-        order_ids: OrderIds = uuid4,
     ):
         self.engine = engine
         self.persist = persist
         self.persist_cancel = persist_cancel
         self._clock = clock
-        self._order_ids = order_ids
         self._owned = owned
         self._last_placed: dict[ContractId, datetime] = {}
+        self._last_sequence: dict[ContractId, int] = {}
         # One lock per book: the engine was started with the registry's contracts
         self._locks = {contract: asyncio.Lock() for contract in engine.order_books}
         self._halted: set[ContractId] = set()
@@ -84,11 +83,9 @@ class Dispatcher:
         async with self._locks[contract]:
             started = perf_counter()
             self._refuse_if_halted(contract)
-            # Stamped in its contract's sequence; VS-587 moves the id and time into
-            # the engine
             result = self.engine.place_order(
                 command,
-                order_id=self._order_ids(),
+                sequence=self._next_sequence(contract),
                 placed_at=self._next_placed_at(contract),
             )
             await self._persisted(contract, self.persist(result))
@@ -109,6 +106,8 @@ class Dispatcher:
             # Decided under the lock: the order may have filled while this waited
             outcome = self.engine.cancel_order(command)
             if isinstance(outcome, CancelOrderOutcome):
+                # A rejection changed nothing, so it takes no number
+                self._next_sequence(contract)
                 await self._persisted(contract, self.persist_cancel(outcome))
             return outcome
 
@@ -116,6 +115,19 @@ class Dispatcher:
         """Stamp the contract's next order after `placed_at`, one already in its book."""
         last = self._last_placed.get(contract, placed_at)
         self._last_placed[contract] = max(last, placed_at)
+
+    def continue_sequence(self, contract: ContractId, last: int) -> None:
+        """Number the contract's next cycle after `last`, the highest stored for it.
+
+        Stored numbers win over the ones in memory: a cycle that failed to be stored
+        gave nobody its number, so the number is free again.
+        """
+        self._last_sequence[contract] = last
+
+    def _next_sequence(self, contract: ContractId) -> int:
+        sequence = self._last_sequence.get(contract, 0) + 1
+        self._last_sequence[contract] = sequence
+        return sequence
 
     def _next_placed_at(self, contract: ContractId) -> datetime:
         now = self._clock()

@@ -13,6 +13,7 @@ from ctenex.domain.persistence.tables import TradeRow as TradeEntity
 # parameter names differ from the columns', which SQLAlchemy requires
 _UPDATE_ORDERS = (
     update(OrderEntity)
+    .where(OrderEntity.contract_id == bindparam("order_contract_id"))
     .where(OrderEntity.id == bindparam("order_id"))
     .values(
         remaining_quantity=bindparam("new_remaining_quantity"),
@@ -67,6 +68,7 @@ class PostgresPersistence:
             _UPDATE_ORDERS,
             [
                 {
+                    "order_contract_id": order.contract_id,
                     "order_id": order.id,
                     "new_remaining_quantity": order.remaining_quantity,
                     "new_status": order.status,

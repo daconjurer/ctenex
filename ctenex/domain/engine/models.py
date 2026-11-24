@@ -1,8 +1,7 @@
-from dataclasses import field
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal, NewType, final
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import ConfigDict, Field
 from pydantic.dataclasses import dataclass
@@ -22,6 +21,11 @@ from ctenex.domain.enums import (
 # registry is the source of truth for which contracts exist: the app builds its books,
 # locks and ownership from it at startup, so onboarding a contract is data, not code.
 ContractId = NewType("ContractId", str)
+
+# An order's id: the sequence number of the cycle that placed it, unique only within
+# its contract, so an order is named by (contract, id). Cycles of commands that place
+# no order (cancels) take numbers too, so ids have gaps.
+type OrderId = int
 
 # A price or quantity has at most 5 digits, 2 of them decimals, and the journal's
 # columns are sized to match: anything larger cannot be stored
@@ -51,7 +55,7 @@ class _OrderFields:
     the same fields.
     """
 
-    id: UUID = field(default_factory=uuid4)
+    id: OrderId
     contract_id: ContractId
     trader_id: UUID
     side: OrderSide
@@ -60,7 +64,7 @@ class _OrderFields:
     status: OrderStatus = OpenOrderStatus.OPEN
     # Set exactly when the status is cancelled
     cancel_reason: CancelReason | None = None
-    placed_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    placed_at: datetime
 
 
 @final
@@ -87,16 +91,19 @@ Order = LimitOrder | MarketOrder
 class Trade:
     """A fill, as the engine makes it and the journal stores it.
 
-    Shaped like `Order`, and built once per fill: Postgres stamps the audit columns.
+    Named by (contract, sequence, fill): the cycle that made it and its position in
+    that cycle, from 1, so a replay of the same cycle names it the same way. Built once
+    per fill: Postgres stamps the audit columns.
     """
 
-    id: UUID = field(default_factory=uuid4)
     contract_id: ContractId
-    buy_order_id: UUID
-    sell_order_id: UUID
+    sequence: int  # the cycle's; in continuous trading, the incoming order's id
+    fill: int
+    buy_order_id: OrderId
+    sell_order_id: OrderId
     price: Decimal
     quantity: Decimal
-    generated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    generated_at: datetime  # the cycle's time
 
 
 class Contract(BaseDomainModel):

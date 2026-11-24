@@ -11,14 +11,10 @@ class Base(DeclarativeBase):
 
 
 class AbstractBase(Base):
+    """The audit columns every table has; its key is the table's own."""
+
     __abstract__ = True
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        type_=UUID(as_uuid=True),
-        primary_key=True,
-        default=uuid.uuid4,
-        nullable=False,
-    )
     created_at: Mapped[datetime] = mapped_column(
         # type_=TIMESTAMP(timezone=True),
         type_=DateTime(timezone=True),
@@ -42,5 +38,18 @@ class AbstractBase(Base):
     is_active: Mapped[bool] = mapped_column(
         type_=Boolean,
         default=True,
+        nullable=False,
+    )
+
+
+class UUIDBase(AbstractBase):
+    """A table keyed by a random UUID."""
+
+    __abstract__ = True
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        type_=UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
         nullable=False,
     )

@@ -1,14 +1,12 @@
-import uuid
-
 from loguru import logger
-from sqlalchemy import Select, select
+from sqlalchemy import Select, inspect, select
 
 from ctenex.core.data_access.filter_sort import (
     BaseFilterParams,
     SortParams,
     model_column,
 )
-from ctenex.core.data_access.interfaces import Entity, IRead
+from ctenex.core.data_access.interfaces import Entity, IRead, Key
 from ctenex.core.db.async_session import AsyncSessionStream
 from ctenex.domain.exceptions import CoreException
 
@@ -27,12 +25,17 @@ class GenericReader(IRead[Entity]):
 
     async def get(
         self,
-        id: uuid.UUID,
+        key: Key,
         include_deleted: bool = False,
     ) -> Entity | None:
-        logger.info("Getting one {} record by ID: {}", self.model.__name__, id)
+        """The record with this primary key: one value, or a tuple in the key's order."""
+        logger.info("Getting one {} record by key: {}", self.model.__name__, key)
 
-        statement = select(self.model).where(model_column(self.model, "id") == id)
+        values = key if isinstance(key, tuple) else (key,)
+        columns = inspect(self.model).primary_key
+        statement = select(self.model).where(
+            *(c == v for c, v in zip(columns, values, strict=True)),
+        )
         statement = self._exclude_deleted(statement, include_deleted)
 
         async with self.db() as session:

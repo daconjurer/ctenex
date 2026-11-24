@@ -9,7 +9,6 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
-from uuid import UUID
 
 import pytest
 from sqlalchemy import select
@@ -45,25 +44,19 @@ def test_scenario_through_postgres(path: Path):
         engine = MatchingEngine()
         engine.start(SEEDED_CONTRACTS)
         persistence = PostgresPersistence(lambda _: sessions)
-        # The scenario names its orders, so the dispatcher takes their ids from it
-        next_ids: list[UUID] = []
-        dispatcher = Dispatcher(
-            engine,
-            persistence.save,
-            persistence.save_cancel,
-            order_ids=next_ids.pop,
-        )
-        returned: list[UUID] = []
+        dispatcher = Dispatcher(engine, persistence.save, persistence.save_cancel)
+        returned: list[tuple[str, int, int]] = []
 
         def place_order(
             command: PlaceOrder,
             *,
-            order_id: UUID,
-            placed_at: datetime,  # the dispatcher stamps its own
+            sequence: int,  # the dispatcher numbers its own cycles
+            placed_at: datetime,  # and stamps its own time
         ) -> PlaceOrderOutcome:
-            next_ids.append(order_id)
             placed_order_outcome = runner.run(dispatcher.submit(command))
-            returned.extend(t.id for t in placed_order_outcome.trades)
+            returned.extend(
+                (t.contract_id, t.sequence, t.fill) for t in placed_order_outcome.trades
+            )
             return placed_order_outcome
 
         persisted = SimpleNamespace(
@@ -79,16 +72,23 @@ def test_scenario_through_postgres(path: Path):
         async def stored():
             async with sessions() as session:
                 live = await session.execute(
-                    select(OrderRow.id, OrderRow.remaining_quantity).where(
-                        OrderRow.status.in_(LIVE),
-                    ),
+                    select(
+                        OrderRow.contract_id,
+                        OrderRow.id,
+                        OrderRow.remaining_quantity,
+                    ).where(OrderRow.status.in_(LIVE)),
                 )
-                trades = await session.scalars(select(TradeRow.id))
-                return {r.id: r.remaining_quantity for r in live}, set(trades)
+                trades = await session.execute(
+                    select(TradeRow.contract_id, TradeRow.sequence, TradeRow.fill),
+                )
+                return (
+                    {(r.contract_id, r.id): r.remaining_quantity for r in live},
+                    {tuple(r) for r in trades},
+                )
 
         live, journalled = runner.run(stored())
         book = {
-            o.id: o.remaining_quantity
+            (o.contract_id, o.id): o.remaining_quantity
             for contract_book in engine.order_books.values()
             for o in contract_book.get_orders()
         }

@@ -6,7 +6,7 @@ import pytest
 
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import LimitOrder
+from ctenex.domain.engine.models import ContractId, LimitOrder
 from ctenex.domain.engine.recovery import (
     CrossedBookError,
     UnorderedRebuildError,
@@ -47,6 +47,14 @@ async def _stream(*orders: LimitOrder):
         yield order
 
 
+async def _rebuild(dispatcher: Dispatcher, *orders: LimitOrder) -> None:
+    """Rebuild from `orders`, as if they were all the contracts had stored."""
+    last: dict[ContractId, int] = {}
+    for order in orders:
+        last[order.contract_id] = max(last.get(order.contract_id, 0), order.id)
+    await rebuild(dispatcher, _stream(*orders), last)
+
+
 class TestRebuild:
     async def test_orders_queue_in_the_order_they_arrive(self):
         # Setup
@@ -54,7 +62,7 @@ class TestRebuild:
         dispatcher = _dispatcher()
 
         # Test
-        await rebuild(dispatcher, _stream(first, second, third))
+        await _rebuild(dispatcher, first, second, third)
 
         # Validation
         queue = dispatcher.engine.order_books[UK].bid_queues[Decimal(100)]
@@ -66,7 +74,7 @@ class TestRebuild:
 
         # Test and validation
         with pytest.raises(UnorderedRebuildError) as e:
-            await rebuild(_dispatcher(), _stream(second, first))
+            await _rebuild(_dispatcher(), second, first)
         assert str(first.id) in str(e.value) and str(second.id) in str(e.value)
 
     async def test_time_priority_is_checked_per_contract(self):
@@ -76,7 +84,7 @@ class TestRebuild:
         dispatcher = _dispatcher()
 
         # Test
-        await rebuild(dispatcher, _stream(uk, de))
+        await _rebuild(dispatcher, uk, de)
 
         # Validation
         assert dispatcher.engine.get_order(de.contract_id, de.id) is de
@@ -88,7 +96,7 @@ class TestRebuild:
         older = _resting(OrderSide.BUY, "100", 1, remaining="6")
         newer = _resting(OrderSide.BUY, "100", 2)
         dispatcher = _dispatcher()
-        await rebuild(dispatcher, _stream(older, newer))
+        await _rebuild(dispatcher, older, newer)
 
         # Test
         placed_order_outcome = await dispatcher.submit(
@@ -110,7 +118,7 @@ class TestRebuild:
 
         # Test
         with pytest.raises(CrossedBookError) as e:
-            await rebuild(dispatcher, _stream(bid, ask))
+            await _rebuild(dispatcher, bid, ask)
 
         # Validation: loading never matches, so the corrupt pair did not trade away
         assert UK in str(e.value)
@@ -124,7 +132,7 @@ class TestRebuild:
         # Setup: the clock reads NOW, the newest rebuilt order is a minute later
         rebuilt = [_resting(OrderSide.BUY, "100", s) for s in (30, 60)]
         dispatcher = _dispatcher()
-        await rebuild(dispatcher, _stream(*rebuilt))
+        await _rebuild(dispatcher, *rebuilt)
         # Test
         new = (
             await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
@@ -134,3 +142,24 @@ class TestRebuild:
         assert new.placed_at > rebuilt[-1].placed_at
         queue = dispatcher.engine.order_books[UK].bid_queues[Decimal(100)]
         assert next(reversed(queue)) == new.id
+
+    async def test_new_orders_are_numbered_after_every_stored_one(self):
+        # Setup: UK's highest stored order (42) is filled, so no live order shows it;
+        # DE stored none
+        live = _resting(OrderSide.BUY, "100", 1)
+        dispatcher = _dispatcher()
+        await rebuild(dispatcher, _stream(live), {UK: max(live.id, 42)})
+
+        # Test
+        uk, de = [
+            (
+                await dispatcher.submit(
+                    place_limit(uuid4(), OrderSide.BUY, "99", contract=contract),
+                )
+            ).order
+            for contract in (UK, DE)
+        ]
+
+        # Validation
+        assert uk.id == max(live.id, 42) + 1
+        assert de.id == 1

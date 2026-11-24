@@ -63,7 +63,7 @@ class TestOrdersController:
 
         assert response.status_code == 200
 
-        assert isinstance(UUID(payload["id"]), UUID)
+        assert isinstance(payload["id"], int)
         assert payload["trader_id"] == str(order_request.trader_id)
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
@@ -99,7 +99,7 @@ class TestOrdersController:
 
         assert response.status_code == 200
 
-        assert isinstance(UUID(payload["id"]), UUID)
+        assert isinstance(payload["id"], int)
         assert payload["trader_id"] == str(order_request.trader_id)
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
@@ -134,7 +134,7 @@ class TestOrdersController:
 
         assert response.status_code == 200
 
-        assert isinstance(UUID(payload["id"]), UUID)
+        assert isinstance(payload["id"], int)
         assert payload["trader_id"] == str(order_request.trader_id)
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
@@ -169,7 +169,7 @@ class TestOrdersController:
 
         assert response.status_code == 200
 
-        assert isinstance(UUID(payload["id"]), UUID)
+        assert isinstance(payload["id"], int)
         assert payload["trader_id"] == str(order_request.trader_id)
         assert payload["contract_id"] == order_request.contract_id
         assert payload["side"] == order_request.side
@@ -753,7 +753,7 @@ class TestOrderLifecycle:
 
     def test_get_unknown_order(self, client: TestClient):
         # test
-        response = client.get(f"/v1/contracts/{UK_BL_MAR_25}/orders/{uuid4()}")
+        response = client.get(f"/v1/contracts/{UK_BL_MAR_25}/orders/999999999")
 
         # validation
         assert response.status_code == 404
@@ -792,7 +792,7 @@ class TestOrderLifecycle:
 
     def test_cancel_unknown_order(self, client: TestClient):
         # test
-        response = client.delete(f"/v1/contracts/{UK_BL_MAR_25}/orders/{uuid4()}")
+        response = client.delete(f"/v1/contracts/{UK_BL_MAR_25}/orders/999999999")
 
         # validation
         assert response.status_code == 404

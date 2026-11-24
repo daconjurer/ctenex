@@ -3,7 +3,6 @@ from collections.abc import Callable, Iterable
 from datetime import datetime
 from functools import wraps
 from typing import Concatenate, NamedTuple
-from uuid import UUID
 
 from loguru import logger
 
@@ -13,6 +12,7 @@ from ctenex.domain.engine.models import (
     LimitOrder,
     MarketOrder,
     Order,
+    OrderId,
     Trade,
 )
 from ctenex.domain.engine.order_book.model import OrderBook
@@ -80,14 +80,17 @@ class MatchingEngine:
         self,
         command: PlaceOrder,
         *,
-        order_id: UUID,
+        sequence: int,
         placed_at: datetime,
     ) -> PlaceOrderOutcome:
         """Place the order `command` asks for and return it plus any trades.
 
-        The engine keeps no trade: they leave in the result, for the journal to store.
+        `sequence` and `placed_at` are the cycle's, from the shell: the order takes the
+        sequence as its id, and every trade of the cycle takes the cycle's time and its
+        position in it, so the same book and inputs always give the same trades. The
+        engine keeps no trade: they leave in the result, for the journal to store.
         """
-        order = accept(command, order_id=order_id, placed_at=placed_at)
+        order = accept(command, order_id=sequence, placed_at=placed_at)
         logger.debug("Placing order: {}", order)
 
         # Try to match the order first
@@ -120,7 +123,11 @@ class MatchingEngine:
         return self.order_books[contract_id].get_orders()
 
     @_single_thread
-    def get_order(self, contract_id: ContractId, order_id: UUID) -> LimitOrder | None:
+    def get_order(
+        self,
+        contract_id: ContractId,
+        order_id: OrderId,
+    ) -> LimitOrder | None:
         """Find a resting order. Filled and cancelled orders are not kept."""
         book = self.order_books.get(contract_id)
         return None if book is None else book.orders_by_id.get(order_id)
@@ -179,10 +186,13 @@ class MatchingEngine:
                 # Create and record the trade
                 trade = Trade(
                     contract_id=order_book.contract_id,
+                    sequence=buy_order.id,
+                    fill=len(trades) + 1,
                     buy_order_id=buy_order.id,
                     sell_order_id=sell_order.id,
                     price=best_ask_price,
                     quantity=trade_quantity,
+                    generated_at=buy_order.placed_at,
                 )
                 trades.append(trade)
                 resting.append(sell_order)
@@ -247,10 +257,13 @@ class MatchingEngine:
                 # Create and record the trade
                 trade = Trade(
                     contract_id=sell_order.contract_id,
+                    sequence=sell_order.id,
+                    fill=len(trades) + 1,
                     buy_order_id=buy_order.id,
                     sell_order_id=sell_order.id,
                     price=best_bid_price,
                     quantity=trade_quantity,
+                    generated_at=sell_order.placed_at,
                 )
                 trades.append(trade)
                 resting.append(buy_order)

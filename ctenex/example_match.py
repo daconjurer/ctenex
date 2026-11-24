@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from decimal import Decimal
-from uuid import UUID, uuid4
+from itertools import count
+from uuid import UUID
 
 from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
@@ -11,11 +12,12 @@ from ctenex.seed import SEEDED_CONTRACTS, UK_BL_MAR_25
 def example_match():
     matching_engine = MatchingEngine()
     matching_engine.start(SEEDED_CONTRACTS)
+    sequence = count(1)
 
     def place(command: PlaceOrder):
         matching_engine.place_order(
             command,
-            order_id=uuid4(),
+            sequence=next(sequence),
             placed_at=datetime.now(UTC),
         )
 

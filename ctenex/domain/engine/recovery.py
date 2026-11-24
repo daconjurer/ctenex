@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Mapping
 
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.models import ContractId, LimitOrder
@@ -33,6 +33,7 @@ class UnorderedRebuildError(Exception):
 async def rebuild(
     dispatcher: Dispatcher,
     orders: AsyncIterable[LimitOrder],
+    last_sequences: Mapping[ContractId, int],
 ) -> None:
     """Load the live orders from Postgres into the books, without matching.
 
@@ -41,6 +42,10 @@ async def rebuild(
     the rebuild fails if they do not, rather than queue them wrongly. Each contract's
     stamping continues after its newest loaded `placed_at`, so new orders queue behind
     the rebuilt ones whatever the wall clock says.
+
+    `last_sequences` is each contract's highest stored order id, over every order and
+    not only the live ones, so the next cycle is numbered after it and no id repeats:
+    the highest may belong to a filled or cancelled order.
     """
     books = dispatcher.engine.order_books
     previous: dict[ContractId, LimitOrder] = {}
@@ -56,6 +61,8 @@ async def rebuild(
         books[order.contract_id].add_order(order)
         dispatcher.continue_after(order.contract_id, order.placed_at)
         previous[order.contract_id] = order
+    for contract, last in last_sequences.items():
+        dispatcher.continue_sequence(contract, last)
     for book in books.values():
         _refuse_if_crossed(book)
 

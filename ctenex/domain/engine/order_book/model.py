@@ -1,10 +1,9 @@
 from collections import OrderedDict, defaultdict
 from decimal import Decimal
-from uuid import UUID
 
 from sortedcontainers import SortedSet
 
-from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.engine.models import ContractId, LimitOrder, OrderId
 from ctenex.domain.enums import OrderSide
 
 
@@ -23,24 +22,24 @@ class OrderBook:
 
         # Time-based queues at each price level, by order id: fills take the head and
         # cancels take any order, both in constant time
-        self.bid_queues: defaultdict[Decimal, OrderedDict[UUID, LimitOrder]] = (
+        self.bid_queues: defaultdict[Decimal, OrderedDict[OrderId, LimitOrder]] = (
             defaultdict(
                 OrderedDict,
             )
         )
-        self.ask_queues: defaultdict[Decimal, OrderedDict[UUID, LimitOrder]] = (
+        self.ask_queues: defaultdict[Decimal, OrderedDict[OrderId, LimitOrder]] = (
             defaultdict(
                 OrderedDict,
             )
         )
 
         # Fast lookup for orders by ID
-        self.orders_by_id: dict[UUID, LimitOrder] = {}
+        self.orders_by_id: dict[OrderId, LimitOrder] = {}
 
     def get_orders(self) -> list[LimitOrder]:
         return list(self.orders_by_id.values())
 
-    def add_order(self, order: LimitOrder) -> UUID:
+    def add_order(self, order: LimitOrder) -> OrderId:
         """Add an order to the appropriate side of the book."""
 
         self.orders_by_id[order.id] = order
@@ -54,7 +53,7 @@ class OrderBook:
 
         return order.id
 
-    def remove_order(self, order_id: UUID) -> LimitOrder | None:
+    def remove_order(self, order_id: OrderId) -> LimitOrder | None:
         """Take an order off the book, or `None` if it is not resting here."""
         if order_id not in self.orders_by_id:
             return None

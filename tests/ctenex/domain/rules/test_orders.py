@@ -21,6 +21,7 @@ from ctenex.seed import UK_BL_MAR_25
 
 def make_limit(**overrides) -> LimitOrder:
     fields = {
+        "id": 1,
         "contract_id": UK_BL_MAR_25,
         "trader_id": uuid4(),
         "side": OrderSide.BUY,
@@ -35,6 +36,7 @@ def make_limit(**overrides) -> LimitOrder:
 
 def make_market(**overrides) -> MarketOrder:
     fields = {
+        "id": 1,
         "contract_id": UK_BL_MAR_25,
         "trader_id": uuid4(),
         "side": OrderSide.BUY,

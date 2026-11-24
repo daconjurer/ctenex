@@ -14,7 +14,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field
 from pydantic.dataclasses import dataclass
 
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, OrderId
 from ctenex.domain.enums import OrderSide, OrderType
 
 _COMMAND = ConfigDict(extra="forbid")
@@ -57,7 +57,7 @@ class CancelOrder(Command):
     """Cancel what is left of a resting order: an order id is unique in its contract."""
 
     contract_id: ContractId
-    order_id: UUID
+    order_id: OrderId
 
 
 # Told apart by `type` when parsed

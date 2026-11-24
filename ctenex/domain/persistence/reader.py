@@ -6,14 +6,14 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import ValidationInfo, field_validator
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement, func, select
 
 from ctenex.core.data_access.filter_sort import (
     BaseFilterParams,
     SortOptions,
 )
 from ctenex.core.data_access.reader import GenericReader
-from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.engine.models import ContractId, LimitOrder, OrderId
 from ctenex.domain.enums import (
     OpenOrderStatus,
     OrderSide,
@@ -58,8 +58,8 @@ class TradeFilterParams(BaseFilterParams):
     contract_id: str | None = None
     price: Decimal | None = None
     quantity: Decimal | None = None
-    buy_order_id: UUID | None = None
-    sell_order_id: UUID | None = None
+    buy_order_id: OrderId | None = None
+    sell_order_id: OrderId | None = None
 
 
 class OrderFilter(OrderFilterParams):
@@ -78,6 +78,19 @@ class OrderReader(GenericReader[OrderRow]):
     """Reads stored orders; writes go through the dispatcher."""
 
     model = OrderRow
+
+    async def last_sequences(self) -> dict[ContractId, int]:
+        """Each contract's highest order id, over every stored order.
+
+        Filled, cancelled and soft-deleted orders count too: their ids were taken, so
+        the next cycle must be numbered after them.
+        """
+        statement = select(OrderRow.contract_id, func.max(OrderRow.id)).group_by(
+            OrderRow.contract_id,
+        )
+        async with self.db() as session:
+            rows = (await session.execute(statement)).all()
+        return {ContractId(contract): last for contract, last in rows}
 
     async def stream_live_orders(self) -> AsyncIterator[LimitOrder]:
         """Every open and partially filled order, of every contract, in time priority.
