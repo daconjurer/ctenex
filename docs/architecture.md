@@ -117,8 +117,21 @@ sequenceDiagram
 Ids
 ---
 
-Each contract numbers its cycles: every order or cancel the engine carries out takes the contract's next sequence number, from 1, under the contract's lock.
+A **cycle** is one command's turn on its contract: the dispatcher takes the contract's lock, the engine carries out the command, the outcome is journaled, and the lock is released.
+Every order and every cancel the engine carries out has exactly one cycle; a cancel's cycle matches nothing.
+
+Each contract numbers its cycles: every cycle takes the contract's next **sequence** number, from 1, under the contract's lock.
 The number is a logical clock: it orders the contract's commands with no ties, which `placed_at` only approximates, and it moves once per cycle, never with time.
+A trade's **fill** is its position within the cycle that made it, from 1.
+
+| Numbering | Gaps? | Why |
+|---|---|---|
+| Cycles (sequence) | none | every cycle takes the next number |
+| Orders | yes | an order takes the number of the cycle that placed it, and a cancel's cycle takes a number without placing an order |
+| Fills within a cycle | none | 1, 2, 3 and so on |
+
+A cycle whose journal write fails stores nothing, and its number is given again after the rebuild, so what Postgres holds has no gaps in the cycles.
+A refused command (a halted contract's `503`, a validation `422`, a cancel of an order that is not resting) changes nothing and takes no number.
 
 - An order's id is the sequence number of the cycle that placed it, so an order is named by `(contract_id, id)`, and a contract's order ids skip the numbers its cancels took.
 - A trade is named by `(contract_id, sequence, fill)`: the cycle that made it (in continuous trading, the incoming order's id) and its position in that cycle, from 1.
