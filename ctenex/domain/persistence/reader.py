@@ -74,7 +74,7 @@ class OrderSortOptions(SortOptions):
     placed_at = "placed_at"
 
 
-class OrderReader(GenericReader[OrderRow]):
+class OrderReader(GenericReader[OrderRow, tuple[str, OrderId]]):
     """Reads stored orders; writes go through the dispatcher."""
 
     model = OrderRow
@@ -113,13 +113,13 @@ class OrderReader(GenericReader[OrderRow]):
                     yield LimitOrder(**row)
 
 
-class TradeReader(GenericReader[TradeRow]):
+class TradeReader(GenericReader[TradeRow, tuple[str, int, int]]):
     """Reads stored trades."""
 
     model = TradeRow
 
 
-class ContractReader(GenericReader[ContractRow]):
+class ContractReader(GenericReader[ContractRow, UUID]):
     """Reads the supported contracts."""
 
     model = ContractRow

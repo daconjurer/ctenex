@@ -1,19 +1,17 @@
-import uuid
-from typing import Protocol, TypeVar
+from typing import Protocol
 
 from pydantic import BaseModel
 
 from ctenex.core.data_access.filter_sort import BaseFilterParams, SortParams
 from ctenex.core.db.base import AbstractBase
 
-Entity = TypeVar("Entity", bound=AbstractBase)
 
-# A record's primary key: one value, or a tuple of them in the key's column order
-type Key = uuid.UUID | int | str | tuple[uuid.UUID | int | str, ...]
+class IRead[Entity: AbstractBase, Key](Protocol):
+    """Interface for operations that read from the database.
 
-
-class IRead(Protocol[Entity]):
-    """Interface for operations that read from the database."""
+    `Key` is the entity's primary key: one value, or a tuple of them in the key's
+    column order.
+    """
 
     async def get(
         self,

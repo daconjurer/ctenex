@@ -6,12 +6,13 @@ from ctenex.core.data_access.filter_sort import (
     SortParams,
     model_column,
 )
-from ctenex.core.data_access.interfaces import Entity, IRead, Key
+from ctenex.core.data_access.interfaces import IRead
 from ctenex.core.db.async_session import AsyncSessionStream
+from ctenex.core.db.base import AbstractBase
 from ctenex.domain.exceptions import CoreException
 
 
-class GenericReader(IRead[Entity]):
+class GenericReader[Entity: AbstractBase, Key](IRead[Entity, Key]):
     model: type[Entity]
 
     def __init__(self, db: AsyncSessionStream):
