@@ -119,6 +119,9 @@ class TestRestart:
         ]
         assert [t["sell_order_id"] for t in lifted["trades"]] == [ask["id"]]
         assert placed[probe["id"]] > placed[second["id"]]
+        # The newest stored order is cancelled, so no live order shows its id, and
+        # still no id is given twice
+        assert probe["id"] > cancelled["id"]
 
 
 class TestOwnership:

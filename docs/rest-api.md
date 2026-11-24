@@ -77,6 +77,7 @@ Both list endpoints answer `422` to a query parameter they do not accept, so a m
 ### Getting an order
 
 An order is named by its contract and its id, since an order id is unique only within its contract.
+The id is a number: the exchange numbers each contract's orders and cancels in the order it handles them, from 1, so a contract's order ids increase with time and skip the numbers its cancels took.
 `GET /contracts/{contract_id}/orders/{order_id}` returns the order, or `404` if that contract has no such order.
 
 ### Cancelling an order

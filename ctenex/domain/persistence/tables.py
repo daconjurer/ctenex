@@ -5,12 +5,12 @@ from datetime import datetime
 from decimal import Decimal
 from typing import ClassVar
 
-from sqlalchemy import CheckConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import CheckConstraint, ForeignKeyConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import ForeignKey
-from sqlalchemy.types import DECIMAL, UUID, DateTime, String
+from sqlalchemy.types import DECIMAL, UUID, BigInteger, DateTime, Integer, String
 
-from ctenex.core.db.base import AbstractBase
+from ctenex.core.db.base import AbstractBase, UUIDBase
 from ctenex.domain.engine.models import AMOUNT_DECIMALS, AMOUNT_DIGITS
 from ctenex.domain.enums import (
     CancelReason,
@@ -26,52 +26,7 @@ from ctenex.domain.enums import (
 AMOUNT = DECIMAL(precision=AMOUNT_DIGITS, scale=AMOUNT_DECIMALS)
 
 
-class BaseOrder(AbstractBase):
-    """
-    A generic model for orders. This is not a table in the database,
-    but a base class for the 'Order', 'Bid', and 'Ask' classes.
-
-    The 'status' column is meant to be implemented by the subclasses
-    so they can set their own restrictions on the status.
-    """
-
-    __abstract__ = True
-
-    contract_id: Mapped[str] = mapped_column(
-        type_=String,
-        nullable=False,
-    )
-    trader_id: Mapped[uuid.UUID] = mapped_column(
-        type_=UUID(as_uuid=True),
-        nullable=False,
-    )
-    side: Mapped[OrderSide] = mapped_column(
-        type_=String,
-        nullable=False,
-    )
-    type: Mapped[OrderType] = mapped_column(
-        type_=String,
-        nullable=False,
-    )
-    # Market orders have no price
-    price: Mapped[Decimal | None] = mapped_column(
-        type_=AMOUNT,
-        nullable=True,
-        index=True,
-    )
-    quantity: Mapped[Decimal] = mapped_column(
-        type_=AMOUNT,
-        nullable=False,
-    )
-    placed_at: Mapped[datetime] = mapped_column(
-        nullable=False,
-        type_=DateTime(timezone=True),
-        server_default=func.now(),
-        index=True,
-    )
-
-
-class ContractRow(AbstractBase):
+class ContractRow(UUIDBase):
     __tablename__ = "contracts"
     __table_args__: ClassVar = {"schema": "metadata"}
 
@@ -106,7 +61,7 @@ class ContractRow(AbstractBase):
     currency: Mapped[str] = mapped_column(ForeignKey("metadata.currencies.currency_id"))
 
 
-class Country(AbstractBase):
+class Country(UUIDBase):
     __tablename__ = "countries"
     __table_args__: ClassVar = {"schema": "metadata"}
 
@@ -120,7 +75,7 @@ class Country(AbstractBase):
     )
 
 
-class Unit(AbstractBase):
+class Unit(UUIDBase):
     __tablename__ = "units"
     __table_args__: ClassVar = {"schema": "metadata"}
 
@@ -134,7 +89,7 @@ class Unit(AbstractBase):
     )
 
 
-class Currency(AbstractBase):
+class Currency(UUIDBase):
     __tablename__ = "currencies"
     __table_args__: ClassVar = {"schema": "metadata"}
 
@@ -151,7 +106,13 @@ class Currency(AbstractBase):
 # Book aggregate
 
 
-class OrderRow(BaseOrder):
+class OrderRow(AbstractBase):
+    """An order as the journal stores it, named by its contract and its id.
+
+    The id is the sequence number of the cycle that placed the order, unique only
+    within its contract.
+    """
+
     __tablename__ = "orders"
     # The order rules of `ctenex.domain.rules.orders` that a row can hold, so a stored
     # order cannot break them either; nothing bounds the price's sign
@@ -187,6 +148,31 @@ class OrderRow(BaseOrder):
         {"schema": "book"},
     )
 
+    contract_id: Mapped[str] = mapped_column(type_=String, primary_key=True)
+    id: Mapped[int] = mapped_column(
+        type_=BigInteger,
+        primary_key=True,
+        autoincrement=False,
+    )
+    trader_id: Mapped[uuid.UUID] = mapped_column(
+        type_=UUID(as_uuid=True),
+        nullable=False,
+    )
+    side: Mapped[OrderSide] = mapped_column(type_=String, nullable=False)
+    type: Mapped[OrderType] = mapped_column(type_=String, nullable=False)
+    # Market orders have no price
+    price: Mapped[Decimal | None] = mapped_column(
+        type_=AMOUNT,
+        nullable=True,
+        index=True,
+    )
+    quantity: Mapped[Decimal] = mapped_column(type_=AMOUNT, nullable=False)
+    placed_at: Mapped[datetime] = mapped_column(
+        nullable=False,
+        type_=DateTime(timezone=True),
+        server_default=func.now(),
+        index=True,
+    )
     remaining_quantity: Mapped[Decimal] = mapped_column(
         type_=AMOUNT,
         nullable=False,
@@ -203,78 +189,42 @@ class OrderRow(BaseOrder):
     )
 
 
-class BaseTrade(AbstractBase):
-    __abstract__ = True
+class TradeRow(AbstractBase):
+    """A trade as the journal stores it, named by (contract, sequence, fill).
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        type_=UUID(as_uuid=True),
+    `sequence` is the cycle that made it (in continuous trading, the incoming order's
+    id) and `fill` its position in that cycle, from 1.
+    """
+
+    __tablename__ = "trades"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["contract_id", "buy_order_id"],
+            ["book.orders.contract_id", "book.orders.id"],
+        ),
+        ForeignKeyConstraint(
+            ["contract_id", "sell_order_id"],
+            ["book.orders.contract_id", "book.orders.id"],
+        ),
+        {"schema": "book"},
+    )
+
+    contract_id: Mapped[str] = mapped_column(type_=String, primary_key=True)
+    sequence: Mapped[int] = mapped_column(
+        type_=BigInteger,
         primary_key=True,
-        default=uuid.uuid4,
-        nullable=False,
+        autoincrement=False,
     )
-    contract_id: Mapped[str] = mapped_column(
-        type_=String,
-        nullable=False,
+    fill: Mapped[int] = mapped_column(
+        type_=Integer,
+        primary_key=True,
+        autoincrement=False,
     )
-    price: Mapped[Decimal] = mapped_column(
-        type_=AMOUNT,
-        nullable=False,
-    )
-    quantity: Mapped[Decimal] = mapped_column(
-        type_=AMOUNT,
-        nullable=False,
-    )
+    buy_order_id: Mapped[int] = mapped_column(type_=BigInteger, nullable=False)
+    sell_order_id: Mapped[int] = mapped_column(type_=BigInteger, nullable=False)
+    price: Mapped[Decimal] = mapped_column(type_=AMOUNT, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(type_=AMOUNT, nullable=False)
     generated_at: Mapped[datetime] = mapped_column(
         type_=DateTime(timezone=True),
-        default=func.now,
         nullable=False,
     )
-
-
-class TradeRow(BaseTrade):
-    __tablename__ = "trades"
-    __table_args__: ClassVar = {"schema": "book"}
-
-    buy_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
-    sell_order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("book.orders.id"))
-
-    bid = relationship(OrderRow, foreign_keys=[buy_order_id])
-    ask = relationship(OrderRow, foreign_keys=[sell_order_id])
-
-
-# History aggregate
-
-
-class ProcessedOrder(BaseOrder):
-    __abstract__ = True
-
-    filled_at: Mapped[datetime] = mapped_column(
-        type_=DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-        index=True,
-    )
-    status: Mapped[OrderStatus] = mapped_column(
-        type_=String,
-        nullable=False,
-    )
-
-
-class HistoricOrder(ProcessedOrder):
-    __tablename__ = "historic_orders"
-    __table_args__: ClassVar = {"schema": "history"}
-
-
-class HistoricTrade(BaseTrade):
-    __tablename__ = "trades_history"
-    __table_args__: ClassVar = {"schema": "history"}
-
-    buy_order_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("history.historic_orders.id"),
-    )
-    sell_order_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("history.historic_orders.id"),
-    )
-
-    bid = relationship(HistoricOrder, foreign_keys=[buy_order_id])
-    ask = relationship(HistoricOrder, foreign_keys=[sell_order_id])

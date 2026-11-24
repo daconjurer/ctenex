@@ -1,19 +1,20 @@
-import uuid
-
 from loguru import logger
-from sqlalchemy import Select, select
+from sqlalchemy import Select, inspect, select
 
 from ctenex.core.data_access.filter_sort import (
     BaseFilterParams,
     SortParams,
     model_column,
 )
-from ctenex.core.data_access.interfaces import Entity, IRead
+from ctenex.core.data_access.interfaces import IRead
 from ctenex.core.db.async_session import AsyncSessionStream
+from ctenex.core.db.base import AbstractBase
 from ctenex.domain.exceptions import CoreException
 
 
-class GenericReader(IRead[Entity]):
+class GenericReader[Entity: AbstractBase, Key: tuple[object, ...]](
+    IRead[Entity, Key],
+):
     model: type[Entity]
 
     def __init__(self, db: AsyncSessionStream):
@@ -27,12 +28,16 @@ class GenericReader(IRead[Entity]):
 
     async def get(
         self,
-        id: uuid.UUID,
+        key: Key,
         include_deleted: bool = False,
     ) -> Entity | None:
-        logger.info("Getting one {} record by ID: {}", self.model.__name__, id)
+        """The record with this primary key, its values in the key's column order."""
+        logger.info("Getting one {} record by key: {}", self.model.__name__, key)
 
-        statement = select(self.model).where(model_column(self.model, "id") == id)
+        columns = inspect(self.model).primary_key
+        statement = select(self.model).where(
+            *(c == v for c, v in zip(columns, key, strict=True)),
+        )
         statement = self._exclude_deleted(statement, include_deleted)
 
         async with self.db() as session:

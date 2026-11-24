@@ -52,6 +52,8 @@ class DatabaseManager:
             await conn.run_sync(Base.metadata.drop_all)
             # Not a model table, but it would claim the dropped schema is migrated
             await conn.execute(text("DROP TABLE IF EXISTS alembic_version"))
+            # No model's any more (0006), but a database migrated before keeps it
+            await conn.execute(text("DROP SCHEMA IF EXISTS history CASCADE"))
 
 
 class AsyncDatabaseConnection:

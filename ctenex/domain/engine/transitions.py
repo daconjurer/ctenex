@@ -6,15 +6,14 @@ fill stays a few writes. An order is checked once, when `accept` builds it.
 
 from datetime import datetime
 from decimal import Decimal
-from uuid import UUID
 
 from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder, PlaceOrder
-from ctenex.domain.engine.models import LimitOrder, MarketOrder, Order
+from ctenex.domain.engine.models import LimitOrder, MarketOrder, Order, OrderId
 from ctenex.domain.enums import CancelReason, OpenOrderStatus, ProcessedOrderStatus
 from ctenex.domain.rules.orders import check_order
 
 
-def accept(command: PlaceOrder, *, order_id: UUID, placed_at: datetime) -> Order:
+def accept(command: PlaceOrder, *, order_id: OrderId, placed_at: datetime) -> Order:
     """The order `command` places, open with nothing filled yet."""
     born = {
         "id": order_id,

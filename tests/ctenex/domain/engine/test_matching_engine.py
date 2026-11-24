@@ -1,5 +1,5 @@
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -7,7 +7,7 @@ import pytest
 
 from ctenex.domain.commands import CancelOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, Trade
 from ctenex.domain.enums import (
     CancelReason,
     OpenOrderStatus,
@@ -49,21 +49,51 @@ class TestMatchingEngine:
         assert "not thread-safe" in str(errors[0])
         assert self.matching_engine.get_orders(UK_BL_MAR_25) == []
 
-    def test_the_order_is_born_with_the_given_id_and_time(self):
+    def test_the_same_book_and_cycle_give_the_same_trades(self):
+        # Setup: two engines given the same commands, numbers and times
+        seller, buyer = uuid4(), uuid4()
+        at = datetime(2025, 3, 1, tzinfo=UTC)
+        cycles = [
+            (place_limit(seller, OrderSide.SELL, "100", "4"), 1),
+            (place_limit(seller, OrderSide.SELL, "101", "4"), 2),
+            (place_limit(buyer, OrderSide.BUY, "101", "6"), 3),
+        ]
+
+        def trades_of_last_cycle() -> list[Trade]:
+            engine = MatchingEngine()
+            engine.start(SEEDED_CONTRACTS)
+            outcomes = [
+                engine.place_order(command, sequence=n, placed_at=at + timedelta(n))
+                for command, n in cycles
+            ]
+            return outcomes[-1].trades
+
+        # Test
+        first, second = trades_of_last_cycle(), trades_of_last_cycle()
+
+        # Validation: named by the cycle and their place in it, at the cycle's time
+        assert first == second
+        assert [(t.sequence, t.fill, t.sell_order_id) for t in first] == [
+            (3, 1, 1),
+            (3, 2, 2),
+        ]
+        assert {t.generated_at for t in first} == {at + timedelta(3)}
+
+    def test_the_order_is_born_with_the_cycle_s_sequence_and_time(self):
         # Setup
-        order_id, placed_at = uuid4(), datetime(2025, 3, 1, tzinfo=UTC)
+        sequence, placed_at = 7, datetime(2025, 3, 1, tzinfo=UTC)
         command = place_limit(uuid4(), OrderSide.BUY, "100")
 
         # Test
         placed_order_outcome = self.matching_engine.place_order(
             command,
-            order_id=order_id,
+            sequence=sequence,
             placed_at=placed_at,
         )
 
         # Validation
         order = placed_order_outcome.order
-        assert order.id == order_id
+        assert order.id == sequence
         assert order.placed_at == placed_at
         assert order.trader_id == command.trader_id
         assert order.quantity == command.quantity
@@ -472,7 +502,7 @@ class TestOrderLifecycle:
 
     def test_get_order_unknown_returns_none(self):
         # Test
-        found = self.matching_engine.get_order(UK_BL_MAR_25, uuid4())
+        found = self.matching_engine.get_order(UK_BL_MAR_25, 999_999_999)
 
         # Validation
         assert found is None
@@ -519,7 +549,7 @@ class TestOrderLifecycle:
 
     def test_cancel_order_unknown_returns_none(self):
         # Test
-        order_id = uuid4()
+        order_id = 999_999_999
         cancel_order_result = self.matching_engine.cancel_order(
             CancelOrder(contract_id=UK_BL_MAR_25, order_id=order_id),
         )

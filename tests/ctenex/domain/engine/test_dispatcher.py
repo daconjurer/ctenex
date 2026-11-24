@@ -154,8 +154,31 @@ class TestDispatcher:
         assert cancel_order_result.order.status == ProcessedOrderStatus.CANCELLED
         assert dispatcher.engine.get_order(sell.contract_id, sell.id) is None
 
+    async def test_each_contract_numbers_its_cycles_and_cancels_take_a_number(self):
+        # Setup
+        dispatcher = _dispatcher()
+
+        async def place(contract: ContractId) -> int:
+            command = place_limit(uuid4(), OrderSide.BUY, "100", contract=contract)
+            return (await dispatcher.submit(command)).order.id
+
+        # Test
+        uk_first = await place(UK_BL_MAR_25)
+        de_first = await place(DE_BL_MAR_25)
+        await dispatcher.cancel(
+            CancelOrder(contract_id=UK_BL_MAR_25, order_id=uk_first),
+        )
+        refused = await dispatcher.cancel(
+            CancelOrder(contract_id=UK_BL_MAR_25, order_id=uk_first),
+        )
+        uk_next = await place(UK_BL_MAR_25)
+
+        # Validation: the cancel took 2, the refused one changed nothing
+        assert isinstance(refused, OrderNotLive)
+        assert (uk_first, de_first, uk_next) == (1, 1, 3)
+
     async def test_cancel_of_an_unknown_order_is_refused_as_not_live(self):
-        order_id = uuid4()
+        order_id = 999_999_999
         assert await _dispatcher().cancel(
             CancelOrder(contract_id=UK_BL_MAR_25, order_id=order_id),
         ) == OrderNotLive(

@@ -1,4 +1,5 @@
 import asyncio
+from itertools import count
 from uuid import uuid4
 
 import pytest
@@ -176,7 +177,7 @@ class TestMigrations:
                 )
 
         # test
-        await run(command.upgrade, "head")
+        await run(command.upgrade, "0005")
 
         # validation
         async with engine.connect() as conn:
@@ -201,7 +202,7 @@ class TestMigrations:
             async with engine.begin() as conn:
                 await conn.execute(
                     text(INSERT_ORDER),
-                    {"id": uuid4(), "status": "cancelled"},
+                    {"id": 1, "status": "cancelled"},
                 )
 
     async def test_market_orders_lose_the_price_they_needed_before_0002(
@@ -223,7 +224,7 @@ class TestMigrations:
             )
 
         # test
-        await run(command.upgrade, "head")
+        await run(command.upgrade, "0005")
 
         # validation
         async with engine.connect() as conn:
@@ -238,6 +239,7 @@ class TestMigrations:
         await run(command.upgrade, "head")
 
         # test
+        ids = count(1)
         async with engine.begin() as conn:
             for order in (
                 VALID_ORDER,
@@ -257,7 +259,7 @@ class TestMigrations:
                     "status": "filled",
                 },
             ):
-                await conn.execute(text(INSERT_ANY_ORDER), {**order, "id": uuid4()})
+                await conn.execute(text(INSERT_ANY_ORDER), {**order, "id": next(ids)})
 
         # validation
         async with engine.connect() as conn:
@@ -298,5 +300,68 @@ class TestMigrations:
             async with engine.begin() as conn:
                 await conn.execute(
                     text(INSERT_ANY_ORDER),
-                    {**VALID_ORDER, **broken, "id": uuid4()},
+                    {**VALID_ORDER, **broken, "id": 1},
+                )
+
+    async def test_sequence_ids_empty_the_book_and_drop_the_history_tables(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup: an order as 0005 left them, under a UUID
+        await run(command.upgrade, "0005")
+        async with engine.begin() as conn:
+            await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": uuid4()})
+
+        # test
+        await run(command.upgrade, "0006")
+
+        # validation
+        async with engine.connect() as conn:
+            orders = await conn.scalar(text("SELECT count(*) FROM book.orders"))
+            history = await conn.scalar(
+                text("SELECT count(*) FROM pg_namespace WHERE nspname = 'history'"),
+            )
+        assert (orders, history) == (0, 0)
+
+    async def test_an_order_id_is_unique_only_within_its_contract(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup
+        await run(command.upgrade, "head")
+        async with engine.begin() as conn:
+            await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
+            await conn.execute(
+                text(INSERT_ANY_ORDER.replace("'C'", "'D'")),
+                {**VALID_ORDER, "id": 1},
+            )
+
+        # test and validation
+        with pytest.raises(IntegrityError, match="orders_pkey"):
+            async with engine.begin() as conn:
+                await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
+
+    async def test_a_trade_names_orders_of_its_own_contract(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup: order 1 in C and order 2 in D
+        await run(command.upgrade, "head")
+        async with engine.begin() as conn:
+            await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
+            await conn.execute(
+                text(INSERT_ANY_ORDER.replace("'C'", "'D'")),
+                {**VALID_ORDER, "id": 2},
+            )
+
+        # test and validation: a trade in C cannot name D's order
+        with pytest.raises(IntegrityError, match="sell_order_id_fkey"):
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text(
+                        "INSERT INTO book.trades (contract_id, sequence, fill, "
+                        "buy_order_id, sell_order_id, price, quantity, generated_at, "
+                        "is_deleted, is_active) "
+                        "VALUES ('C', 2, 1, 1, 2, 100, 1, now(), false, true)",
+                    ),
                 )

@@ -9,7 +9,7 @@ from ctenex.domain.enums import CancelReason, OrderSide, OrderStatus, OrderType
 
 
 class OrderAddResponse(BaseModel):
-    id: UUID
+    id: int
     contract_id: str
     trader_id: UUID
     side: OrderSide
@@ -23,7 +23,7 @@ class OrderAddResponse(BaseModel):
 
 
 class OrderGetResponse(BaseModel):
-    id: UUID
+    id: int
     contract_id: str
     trader_id: UUID
     side: OrderSide

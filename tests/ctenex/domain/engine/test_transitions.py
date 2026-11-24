@@ -22,7 +22,7 @@ class TestAccept:
     def test_a_limit_command_becomes_an_open_limit_order(self):
         # Setup
         command = place_limit(uuid4(), OrderSide.BUY, "100", "10")
-        order_id = uuid4()
+        order_id = 7
 
         # Test
         order = accept(command, order_id=order_id, placed_at=PLACED_AT)
@@ -43,7 +43,7 @@ class TestAccept:
         # Test
         order = accept(
             place_market(uuid4(), OrderSide.SELL, "5"),
-            order_id=uuid4(),
+            order_id=1,
             placed_at=PLACED_AT,
         )
 
@@ -56,7 +56,7 @@ class TestAccept:
         with pytest.raises(InvalidOrderError, match="timezone"):
             accept(
                 place_limit(uuid4(), OrderSide.BUY, "100"),
-                order_id=uuid4(),
+                order_id=1,
                 placed_at=datetime(2025, 3, 1),
             )
 

@@ -1,5 +1,4 @@
 from decimal import Decimal
-from uuid import uuid4
 
 import pytest
 
@@ -7,6 +6,7 @@ from ctenex.core.data_access.filter_sort import SortOrder, SortParams
 from ctenex.domain.exceptions import CoreException
 from ctenex.domain.persistence.reader import OrderFilterParams
 from ctenex.domain.persistence.tables import OrderRow
+from ctenex.seed import UK_BL_MAR_25
 from tests.ctenex.core.data_access.helpers import (
     orders_reader,
     prices,
@@ -30,7 +30,7 @@ class TestSoftDeleteFiltering:
         entity = await self._store(deleted=True)
 
         # Test
-        found = await orders_reader.get(entity.id)
+        found = await orders_reader.get((entity.contract_id, entity.id))
 
         # Validation
         assert found is None
@@ -63,7 +63,10 @@ class TestSoftDeleteFiltering:
         entity = await self._store(deleted=True)
 
         # Test
-        by_id = await orders_reader.get(entity.id, include_deleted=True)
+        by_id = await orders_reader.get(
+            (entity.contract_id, entity.id),
+            include_deleted=True,
+        )
         by_filter = await orders_reader.get_by(
             OrderFilterParams(contract_id=entity.contract_id),
             include_deleted=True,
@@ -87,14 +90,14 @@ class TestGenericReader:
         entity = await store_order()
 
         # Test
-        found = await orders_reader.get(entity.id)
+        found = await orders_reader.get((entity.contract_id, entity.id))
 
         # Validation
         assert found is not None and found.id == entity.id
 
     async def test_get_missing_returns_none(self):
         # Test
-        found = await orders_reader.get(uuid4())
+        found = await orders_reader.get((UK_BL_MAR_25, 999_999_999))
 
         # Validation
         assert found is None

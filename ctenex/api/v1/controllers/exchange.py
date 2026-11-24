@@ -1,5 +1,4 @@
 from typing import Annotated
-from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 
@@ -13,7 +12,7 @@ from ctenex.api.v1.schemas.order import (
 from ctenex.api.v1.schemas.trade import TradeResponse
 from ctenex.api.v1.service import ExchangeService
 from ctenex.domain.commands import CancelOrder, PlaceOrder
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, OrderId
 from ctenex.domain.persistence.reader import (
     OrderFilter,
     OrderSortOptions,
@@ -60,7 +59,7 @@ async def get_orders(
 @router.get("/contracts/{contract_id}/orders/{order_id}")
 async def get_order(
     contract_id: ContractId,
-    order_id: UUID,
+    order_id: OrderId,
     exchange: Exchange,
 ) -> OrderGetResponse:
     return await exchange.get_order(contract_id, order_id)
@@ -69,7 +68,7 @@ async def get_order(
 @router.delete("/contracts/{contract_id}/orders/{order_id}")
 async def cancel_order(
     contract_id: ContractId,
-    order_id: UUID,
+    order_id: OrderId,
     exchange: Exchange,
 ) -> OrderGetResponse:
     return await exchange.cancel_order(
@@ -80,7 +79,7 @@ async def cancel_order(
 @router.get("/trades")
 async def get_trades(
     contract_id: ContractId,
-    order_id: UUID,
+    order_id: OrderId,
     exchange: Exchange,
 ) -> list[TradeResponse]:
     return await exchange.get_trades(contract_id, order_id)

@@ -2,8 +2,10 @@
 
 A scenario is a list of steps (`place` or `cancel`) with optional per-step expectations
 and an optional expected final book. Orders and traders are named; the runner derives
-stable UUIDs from the names and gives each step an increasing `placed_at`, so time
-priority is deterministic. See docs/dev-tools.md.
+stable trader UUIDs from the names, numbers each step's cycle with the step's number
+and gives it an increasing `placed_at`, so time priority is deterministic. An order is
+known by the id the engine gives it, so the same scenario also runs through a
+dispatcher that numbers cycles its own way. See docs/dev-tools.md.
 """
 
 import difflib
@@ -26,7 +28,7 @@ from ctenex.domain.commands import (
     PlaceOrder,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, Order
+from ctenex.domain.engine.models import ContractId, Order, OrderId
 from ctenex.domain.enums import OrderSide, OrderType
 from ctenex.domain.outcomes import OrderNotLive
 from ctenex.seed import UK_BL_MAR_25
@@ -314,11 +316,9 @@ class _ScenarioRunner:
     def __init__(self, path: Path, engine: MatchingEngine):
         self.path = path
         self.engine = engine
-        self.names: dict[UUID, str] = {}  # order UUID -> the scenario's name for it
-        self.contracts: dict[
-            str,
-            ContractId,
-        ] = {}  # the scenario's name -> its contract
+        # An order's key (contract, id) -> the scenario's name for it, and back
+        self.names: dict[tuple[ContractId, OrderId], str] = {}
+        self.keys: dict[str, tuple[ContractId, OrderId]] = {}
 
     def run(self) -> ScenarioResult:
         scenario = load_scenario(self.path)
@@ -354,16 +354,16 @@ class _ScenarioRunner:
     # Step execution: each returns the action text and the outcome.
 
     def _place(self, where: str, no: int, p: Place) -> tuple[str, StepOutcome]:
-        order_id = _uid(p.id)
-        if order_id in self.names:
+        if p.id in self.keys:
             raise ScenarioError(f"{where}: duplicate order id {p.id!r}")
-        self.names[order_id] = p.id
-        self.contracts[p.id] = p.contract
         placed_order_outcome = self.engine.place_order(
             p.command(),
-            order_id=order_id,
+            sequence=no,
             placed_at=START + timedelta(milliseconds=no),
         )
+        placed = placed_order_outcome.order
+        self.keys[p.id] = (placed.contract_id, placed.id)
+        self.names[self.keys[p.id]] = p.id
         price = f" @ {_num(p.price)}" if p.price is not None else ""
         action = (
             f"{p.trader} places {p.side.value.upper()} {p.type.value} "
@@ -374,8 +374,8 @@ class _ScenarioRunner:
             "cancel_reason": _reason(placed_order_outcome.order),
             "trades": [
                 _trade(
-                    self.names[t.buy_order_id],
-                    self.names[t.sell_order_id],
+                    self.names[t.contract_id, t.buy_order_id],
+                    self.names[t.contract_id, t.sell_order_id],
                     t.price,
                     t.quantity,
                 )
@@ -384,12 +384,10 @@ class _ScenarioRunner:
         }
 
     def _cancel(self, where: str, order: str) -> tuple[str, StepOutcome]:
+        # An unknown name is refused below, as an order not resting
+        contract_id, order_id = self.keys.get(order, (CONTRACT, 0))
         cancel_order_result = self.engine.cancel_order(
-            CancelOrder(
-                # An unknown name is refused below, as an order not resting
-                contract_id=self.contracts.get(order, CONTRACT),
-                order_id=_uid(order),
-            ),
+            CancelOrder(contract_id=contract_id, order_id=order_id),
         )
         if isinstance(cancel_order_result, OrderNotLive):
             raise ScenarioError(f"{where}: cannot cancel {order!r}: not resting")
@@ -404,7 +402,7 @@ class _ScenarioRunner:
 
         def level(queues: dict, reverse: bool) -> list[RestingOutcome]:
             return [
-                _resting(self.names[o.id], price, o.remaining_quantity)
+                _resting(self.names[o.contract_id, o.id], price, o.remaining_quantity)
                 for price in sorted(queues, reverse=reverse)
                 for o in queues[price].values()
             ]

@@ -50,7 +50,11 @@ async def open_exchange(
         owned=owned,
     )
     orders = OrderReader(get_async_session)
-    await rebuild(dispatcher, orders.stream_live_orders())
+    await rebuild(
+        dispatcher,
+        orders.stream_live_orders(),
+        await orders.last_sequences(),
+    )
     return ExchangeService(
         dispatcher,
         orders,

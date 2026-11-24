@@ -12,9 +12,14 @@ are plain dataclasses: the type checker covers them, nothing validates them agai
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import final
-from uuid import UUID
 
-from ctenex.domain.engine.models import ContractId, LimitOrder, Order, Trade
+from ctenex.domain.engine.models import (
+    ContractId,
+    LimitOrder,
+    Order,
+    OrderId,
+    Trade,
+)
 
 
 class Outcome:
@@ -62,4 +67,4 @@ class OrderNotLive(Rejection):
     """
 
     contract_id: ContractId
-    order_id: UUID
+    order_id: OrderId
