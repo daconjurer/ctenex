@@ -8,7 +8,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from alembic import command
@@ -67,6 +67,47 @@ INSERT_ANY_ORDER = (
     "VALUES (:id, 'C', gen_random_uuid(), 'buy', :type, :price, :quantity, "
     ":remaining, :status, :reason, false, true)"
 )
+# The place command an order is stored with; its fields are not checked against the
+# order's, only that it exists
+INSERT_COMMAND = (
+    "INSERT INTO book.commands (contract_id, sequence, at, kind, trader_id, side, "
+    "type, price, quantity) "
+    "VALUES (:contract, :id, now(), 'place', gen_random_uuid(), 'buy', 'limit', 100, 1)"
+)
+INSERT_ANY_COMMAND = (
+    "INSERT INTO book.commands (contract_id, sequence, at, kind, trader_id, side, "
+    "type, price, quantity, order_id) "
+    "VALUES ('C', :sequence, now(), :kind, :trader_id, :side, :type, :price, "
+    ":quantity, :order_id)"
+)
+# A limit place command, which every rule accepts; each test breaks one thing
+VALID_PLACE = {
+    "sequence": 1,
+    "kind": "place",
+    "trader_id": uuid4(),
+    "side": "buy",
+    "type": "limit",
+    "price": 100,
+    "quantity": 10,
+    "order_id": None,
+}
+CANCEL = {
+    **VALID_PLACE,
+    "kind": "cancel",
+    "trader_id": None,
+    "side": None,
+    "type": None,
+    "price": None,
+    "quantity": None,
+    "order_id": 1,
+}
+
+
+async def journal(conn: AsyncConnection, contract: str, order_id: int) -> None:
+    """Journal a place command for the order `(contract, order_id)` to be stored."""
+    await conn.execute(text(INSERT_COMMAND), {"contract": contract, "id": order_id})
+
+
 # An open limit order, which every rule accepts; each test breaks one thing
 VALID_ORDER = {
     "id": None,
@@ -259,7 +300,9 @@ class TestMigrations:
                     "status": "filled",
                 },
             ):
-                await conn.execute(text(INSERT_ANY_ORDER), {**order, "id": next(ids)})
+                order_id = next(ids)
+                await journal(conn, "C", order_id)
+                await conn.execute(text(INSERT_ANY_ORDER), {**order, "id": order_id})
 
         # validation
         async with engine.connect() as conn:
@@ -330,13 +373,15 @@ class TestMigrations:
         # setup
         await run(command.upgrade, "head")
         async with engine.begin() as conn:
+            for contract in ("C", "D"):
+                await journal(conn, contract, 1)
             await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
             await conn.execute(
                 text(INSERT_ANY_ORDER.replace("'C'", "'D'")),
                 {**VALID_ORDER, "id": 1},
             )
 
-        # test and validation
+        # test and validation: the key is checked before the command is looked for
         with pytest.raises(IntegrityError, match="orders_pkey"):
             async with engine.begin() as conn:
                 await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
@@ -348,6 +393,8 @@ class TestMigrations:
         # setup: order 1 in C and order 2 in D
         await run(command.upgrade, "head")
         async with engine.begin() as conn:
+            await journal(conn, "C", 1)
+            await journal(conn, "D", 2)
             await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
             await conn.execute(
                 text(INSERT_ANY_ORDER.replace("'C'", "'D'")),
@@ -365,3 +412,73 @@ class TestMigrations:
                         "VALUES ('C', 2, 1, 1, 2, 100, 1, now(), false, true)",
                     ),
                 )
+
+    async def test_the_command_journal_empties_the_book(self, engine: AsyncEngine):
+        # setup: an order as 0006 left them, with no command to journal it under
+        await run(command.upgrade, "0006")
+        async with engine.begin() as conn:
+            await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
+
+        # test
+        await run(command.upgrade, "0007")
+
+        # validation
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("SELECT count(*) FROM book.orders")) == 0
+
+    async def test_an_order_is_stored_only_with_its_command(self, engine: AsyncEngine):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test and validation
+        with pytest.raises(IntegrityError, match="orders_contract_id_id_fkey"):
+            async with engine.begin() as conn:
+                await conn.execute(text(INSERT_ANY_ORDER), {**VALID_ORDER, "id": 1})
+
+    async def test_the_journal_accepts_a_command_of_each_kind(
+        self,
+        engine: AsyncEngine,
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test
+        async with engine.begin() as conn:
+            for row in (
+                VALID_PLACE,
+                {**VALID_PLACE, "sequence": 2, "type": "market", "price": None},
+                {**CANCEL, "sequence": 3},
+            ):
+                await conn.execute(text(INSERT_ANY_COMMAND), row)
+
+        # validation
+        async with engine.connect() as conn:
+            assert await conn.scalar(text("SELECT count(*) FROM book.commands")) == 3
+
+    @pytest.mark.parametrize(
+        "broken, constraint",
+        [
+            ({**VALID_PLACE, "sequence": 0}, "sequence_positive"),
+            ({**VALID_PLACE, "kind": "amend"}, "fields_agree_with_kind"),
+            ({**VALID_PLACE, "trader_id": None}, "fields_agree_with_kind"),
+            ({**VALID_PLACE, "order_id": 1}, "fields_agree_with_kind"),
+            ({**CANCEL, "order_id": None}, "fields_agree_with_kind"),
+            ({**CANCEL, "quantity": 10}, "fields_agree_with_kind"),
+            ({**VALID_PLACE, "quantity": 0}, "quantity_positive"),
+            ({**VALID_PLACE, "price": None}, "price_iff_limit"),
+            ({**VALID_PLACE, "type": "market"}, "price_iff_limit"),
+        ],
+    )
+    async def test_the_journal_refuses_a_command_that_breaks_its_kind(
+        self,
+        engine: AsyncEngine,
+        broken: dict[str, object],
+        constraint: str,
+    ):
+        # setup
+        await run(command.upgrade, "head")
+
+        # test and validation
+        with pytest.raises(IntegrityError, match=f"ck_commands_{constraint}"):
+            async with engine.begin() as conn:
+                await conn.execute(text(INSERT_ANY_COMMAND), broken)

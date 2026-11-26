@@ -12,7 +12,12 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId
 from ctenex.domain.engine.recovery import rebuild
 from ctenex.domain.persistence.ownership import ContractOwnership
-from ctenex.domain.persistence.reader import ContractReader, OrderReader, TradeReader
+from ctenex.domain.persistence.reader import (
+    CommandReader,
+    ContractReader,
+    OrderReader,
+    TradeReader,
+)
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
 
@@ -36,6 +41,8 @@ async def open_exchange(
 ) -> ExchangeService:
     """The exchange, with its books rebuilt from the live orders in Postgres.
 
+    Each contract's sequence and time continue after its command journal's end.
+
     Call it while owning the contracts, so no other process changes the orders while
     they load. Each contract's journal is written through `sessions`, and its writes
     are refused once `owned` turns false for it.
@@ -53,7 +60,7 @@ async def open_exchange(
     await rebuild(
         dispatcher,
         orders.stream_live_orders(),
-        await orders.last_sequences(),
+        await CommandReader(get_async_session).last_cycles(),
     )
     return ExchangeService(
         dispatcher,

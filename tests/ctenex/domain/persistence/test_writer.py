@@ -15,7 +15,7 @@ from ctenex.domain.engine.dispatcher import ContractHaltedError, Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import MAX_AMOUNT
 from ctenex.domain.enums import CancelReason, OrderSide, ProcessedOrderStatus
-from ctenex.domain.persistence.tables import OrderRow, TradeRow
+from ctenex.domain.persistence.tables import CommandRow, OrderRow, TradeRow
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.seed import SEEDED_CONTRACTS
 from ctenex.settings.application import get_app_settings
@@ -169,6 +169,31 @@ class TestPostgresPersistence:
         assert row.cancel_reason == CancelReason.USER
         assert row.updated_at > row.created_at
 
+    async def test_each_cycle_journals_its_command_numbered_and_timed(self, sessions):
+        # Setup
+        dispatcher = _dispatcher(sessions)
+        trader = uuid4()
+        sell = (
+            await dispatcher.submit(place_limit(trader, OrderSide.SELL, "100", "4"))
+        ).order
+        buy = (await dispatcher.submit(place_market(uuid4(), OrderSide.BUY, "1"))).order
+
+        # Test
+        await dispatcher.cancel(
+            CancelOrder(contract_id=sell.contract_id, order_id=sell.id),
+        )
+
+        # Validation: the cancel's cycle placed nothing, so only its command shows it
+        rows = sorted(await _rows(sessions, CommandRow), key=lambda r: r.sequence)
+        columns = ("sequence", "kind", "trader_id", "type", "price", "order_id")
+        assert [tuple(getattr(r, c) for c in columns) for r in rows] == [
+            (sell.id, "place", trader, "limit", Decimal(100), None),
+            (buy.id, "place", buy.trader_id, "market", None, None),
+            (buy.id + 1, "cancel", None, None, None, sell.id),
+        ]
+        assert [r.at for r in rows[:2]] == [sell.placed_at, buy.placed_at]
+        assert rows[1].at < rows[2].at
+
     async def test_the_schema_rejects_a_cancelled_order_without_a_reason(
         self,
         sessions,
@@ -198,6 +223,7 @@ class TestPostgresPersistence:
             await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
 
         # Validation
+        assert await _rows(sessions, CommandRow) == []
         assert await _rows(sessions, OrderRow) == []
         assert await _rows(sessions, TradeRow) == []
         with pytest.raises(ContractHaltedError):

@@ -5,9 +5,9 @@ from time import perf_counter
 
 from loguru import logger
 
-from ctenex.domain.commands import CancelOrder, PlaceOrder
+from ctenex.domain.commands import CancelOrder, Cycle, JournaledCommand, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, OrderId
+from ctenex.domain.engine.models import ContractId, LastCycle
 from ctenex.domain.outcomes import (
     CancelOrderOutcome,
     OrderNotLive,
@@ -15,8 +15,9 @@ from ctenex.domain.outcomes import (
     Result,
 )
 
-Persist = Callable[[PlaceOrderOutcome], Awaitable[None]]
-PersistCancel = Callable[[CancelOrderOutcome], Awaitable[None]]
+# Journal a cycle: its command, as numbered and timed, with the outcome it had
+Persist = Callable[[Cycle[PlaceOrder], PlaceOrderOutcome], Awaitable[None]]
+PersistCancel = Callable[[Cycle[CancelOrder], CancelOrderOutcome], Awaitable[None]]
 Clock = Callable[[], datetime]
 Owned = Callable[[ContractId], bool]
 
@@ -40,7 +41,8 @@ class Dispatcher:
     The engine is synchronous and not thread-safe, so every write goes through here,
     on the event loop. A cycle is the match plus `persist`, held under the contract's
     lock so the next order never matches against a book that is not yet persisted.
-    Contracts do not block each other.
+    `persist` journals the command with its outcome, so the journal holds exactly the
+    commands the engine carried out, in order. Contracts do not block each other.
 
     Failure policy: the engine has already changed the book when `persist` runs, and
     it cannot undo that. If `persist` fails, the contract is halted: its writes are
@@ -48,9 +50,10 @@ class Dispatcher:
     the book from Postgres (a restart) is the recovery. A contract is refused the same
     way once `owned` turns false for it: another process may be writing it.
 
-    Time priority: each cycle stamps its order's `placed_at` under the lock, strictly
-    increasing per contract, so `placed_at` order is the book's queue order whatever
-    the wall clock does. Recovery replays the book in that order.
+    Time priority: each cycle takes its time under the lock, strictly increasing per
+    contract, and a place cycle's time is its order's `placed_at`, so `placed_at` order
+    is the book's queue order whatever the wall clock does. Recovery loads the book in
+    that order.
 
     Sequence: each cycle that changes the book takes its contract's next number under
     the lock, from 1 and with no gaps, a logical clock per contract. A place cycle's
@@ -71,7 +74,7 @@ class Dispatcher:
         self.persist_cancel = persist_cancel
         self._clock = clock
         self._owned = owned
-        self._last_placed: dict[ContractId, datetime] = {}
+        self._last_time: dict[ContractId, datetime] = {}
         self._last_sequence: dict[ContractId, int] = {}
         # One lock per book: the engine was started with the registry's contracts
         self._locks = {contract: asyncio.Lock() for contract in engine.order_books}
@@ -83,12 +86,13 @@ class Dispatcher:
         async with self._locks[contract]:
             started = perf_counter()
             self._refuse_if_halted(contract)
+            cycle = self._next_cycle(command)
             result = self.engine.place_order(
                 command,
-                sequence=self._next_sequence(contract),
-                placed_at=self._next_placed_at(contract),
+                sequence=cycle.sequence,
+                placed_at=cycle.at,
             )
-            await self._persisted(contract, self.persist(result))
+            await self._persisted(contract, self.persist(cycle, result))
             # pragma: no mutate start
             self._log_cycle(contract, queued, started)  # only logs
             # pragma: no mutate end
@@ -106,35 +110,39 @@ class Dispatcher:
             # Decided under the lock: the order may have filled while this waited
             outcome = self.engine.cancel_order(command)
             if isinstance(outcome, CancelOrderOutcome):
-                # A rejection changed nothing, so it takes no number
-                self._next_sequence(contract)
-                await self._persisted(contract, self.persist_cancel(outcome))
+                # A rejection changed nothing, so it takes no number and is not journaled
+                cycle = self._next_cycle(command)
+                await self._persisted(contract, self.persist_cancel(cycle, outcome))
             return outcome
 
-    def continue_after(self, contract: ContractId, placed_at: datetime) -> None:
-        """Stamp the contract's next order after `placed_at`, one already in its book."""
-        last = self._last_placed.get(contract, placed_at)
-        self._last_placed[contract] = max(last, placed_at)
+    def continue_after(self, contract: ContractId, last: LastCycle) -> None:
+        """Number and time the contract's next cycle after `last`, its journal's end.
 
-    def continue_sequence(self, contract: ContractId, last: OrderId) -> None:
-        """Number the contract's next cycle after `last`, the highest stored for it.
-
-        Stored numbers win over the ones in memory: a cycle that failed to be stored
-        gave nobody its number, so the number is free again.
+        The journal wins over memory: a cycle that failed to be journaled gave nobody
+        its number, so the number is free again.
         """
-        self._last_sequence[contract] = last
+        self._last_sequence[contract] = last.sequence
+        self._last_time[contract] = last.at
+
+    def _next_cycle[C: JournaledCommand](self, command: C) -> Cycle[C]:
+        contract = command.contract_id
+        return Cycle(
+            command=command,
+            sequence=self._next_sequence(contract),
+            at=self._next_time(contract),
+        )
 
     def _next_sequence(self, contract: ContractId) -> int:
         sequence = self._last_sequence.get(contract, 0) + 1
         self._last_sequence[contract] = sequence
         return sequence
 
-    def _next_placed_at(self, contract: ContractId) -> datetime:
+    def _next_time(self, contract: ContractId) -> datetime:
         now = self._clock()
-        last = self._last_placed.get(contract)
-        placed = now if last is None else max(now, last + TICK)
-        self._last_placed[contract] = placed
-        return placed
+        last = self._last_time.get(contract)
+        time = now if last is None else max(now, last + TICK)
+        self._last_time[contract] = time
+        return time
 
     @staticmethod
     def _log_cycle(contract: ContractId, queued: float, started: float) -> None:

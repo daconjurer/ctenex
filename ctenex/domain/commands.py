@@ -7,6 +7,8 @@ Values: frozen, and refusing fields they do not have, so a typo or a price on a
 market order is refused rather than dropped.
 """
 
+import dataclasses
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal, final
 from uuid import UUID
@@ -65,3 +67,24 @@ PlaceOrder = Annotated[
     PlaceLimitOrder | PlaceMarketOrder,
     Field(discriminator="type"),
 ]
+
+# Every command a contract's cycle carries out, and so the command journal holds
+type JournaledCommand = PlaceLimitOrder | PlaceMarketOrder | CancelOrder
+
+
+@final
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Cycle[C: Command]:
+    """A command in its contract's cycle, as the command journal stores it.
+
+    The shell gives a command its contract's next `sequence` and the cycle's time `at`
+    under the contract's lock, so the journal, read in sequence, replays the contract.
+    For a place command, `sequence` is its order's id and `at` its `placed_at`.
+
+    A plain dataclass: only the shell builds one (the dispatcher, the journal's
+    reader), from a command already validated.
+    """
+
+    command: C
+    sequence: int
+    at: datetime

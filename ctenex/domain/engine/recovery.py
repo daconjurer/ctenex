@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterable
 
 from ctenex.domain.engine.dispatcher import Dispatcher
-from ctenex.domain.engine.models import ContractId, LastSequences, LimitOrder
+from ctenex.domain.engine.models import ContractId, LastCycles, LimitOrder
 from ctenex.domain.engine.order_book.model import OrderBook
 
 
@@ -33,19 +33,19 @@ class UnorderedRebuildError(Exception):
 async def rebuild(
     dispatcher: Dispatcher,
     orders: AsyncIterable[LimitOrder],
-    last_sequences: LastSequences,
+    last_cycles: LastCycles,
 ) -> None:
     """Load the live orders from Postgres into the books, without matching.
 
     Matching them again would trade resting quantity that already traded. The orders
     are streamed, so they must arrive in time priority, (`placed_at`, `id`) ascending;
-    the rebuild fails if they do not, rather than queue them wrongly. Each contract's
-    stamping continues after its newest loaded `placed_at`, so new orders queue behind
-    the rebuilt ones whatever the wall clock says.
+    the rebuild fails if they do not, rather than queue them wrongly.
 
-    `last_sequences` is each contract's highest stored order id, over every order and
-    not only the live ones, so the next cycle is numbered after it and no id repeats:
-    the highest may belong to a filled or cancelled order.
+    `last_cycles` is how far each contract's command journal reached: its next cycle
+    is numbered after the highest sequence, so no id repeats even after cancels, which
+    leave no order, and timed after the latest time, so new orders queue behind the
+    rebuilt ones whatever the wall clock says. Every stored order was journaled with
+    its command, so the journal reaches past each of them.
     """
     books = dispatcher.engine.order_books
     previous: dict[ContractId, LimitOrder] = {}
@@ -59,10 +59,9 @@ async def rebuild(
             # pragma: no mutate end
             raise UnorderedRebuildError(order, last)
         books[order.contract_id].add_order(order)
-        dispatcher.continue_after(order.contract_id, order.placed_at)
         previous[order.contract_id] = order
-    for contract, last in last_sequences.items():
-        dispatcher.continue_sequence(contract, last)
+    for contract, last in last_cycles.items():
+        dispatcher.continue_after(contract, last)
     for book in books.values():
         _refuse_if_crossed(book)
 

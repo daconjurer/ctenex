@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 
-from ctenex.domain.commands import CancelOrder
+from ctenex.domain.commands import CancelOrder, Cycle, JournaledCommand
 from ctenex.domain.engine.dispatcher import (
     Clock,
     ContractHaltedError,
@@ -13,7 +13,7 @@ from ctenex.domain.engine.dispatcher import (
     utc_now,
 )
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId
+from ctenex.domain.engine.models import ContractId, LastCycle
 from ctenex.domain.enums import OrderSide, ProcessedOrderStatus
 from ctenex.domain.outcomes import CancelOrderOutcome, OrderNotLive, PlaceOrderOutcome
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
@@ -38,7 +38,7 @@ class TestDispatcher:
         # Setup
         active, peak, persisted = 0, 0, []
 
-        async def slow_persist(placed_order_outcome: PlaceOrderOutcome):
+        async def slow_persist(_: object, placed_order_outcome: PlaceOrderOutcome):
             nonlocal active, peak
             active += 1
             peak = max(peak, active)
@@ -65,7 +65,7 @@ class TestDispatcher:
         # Setup: persisting a UK order waits for the gate, persisting a DE order does not
         gate = asyncio.Event()
 
-        async def persist(placed_order_outcome: PlaceOrderOutcome):
+        async def persist(_: object, placed_order_outcome: PlaceOrderOutcome):
             if placed_order_outcome.order.contract_id == UK_BL_MAR_25:
                 await gate.wait()
 
@@ -95,7 +95,7 @@ class TestDispatcher:
 
     async def test_a_halted_contract_leaves_the_others_running(self):
         # Setup
-        async def persist(placed_order_outcome: PlaceOrderOutcome):
+        async def persist(_: object, placed_order_outcome: PlaceOrderOutcome):
             if placed_order_outcome.order.contract_id == UK_BL_MAR_25:
                 raise RuntimeError("db down")
 
@@ -119,7 +119,7 @@ class TestDispatcher:
 
     async def test_an_order_matches_the_book_as_persisted_by_the_previous_cycle(self):
         # Setup: two buys race for one resting sell while each cycle awaits its persist
-        async def slow_persist(_: PlaceOrderOutcome):
+        async def slow_persist(*_: object):
             await asyncio.sleep(0.01)
 
         dispatcher = _dispatcher(slow_persist)
@@ -205,7 +205,7 @@ class TestDispatcher:
 
     async def test_a_failed_persist_halts_the_contract(self):
         # Setup
-        async def failing_persist(_: PlaceOrderOutcome):
+        async def failing_persist(*_: object):
             raise RuntimeError("db down")
 
         dispatcher = _dispatcher(failing_persist)
@@ -254,7 +254,7 @@ class TestDispatcher:
         # Setup
         persisted = []
 
-        async def persist_cancel(cancel_order_result: CancelOrderOutcome):
+        async def persist_cancel(_: object, cancel_order_result: CancelOrderOutcome):
             persisted.append(cancel_order_result.order.id)
 
         dispatcher = _dispatcher(persist_cancel=persist_cancel)
@@ -272,7 +272,7 @@ class TestDispatcher:
 
     async def test_a_failed_cancel_persist_halts_the_order_s_contract_only(self):
         # Setup
-        async def failing_persist_cancel(_):
+        async def failing_persist_cancel(*_: object):
             raise RuntimeError("db down")
 
         dispatcher = _dispatcher(persist_cancel=failing_persist_cancel)
@@ -351,16 +351,45 @@ class TestDispatcher:
         # Validation
         assert placed_order_outcome.order.placed_at == NOW
 
-    async def test_continuing_after_an_older_stamp_keeps_the_newer_one(self):
-        # Setup: continuing never moves a contract's stamps back
-        dispatcher = _dispatcher(clock=lambda: NOW)
-        dispatcher.continue_after(UK_BL_MAR_25, NOW + timedelta(seconds=2))
+    async def test_a_cancel_takes_the_next_number_and_time_into_the_journal(self):
+        # Setup: the clock stalls, so every cycle's time comes from the last one's
+        journal: list[Cycle[JournaledCommand]] = []
+
+        async def persist(cycle: Cycle[JournaledCommand], _: object) -> None:
+            journal.append(cycle)
+
+        dispatcher = _dispatcher(persist, persist, clock=lambda: NOW)
+        buy = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
+        ).order
+        cancel = CancelOrder(contract_id=buy.contract_id, order_id=buy.id)
 
         # Test
-        dispatcher.continue_after(UK_BL_MAR_25, NOW + timedelta(seconds=1))
+        await dispatcher.cancel(cancel)
+        await dispatcher.cancel(cancel)  # refused: not journaled
+
+        # Validation
+        assert [(c.sequence, c.at) for c in journal] == [
+            (buy.id, buy.placed_at),
+            (buy.id + 1, buy.placed_at + timedelta(microseconds=1)),
+        ]
+        assert journal[1].command == cancel
+
+    async def test_continuing_after_the_journal_s_end_numbers_and_times_after_it(
+        self,
+    ):
+        # Setup
+        dispatcher = _dispatcher(clock=lambda: NOW)
+
+        # Test
+        dispatcher.continue_after(
+            UK_BL_MAR_25,
+            LastCycle(41, NOW + timedelta(seconds=2)),
+        )
         order = (
             await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
         ).order
 
         # Validation
+        assert order.id == 42
         assert order.placed_at > NOW + timedelta(seconds=2)

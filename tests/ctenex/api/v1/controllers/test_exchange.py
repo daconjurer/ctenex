@@ -890,7 +890,7 @@ class TestOrderLifecycle:
 
     def test_a_halted_contract_refuses_writes_with_a_503(self, client: TestClient):
         # setup: the next persist fails, as a database outage would make it
-        async def failing_persist(_):
+        async def failing_persist(*_):
             raise ConnectionError("database is down")
 
         client.app.state.exchange.dispatcher.persist = failing_persist  # type: ignore[attr-defined]
