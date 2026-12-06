@@ -89,6 +89,7 @@ def journaled(*orders: OrderRow) -> list[CommandRow | OrderRow]:
             contract_id=order.contract_id,
             sequence=order.id,
             at=order.placed_at,
+            engine_version=MatchingEngine.VERSION,
             kind=CommandKind.PLACE,
             trader_id=order.trader_id,
             side=order.side,

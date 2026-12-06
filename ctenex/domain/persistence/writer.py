@@ -32,7 +32,13 @@ def command_values(cycle: Cycle[JournaledCommand]) -> dict[str, Any]:
     """The command journal's row for `cycle`: the command's fields, numbered and timed."""
     command = cycle.command
     kind = CommandKind.CANCEL if isinstance(command, CancelOrder) else CommandKind.PLACE
-    return {"kind": kind, "sequence": cycle.sequence, "at": cycle.at, **asdict(command)}
+    return {
+        "kind": kind,
+        "sequence": cycle.sequence,
+        "at": cycle.at,
+        "engine_version": cycle.engine_version,
+        **asdict(command),
+    }
 
 
 class PostgresPersistence:

@@ -143,11 +143,12 @@ These keys are unique across the exchange only because a contract id is never re
 The command journal
 -------------------
 
-`book.commands` holds every command the engine carried out, one row per cycle, named by `(contract_id, sequence)` and with the cycle's time.
+`book.commands` holds every accepted command, one row per cycle, named by `(contract_id, sequence)` and with the cycle's time and the version of the matching rules that applied it.
+It is not a log of every inbound command: a refused command takes no number and leaves no row, so a replay never sees it.
 A place command's row has its order's fields and type, and a cancel's the order it cancelled; CHECK constraints keep each kind to its own fields.
 The writer stores the command in the cycle's transaction, with the orders and trades it changed, so a failed cycle rolls back its command with its outcome, and the journal holds exactly the commands the engine applied.
 Each stored order references its place command, by a foreign key from `(contract_id, id)` to `(contract_id, sequence)`, so no order is stored without its command and the journal reaches past every stored order.
-Refused commands are not journaled, and rows are kept for good for now (archiving is VS-297's question).
+Rows are kept for good for now (archiving is VS-297's question).
 
 The journal is the home of each contract's sequence: a rebuild continues each contract after its highest journaled sequence and its latest journaled time.
 The restore is exact because a cycle commits in one transaction on the session holding the contract's lock, so only failed cycles, answered with an error, used higher numbers.
@@ -155,3 +156,7 @@ The restore is exact because a cycle commits in one transaction on the session h
 The orders and trades are the journal's outcomes, and the commands are its inputs, so the journal can also be checked by replay: `ctenex/domain/engine/replay.py` feeds a contract's commands, in sequence and with their journaled sequence and time, through a fresh engine.
 Matching is deterministic, so the replay makes the same trades and leaves the same book, or the journal is incomplete.
 `tests/ctenex/scenarios/test_scenarios_persisted.py` runs that check on every golden scenario: it runs the scenario through the dispatcher and Postgres, replays the stored commands, and compares the trades and the books.
+
+A replay is exact only on the matching rules that applied the commands, so each row carries `MatchingEngine.VERSION`, and `replay` refuses a cycle stamped with another version rather than show what the current rules make of it.
+Bump `MatchingEngine.VERSION` with any change that can make the same commands match differently (a new order type alone does not, a changed priority rule does).
+Restarts do not depend on it: a rebuild loads the stored resting orders, not a replay, so a new version never stops the exchange from starting on an older journal.

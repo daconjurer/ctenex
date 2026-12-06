@@ -141,6 +141,7 @@ def _cycle(row: RowMapping) -> Cycle[JournaledCommand]:
         command=command(**{name: row[name] for name in names}),
         sequence=row["sequence"],
         at=row["at"],
+        engine_version=row["engine_version"],
     )
 
 

@@ -20,6 +20,19 @@ class ReplayDivergedError(Exception):
         )
 
 
+class ReplayVersionError(Exception):
+    """A journaled cycle was applied by other matching rules than the engine replaying it.
+
+    Replaying it would show what these rules make of the command, not what happened.
+    """
+
+    def __init__(self, cycle: Cycle[JournaledCommand], engine_version: int):
+        super().__init__(
+            f"contract {cycle.command.contract_id}: cycle {cycle.sequence} was applied "
+            f"by engine version {cycle.engine_version}, not {engine_version}",
+        )
+
+
 def replay(
     engine: MatchingEngine,
     cycles: Iterable[Cycle[JournaledCommand]],
@@ -29,10 +42,13 @@ def replay(
     Each cycle is given its journaled sequence and time, so an engine started empty
     and fed a contract's journal in sequence makes the same trades and leaves the same
     book as the engine that journaled it: the check that the journal is complete and
-    that matching is deterministic.
+    that matching is deterministic. A cycle applied by another version of the
+    matching rules stops the replay.
     """
     trades: list[Trade] = []
     for cycle in cycles:
+        if cycle.engine_version != engine.VERSION:
+            raise ReplayVersionError(cycle, engine.VERSION)
         command = cycle.command
         if isinstance(command, CancelOrder):
             if isinstance(engine.cancel_order(command), OrderNotLive):

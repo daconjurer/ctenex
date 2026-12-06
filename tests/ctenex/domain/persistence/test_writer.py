@@ -193,6 +193,7 @@ class TestPostgresPersistence:
         ]
         assert [r.at for r in rows[:2]] == [sell.placed_at, buy.placed_at]
         assert rows[1].at < rows[2].at
+        assert {r.engine_version for r in rows} == {MatchingEngine.VERSION}
 
     async def test_the_schema_rejects_a_cancelled_order_without_a_reason(
         self,

@@ -2,7 +2,8 @@
 
 Every command the engine carries out is journaled in book.commands, in its cycle's
 transaction, named by (contract_id, sequence) and with the cycle's time, so a contract's
-commands replay its book and trades. Each order references the command that placed it.
+commands replay its book and trades, on the version of the matching rules each was
+applied with. Each order references the command that placed it.
 
 The book tables are emptied first, as in 0006: no stored order has a journaled command,
 and nothing is live yet.
@@ -37,6 +38,7 @@ def upgrade() -> None:
         sa.Column("contract_id", sa.String(), nullable=False),
         sa.Column("sequence", sa.BigInteger(), autoincrement=False, nullable=False),
         sa.Column("at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("engine_version", sa.SmallInteger(), nullable=False),
         sa.Column("kind", sa.String(), nullable=False),
         sa.Column("trader_id", sa.UUID(), nullable=True),
         sa.Column("side", sa.String(), nullable=True),

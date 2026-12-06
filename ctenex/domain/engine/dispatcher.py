@@ -130,6 +130,7 @@ class Dispatcher:
             command=command,
             sequence=self._next_sequence(contract),
             at=self._next_time(contract),
+            engine_version=self.engine.VERSION,
         )
 
     def _next_sequence(self, contract: ContractId) -> int:

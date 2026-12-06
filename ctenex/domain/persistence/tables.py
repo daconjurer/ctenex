@@ -8,7 +8,15 @@ from typing import ClassVar
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import ForeignKey
-from sqlalchemy.types import DECIMAL, UUID, BigInteger, DateTime, Integer, String
+from sqlalchemy.types import (
+    DECIMAL,
+    UUID,
+    BigInteger,
+    DateTime,
+    Integer,
+    SmallInteger,
+    String,
+)
 
 from ctenex.core.db.base import AbstractBase, Base, UUIDBase
 from ctenex.domain.engine.models import AMOUNT_DECIMALS, AMOUNT_DIGITS
@@ -147,6 +155,8 @@ class CommandRow(Base):
         type_=DateTime(timezone=True),
         nullable=False,
     )
+    # The version of the matching rules that applied it (`MatchingEngine.VERSION`)
+    engine_version: Mapped[int] = mapped_column(type_=SmallInteger, nullable=False)
     kind: Mapped[CommandKind] = mapped_column(type_=String, nullable=False)
     # A place command's
     trader_id: Mapped[uuid.UUID | None] = mapped_column(

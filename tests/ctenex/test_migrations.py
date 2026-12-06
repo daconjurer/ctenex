@@ -70,14 +70,15 @@ INSERT_ANY_ORDER = (
 # The place command an order is stored with; its fields are not checked against the
 # order's, only that it exists
 INSERT_COMMAND = (
-    "INSERT INTO book.commands (contract_id, sequence, at, kind, trader_id, side, "
-    "type, price, quantity) "
-    "VALUES (:contract, :id, now(), 'place', gen_random_uuid(), 'buy', 'limit', 100, 1)"
+    "INSERT INTO book.commands (contract_id, sequence, at, engine_version, kind, "
+    "trader_id, side, type, price, quantity) "
+    "VALUES (:contract, :id, now(), 1, 'place', gen_random_uuid(), 'buy', 'limit', "
+    "100, 1)"
 )
 INSERT_ANY_COMMAND = (
-    "INSERT INTO book.commands (contract_id, sequence, at, kind, trader_id, side, "
-    "type, price, quantity, order_id) "
-    "VALUES ('C', :sequence, now(), :kind, :trader_id, :side, :type, :price, "
+    "INSERT INTO book.commands (contract_id, sequence, at, engine_version, kind, "
+    "trader_id, side, type, price, quantity, order_id) "
+    "VALUES ('C', :sequence, now(), 1, :kind, :trader_id, :side, :type, :price, "
     ":quantity, :order_id)"
 )
 # A limit place command, which every rule accepts; each test breaks one thing

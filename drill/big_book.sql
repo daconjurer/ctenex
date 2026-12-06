@@ -2,7 +2,8 @@
 -- over the seeded contracts and placed before anything else, to time a restart's rebuild.
 -- Each order is journaled with its place command, as the dispatcher would, under an id
 -- that continues after the highest journaled sequence, so ids stay unique within each
--- contract and the rebuild numbers new cycles after them.
+-- contract and the rebuild numbers new cycles after them. Engine version 1 is
+-- MatchingEngine.VERSION; keep them in step.
 -- Run with: docker exec -i ctenex_db psql -U ctenex -d ctenex -v count=1000000 < drill/big_book.sql
 BEGIN;
 
@@ -17,9 +18,10 @@ SELECT
 FROM generate_series(1, :count) AS i;
 
 INSERT INTO book.commands (
-    contract_id, sequence, at, kind, trader_id, side, type, price, quantity
+    contract_id, sequence, at, engine_version, kind, trader_id, side, type, price,
+    quantity
 )
-SELECT contract_id, id, placed_at, 'place', trader_id, side, 'limit', price, 5
+SELECT contract_id, id, placed_at, 1, 'place', trader_id, side, 'limit', price, 5
 FROM big_book;
 
 INSERT INTO book.orders (

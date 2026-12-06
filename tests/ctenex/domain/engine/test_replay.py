@@ -6,7 +6,11 @@ import pytest
 from ctenex.domain.commands import CancelOrder, Cycle, JournaledCommand
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.replay import ReplayDivergedError, replay
+from ctenex.domain.engine.replay import (
+    ReplayDivergedError,
+    ReplayVersionError,
+    replay,
+)
 from ctenex.domain.enums import OrderSide
 from ctenex.seed import DE_BL_MAR_25, SEEDED_CONTRACTS, UK_BL_MAR_25
 from tests.fixtures.domain import place_limit, place_market
@@ -65,4 +69,23 @@ class TestReplay:
 
         # Test and validation
         with pytest.raises(ReplayDivergedError, match=f"{UK_BL_MAR_25}: cycle 2"):
-            replay(_engine(), [Cycle(command=cancel, sequence=2, at=at)])
+            replay(
+                _engine(),
+                [Cycle(command=cancel, sequence=2, at=at, engine_version=1)],
+            )
+
+    def test_a_cycle_applied_by_other_matching_rules_fails_the_replay(self):
+        # Setup: a place command journaled by the next version of the rules
+        engine = _engine()
+        cycle = Cycle(
+            command=place_limit(uuid4(), OrderSide.BUY, "100", "1"),
+            sequence=1,
+            at=datetime(2025, 1, 1, tzinfo=UTC),
+            engine_version=engine.VERSION + 1,
+        )
+
+        # Test and validation: it is refused before it changes the book
+        applied = f"cycle 1 was applied by engine version {engine.VERSION + 1}, not "
+        with pytest.raises(ReplayVersionError, match=f"{applied}{engine.VERSION}$"):
+            replay(engine, [cycle])
+        assert _books(engine)[UK_BL_MAR_25] == []

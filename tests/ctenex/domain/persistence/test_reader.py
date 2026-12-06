@@ -7,6 +7,7 @@ import pytest
 
 from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.commands import CancelOrder, Cycle
+from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, LastCycle
 from ctenex.domain.enums import (
     CancelReason,
@@ -158,16 +159,19 @@ class TestCommandJournal:
                 command=place_limit(trader, OrderSide.SELL, "100.5", "4"),
                 sequence=1,
                 at=NOW,
+                engine_version=MatchingEngine.VERSION,
             ),
             Cycle(
                 command=place_market(trader, OrderSide.BUY, "2"),
                 sequence=2,
                 at=NOW + timedelta(seconds=1),
+                engine_version=MatchingEngine.VERSION,
             ),
             Cycle(
                 command=CancelOrder(contract_id=UK_BL_MAR_25, order_id=1),
                 sequence=3,
                 at=NOW + timedelta(seconds=2),
+                engine_version=MatchingEngine.VERSION,
             ),
         ]
         other = _cycle(DE_BL_MAR_25, 1, 0)
@@ -192,4 +196,5 @@ def _cycle(contract: ContractId, sequence: int, seconds: int):
         command=place_limit(uuid4(), OrderSide.BUY, "100", contract=contract),
         sequence=sequence,
         at=NOW + timedelta(seconds=seconds),
+        engine_version=MatchingEngine.VERSION,
     )
