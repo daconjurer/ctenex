@@ -174,6 +174,23 @@ class CommandReader:
             for contract, sequence, at in rows
         }
 
+    async def gaps(self) -> dict[ContractId, int]:
+        """Each contract whose journal skips sequences, with how many it skips.
+
+        A cycle's command commits with its outcome, a refused command takes no number
+        and a failed cycle's number is given again, so a contract's journal runs 1 to
+        its highest sequence: a skipped number is a lost command.
+        """
+        missing = func.max(CommandRow.sequence) - func.count()
+        statement = (
+            select(CommandRow.contract_id, missing)
+            .group_by(CommandRow.contract_id)
+            .having(missing > 0)
+        )
+        async with self.db() as session:
+            rows = (await session.execute(statement)).all()
+        return {ContractId(contract): skipped for contract, skipped in rows}
+
     async def stream_cycles(
         self,
         contract: ContractId,

@@ -152,6 +152,7 @@ Rows are kept for good for now (archiving is VS-297's question).
 
 The journal is the home of each contract's sequence: a rebuild continues each contract after its highest journaled sequence and its latest journaled time.
 The restore is exact because a cycle commits in one transaction on the session holding the contract's lock, so only failed cycles, answered with an error, used higher numbers.
+So a contract's journal runs from 1 to its highest sequence with no gaps, and a skipped number is a lost command: the startup logs each contract whose journal skips sequences (`CommandReader.gaps`), as an error, and still continues the contract after its highest sequence, so no id is reused.
 
 The orders and trades are the journal's outcomes, and the commands are its inputs, so the journal can also be checked by replay: `ctenex/domain/engine/replay.py` feeds a contract's commands, in sequence and with their journaled sequence and time, through a fresh engine.
 Matching is deterministic, so the replay makes the same trades and leaves the same book, or the journal is incomplete.

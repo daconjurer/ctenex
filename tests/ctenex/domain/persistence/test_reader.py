@@ -147,6 +147,26 @@ class TestCommandJournal:
             DE_BL_MAR_25: LastCycle(1, NOW + timedelta(seconds=1)),
         }
 
+    async def test_gaps_are_the_sequences_each_contract_s_journal_skips(self):
+        # Setup: UK lost 2 and 4 of 1 to 5; DE has no gap
+        rows = [
+            CommandRow(**command_values(_cycle(UK_BL_MAR_25, sequence, sequence)))
+            for sequence in (1, 3, 5)
+        ]
+        rows += [
+            CommandRow(**command_values(_cycle(DE_BL_MAR_25, sequence, sequence)))
+            for sequence in (1, 2)
+        ]
+        async with get_async_session() as session:
+            session.add_all(rows)
+            await session.commit()
+
+        # Test
+        gaps = await CommandReader(get_async_session).gaps()
+
+        # Validation
+        assert gaps == {UK_BL_MAR_25: 2}
+
     async def test_a_contract_s_cycles_stream_back_in_sequence_as_journaled(
         self,
         monkeypatch,
