@@ -35,6 +35,13 @@ class ProcessedOrderStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+class CommandKind(str, Enum):
+    """What a journaled command asks for; a place command's order type is its own column."""
+
+    PLACE = "place"
+    CANCEL = "cancel"
+
+
 class CancelReason(str, Enum):
     USER = "user"
     SELF_TRADE = "self_trade"

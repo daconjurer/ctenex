@@ -7,8 +7,10 @@ Values: frozen, and refusing fields they do not have, so a typo or a price on a
 market order is refused rather than dropped.
 """
 
+import dataclasses
+from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Literal, final
+from typing import Annotated, Generic, Literal, TypeVar, final
 from uuid import UUID
 
 from pydantic import ConfigDict, Field
@@ -65,3 +67,31 @@ PlaceOrder = Annotated[
     PlaceLimitOrder | PlaceMarketOrder,
     Field(discriminator="type"),
 ]
+
+# Every command a contract's cycle carries out, and so the command journal holds
+type JournaledCommand = PlaceLimitOrder | PlaceMarketOrder | CancelOrder
+
+
+# Covariant, so a place command's cycle is a journaled command's cycle. Declared, as
+# Python 3.13's dataclass `__replace__` takes the field, so inference makes it invariant
+C_co = TypeVar("C_co", bound=Command, covariant=True)
+
+
+@final
+@dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
+class Cycle(Generic[C_co]):  # noqa: UP046 - a PEP 695 parameter cannot declare variance
+    """A command in its contract's cycle, as the command journal stores it.
+
+    The shell gives a command its contract's next `sequence` and the cycle's time `at`
+    under the contract's lock, so the journal, read in sequence, replays the contract.
+    For a place command, `sequence` is its order's id and `at` its `placed_at`.
+    `engine_version` is the version of the matching rules that applied it.
+
+    A plain dataclass: only the shell builds one (the dispatcher, the journal's
+    reader), from a command already validated.
+    """
+
+    command: C_co
+    sequence: int
+    at: datetime
+    engine_version: int

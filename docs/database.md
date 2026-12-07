@@ -1,20 +1,13 @@
 The database schema
 ====================
 
-There are 3 Postgres schemas: `metadata`, `book` and `history`.
+There are 2 Postgres schemas: `metadata` and `book`.
 
-- **Metadata** is meant to contain all things related to the configuration.
-For now, a symbolic list of contracts and countries they belong to.
+- **Metadata** holds the configuration: the contracts the exchange lists, and the countries, units and currencies they refer to.
 
-- **Book** contains the tables that provide the core business logic: `orders`
-and `trades`. See the core behaviour explanation [here](./architecture.md).
+- **Book** holds the exchange's journal: `commands`, every accepted command with the version of the matching rules that applied it, and `orders` and `trades`, what those commands did.
+  See the [architecture](./architecture.md), and its section on the command journal.
 
-- **History** is meant to represent the entry point for data pipelines that operate
-on the historic data; for instance to support business analysts interested in the
-historic market movements happening in the exchange, etc.
-
-In general, it should also provide a mechanism to offload the main `book` tables so
-that the exchange can operate on the relevant data only (e.g. if the orders are too
-old, they are moved out).
+The `history` schema, meant to offload old orders out of `book`, was dropped in migration 0006; moving old rows out of `book` is an open question (VS-297).
 
 ![Database schema](./assets/schema.png)

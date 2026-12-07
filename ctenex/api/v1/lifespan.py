@@ -2,6 +2,7 @@ from collections.abc import AsyncGenerator, Callable, Iterable
 from contextlib import aclosing, asynccontextmanager
 
 from fastapi import FastAPI
+from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -12,7 +13,12 @@ from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId
 from ctenex.domain.engine.recovery import rebuild
 from ctenex.domain.persistence.ownership import ContractOwnership
-from ctenex.domain.persistence.reader import ContractReader, OrderReader, TradeReader
+from ctenex.domain.persistence.reader import (
+    CommandReader,
+    ContractReader,
+    OrderReader,
+    TradeReader,
+)
 from ctenex.domain.persistence.writer import PostgresPersistence
 from ctenex.settings.application import get_app_settings
 
@@ -36,6 +42,9 @@ async def open_exchange(
 ) -> ExchangeService:
     """The exchange, with its books rebuilt from the live orders in Postgres.
 
+    Each contract's sequence and time continue after its command journal's end, and
+    a contract whose journal skips a sequence is logged as an error.
+
     Call it while owning the contracts, so no other process changes the orders while
     they load. Each contract's journal is written through `sessions`, and its writes
     are refused once `owned` turns false for it.
@@ -50,11 +59,16 @@ async def open_exchange(
         owned=owned,
     )
     orders = OrderReader(get_async_session)
-    await rebuild(
-        dispatcher,
-        orders.stream_live_orders(),
-        await orders.last_sequences(),
-    )
+    commands = CommandReader(get_async_session)
+    # Ids still continue after the highest sequence, so trading is safe; the journal
+    # is not, and the gap is for an operator to explain
+    for contract, skipped in (await commands.gaps()).items():
+        logger.error(
+            "contract {}: the command journal skips {} sequences",
+            contract,
+            skipped,
+        )
+    await rebuild(dispatcher, orders.stream_live_orders(), await commands.last_cycles())
     return ExchangeService(
         dispatcher,
         orders,

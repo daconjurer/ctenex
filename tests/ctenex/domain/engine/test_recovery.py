@@ -6,7 +6,7 @@ import pytest
 
 from ctenex.domain.engine.dispatcher import Dispatcher
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
-from ctenex.domain.engine.models import ContractId, LimitOrder
+from ctenex.domain.engine.models import LastCycle, LastCycles, LimitOrder
 from ctenex.domain.engine.recovery import (
     CrossedBookError,
     UnorderedRebuildError,
@@ -48,10 +48,14 @@ async def _stream(*orders: LimitOrder):
 
 
 async def _rebuild(dispatcher: Dispatcher, *orders: LimitOrder) -> None:
-    """Rebuild from `orders`, as if they were all the contracts had stored."""
-    last: dict[ContractId, int] = {}
+    """Rebuild from `orders`, as if their place commands were all the journal held."""
+    last: LastCycles = {}
     for order in orders:
-        last[order.contract_id] = max(last.get(order.contract_id, 0), order.id)
+        seen = last.get(order.contract_id, LastCycle(0, order.placed_at))
+        last[order.contract_id] = LastCycle(
+            max(seen.sequence, order.id),
+            max(seen.at, order.placed_at),
+        )
     await rebuild(dispatcher, _stream(*orders), last)
 
 
@@ -143,12 +147,16 @@ class TestRebuild:
         queue = dispatcher.engine.order_books[UK].bid_queues[Decimal(100)]
         assert next(reversed(queue)) == new.id
 
-    async def test_new_orders_are_numbered_after_every_stored_one(self):
-        # Setup: UK's highest stored order (42) is filled, so no live order shows it;
-        # DE stored none
+    async def test_new_orders_are_numbered_after_the_journal_s_highest_sequence(self):
+        # Setup: UK's journal reached 42, a fill or a cancel, so no live order shows
+        # it; DE journaled nothing
         live = _resting(OrderSide.BUY, "100", 1)
         dispatcher = _dispatcher()
-        await rebuild(dispatcher, _stream(live), {UK: max(live.id, 42)})
+        await rebuild(
+            dispatcher,
+            _stream(live),
+            {UK: LastCycle(max(live.id, 42), live.placed_at)},
+        )
 
         # Test
         uk, de = [
@@ -163,3 +171,18 @@ class TestRebuild:
         # Validation
         assert uk.id == max(live.id, 42) + 1
         assert de.id == 1
+
+    async def test_new_cycles_are_timed_after_the_journal_s_latest_time(self):
+        # Setup: UK's last cycle was a cancel a minute ahead of the clock, and its
+        # book is empty, so only the journal knows that time
+        journal_end = NOW + timedelta(minutes=1)
+        dispatcher = _dispatcher()
+        await rebuild(dispatcher, _stream(), {UK: LastCycle(7, journal_end)})
+
+        # Test
+        new = (
+            await dispatcher.submit(place_limit(uuid4(), OrderSide.BUY, "100"))
+        ).order
+
+        # Validation
+        assert (new.id, new.placed_at > journal_end) == (8, True)

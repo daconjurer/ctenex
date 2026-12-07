@@ -66,6 +66,7 @@ ENGINE_CORE = (
     "ctenex/domain/engine/matching_engine",
     "ctenex/domain/engine/order_book",
     "ctenex/domain/engine/models.py",
+    "ctenex/domain/engine/replay.py",
     "ctenex/domain/engine/transitions.py",
 )
 EFFECTS = {"uuid1", "uuid4", "now", "utcnow", "today", "time", "perf_counter"}

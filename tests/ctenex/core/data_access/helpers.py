@@ -9,7 +9,7 @@ from ctenex.core.db.async_session import get_async_session
 from ctenex.domain.enums import OrderSide
 from ctenex.domain.persistence.reader import OrderReader
 from ctenex.domain.persistence.tables import OrderRow
-from tests.fixtures.domain import limit_order
+from tests.fixtures.domain import journaled, limit_order
 
 orders_reader = OrderReader(get_async_session)
 
@@ -18,7 +18,7 @@ async def store_order(price: str = "100", side: OrderSide = OrderSide.BUY) -> Or
     schema = limit_order(uuid4(), side, price)
     entity = OrderRow(**asdict(schema))
     async with get_async_session() as session:
-        session.add(entity)
+        session.add_all(journaled(entity))
         await session.commit()
     return entity
 

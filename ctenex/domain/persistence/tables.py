@@ -8,12 +8,21 @@ from typing import ClassVar
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import ForeignKey
-from sqlalchemy.types import DECIMAL, UUID, BigInteger, DateTime, Integer, String
+from sqlalchemy.types import (
+    DECIMAL,
+    UUID,
+    BigInteger,
+    DateTime,
+    Integer,
+    SmallInteger,
+    String,
+)
 
-from ctenex.core.db.base import AbstractBase, UUIDBase
+from ctenex.core.db.base import AbstractBase, Base, UUIDBase
 from ctenex.domain.engine.models import AMOUNT_DECIMALS, AMOUNT_DIGITS
 from ctenex.domain.enums import (
     CancelReason,
+    CommandKind,
     Commodity,
     DeliveryPeriod,
     OpenOrderStatus,
@@ -106,11 +115,67 @@ class Currency(UUIDBase):
 # Book aggregate
 
 
+class CommandRow(Base):
+    """A command the engine carried out, as the command journal stores it.
+
+    Named by (contract, sequence), its cycle's number, with the cycle's time: read in
+    sequence, a contract's commands replay its book and trades. A place command's
+    order id is its sequence. Journal rows never change, so they carry no audit
+    columns; refused commands are not journaled.
+    """
+
+    __tablename__ = "commands"
+    __table_args__ = (
+        CheckConstraint("sequence > 0", name="ck_commands_sequence_positive"),
+        # Each kind has its own fields and none of the other's
+        CheckConstraint(
+            "CASE kind"
+            " WHEN 'place' THEN trader_id IS NOT NULL AND side IS NOT NULL"
+            " AND type IS NOT NULL AND quantity IS NOT NULL AND order_id IS NULL"
+            " WHEN 'cancel' THEN order_id IS NOT NULL AND trader_id IS NULL"
+            " AND side IS NULL AND type IS NULL AND price IS NULL AND quantity IS NULL"
+            " ELSE false END",
+            name="ck_commands_fields_agree_with_kind",
+        ),
+        CheckConstraint("quantity > 0", name="ck_commands_quantity_positive"),
+        CheckConstraint(
+            "(type = 'limit') = (price IS NOT NULL)",
+            name="ck_commands_price_iff_limit",
+        ),
+        {"schema": "book"},
+    )
+
+    contract_id: Mapped[str] = mapped_column(type_=String, primary_key=True)
+    sequence: Mapped[int] = mapped_column(
+        type_=BigInteger,
+        primary_key=True,
+        autoincrement=False,
+    )
+    at: Mapped[datetime] = mapped_column(
+        type_=DateTime(timezone=True),
+        nullable=False,
+    )
+    # The version of the matching rules that applied it (`MatchingEngine.VERSION`)
+    engine_version: Mapped[int] = mapped_column(type_=SmallInteger, nullable=False)
+    kind: Mapped[CommandKind] = mapped_column(type_=String, nullable=False)
+    # A place command's
+    trader_id: Mapped[uuid.UUID | None] = mapped_column(
+        type_=UUID(as_uuid=True),
+        nullable=True,
+    )
+    side: Mapped[OrderSide | None] = mapped_column(type_=String, nullable=True)
+    type: Mapped[OrderType | None] = mapped_column(type_=String, nullable=True)
+    price: Mapped[Decimal | None] = mapped_column(type_=AMOUNT, nullable=True)
+    quantity: Mapped[Decimal | None] = mapped_column(type_=AMOUNT, nullable=True)
+    # A cancel command's: the order it cancels, in the same contract
+    order_id: Mapped[int | None] = mapped_column(type_=BigInteger, nullable=True)
+
+
 class OrderRow(AbstractBase):
     """An order as the journal stores it, named by its contract and its id.
 
     The id is the sequence number of the cycle that placed the order, unique only
-    within its contract.
+    within its contract, and the order's place command is journaled under it.
     """
 
     __tablename__ = "orders"
@@ -144,6 +209,12 @@ class OrderRow(AbstractBase):
         CheckConstraint(
             "type = 'limit' OR status IN ('filled', 'cancelled')",
             name="ck_orders_market_never_rests",
+        ),
+        # No order without the command that placed it, so the journal reaches past
+        # every stored order and a rebuild numbers new cycles after all of them
+        ForeignKeyConstraint(
+            ["contract_id", "id"],
+            ["book.commands.contract_id", "book.commands.sequence"],
         ),
         {"schema": "book"},
     )

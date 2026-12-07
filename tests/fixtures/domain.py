@@ -14,9 +14,14 @@ from ctenex.core.db.async_session import create_custom_engine
 from ctenex.domain.commands import PlaceLimitOrder, PlaceMarketOrder, PlaceOrder
 from ctenex.domain.engine.matching_engine.model import MatchingEngine
 from ctenex.domain.engine.models import ContractId, LimitOrder
-from ctenex.domain.enums import Commodity, DeliveryPeriod, OrderSide
+from ctenex.domain.enums import CommandKind, Commodity, DeliveryPeriod, OrderSide
 from ctenex.domain.outcomes import PlaceOrderOutcome
-from ctenex.domain.persistence.tables import ContractRow, Country
+from ctenex.domain.persistence.tables import (
+    CommandRow,
+    ContractRow,
+    Country,
+    OrderRow,
+)
 from ctenex.seed import (
     UK_BL_MAR_25,
     build_contracts,
@@ -31,7 +36,7 @@ from ctenex.settings.application import get_app_settings
 _ids = count(1)
 
 
-async def discard(_: object) -> None:
+async def discard(*_: object) -> None:
     """A dispatcher's persistence for tests that store nothing."""
 
 
@@ -72,6 +77,29 @@ def place(engine: MatchingEngine, command: PlaceOrder) -> PlaceOrderOutcome:
         sequence=next(_ids),
         placed_at=datetime.now(UTC),
     )
+
+
+def journaled(*orders: OrderRow) -> list[CommandRow | OrderRow]:
+    """`orders` with the place commands that would have stored them, to add together.
+
+    An order is stored only with its command, as the writer stores it.
+    """
+    commands = [
+        CommandRow(
+            contract_id=order.contract_id,
+            sequence=order.id,
+            at=order.placed_at,
+            engine_version=MatchingEngine.VERSION,
+            kind=CommandKind.PLACE,
+            trader_id=order.trader_id,
+            side=order.side,
+            type=order.type,
+            price=order.price,
+            quantity=order.quantity,
+        )
+        for order in orders
+    ]
+    return [*commands, *orders]
 
 
 def limit_order(

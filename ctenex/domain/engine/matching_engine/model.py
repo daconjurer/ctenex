@@ -52,6 +52,11 @@ class Matched(NamedTuple):
 
 
 class MatchingEngine:
+    # The version of the matching rules, stamped on each journaled command: a journal
+    # replays only on the rules that applied it. Bump it with any change that can make
+    # the same commands match differently
+    VERSION = 1
+
     def __init__(self):
         self.order_books: dict[ContractId, OrderBook] = {}
         # start() sets it again before the engine is used

@@ -212,7 +212,7 @@ After a fault, `drill/check.sql` lists every order whose stored state disagrees 
 just drill-check
 ```
 
-`drill/big_book.sql` inserts resting orders in bulk, to time a restart's rebuild with a big book:
+`drill/big_book.sql` inserts resting orders in bulk, each with its place command, to time a restart's rebuild with a big book:
 
 ```
 just drill-big-book 1000000
@@ -237,9 +237,9 @@ uv run alembic revision --autogenerate -m "describe the change"
 
 ### Where code lives
 
-- `ctenex/domain/engine/` is the matching engine: models, the price-level book, the dispatcher and the startup rebuild of the books (`recovery.py`).
+- `ctenex/domain/engine/` is the matching engine: models, the price-level book, the dispatcher, the startup rebuild of the books (`recovery.py`) and the replay of the command journal (`replay.py`).
   It is pure and in memory, and never imports SQLAlchemy, the API or `persistence/`.
-- `ctenex/domain/persistence/` is everything that talks to Postgres: the tables (`OrderRow`, `TradeRow`, `ContractRow`), the writer, the readers and contract ownership.
+- `ctenex/domain/persistence/` is everything that talks to Postgres: the tables (`CommandRow`, `OrderRow`, `TradeRow`, `ContractRow`), the writer, the readers and contract ownership.
 - `ctenex/api/v1/` holds the request and response schemas, the service the controllers call, and the controllers.
 - "Order book" means the price-level book in `engine/order_book/`, and nothing else.
 

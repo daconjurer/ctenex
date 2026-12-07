@@ -6,28 +6,44 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import ValidationInfo, field_validator
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, RowMapping, func, select
 
 from ctenex.core.data_access.filter_sort import (
     BaseFilterParams,
     SortOptions,
 )
 from ctenex.core.data_access.reader import GenericReader
+from ctenex.core.db.async_session import AsyncSessionStream
+from ctenex.domain.commands import (
+    CancelOrder,
+    Cycle,
+    JournaledCommand,
+    PlaceLimitOrder,
+    PlaceMarketOrder,
+)
 from ctenex.domain.engine.models import (
     ContractId,
-    LastSequences,
+    LastCycle,
+    LastCycles,
     LimitOrder,
     OrderId,
 )
 from ctenex.domain.enums import (
+    CommandKind,
     OpenOrderStatus,
     OrderSide,
     OrderStatus,
     OrderType,
 )
-from ctenex.domain.persistence.tables import ContractRow, OrderRow, TradeRow
+from ctenex.domain.persistence.tables import (
+    CommandRow,
+    ContractRow,
+    OrderRow,
+    TradeRow,
+)
 
 LIVE_ORDERS_BATCH = 10_000
+COMMANDS_BATCH = 10_000
 
 
 def _order_columns() -> list[ColumnElement[Any]]:
@@ -84,19 +100,6 @@ class OrderReader(GenericReader[OrderRow, tuple[str, OrderId]]):
 
     model = OrderRow
 
-    async def last_sequences(self) -> LastSequences:
-        """Each contract's highest order id, over every stored order.
-
-        Filled, cancelled and soft-deleted orders count too: their ids were taken, so
-        the next cycle must be numbered after them.
-        """
-        statement = select(OrderRow.contract_id, func.max(OrderRow.id)).group_by(
-            OrderRow.contract_id,
-        )
-        async with self.db() as session:
-            rows = (await session.execute(statement)).all()
-        return {ContractId(contract): last for contract, last in rows}
-
     async def stream_live_orders(self) -> AsyncIterator[LimitOrder]:
         """Every open and partially filled order, of every contract, in time priority.
 
@@ -116,6 +119,95 @@ class OrderReader(GenericReader[OrderRow, tuple[str, OrderId]]):
             async for batch in result.mappings().partitions():
                 for row in batch:
                     yield LimitOrder(**row)
+
+
+# A journal row's command class, by its kind and, for a place, its order type, and
+# the columns it is built from; the schema keeps every other column empty
+_PLACE_FIELDS = ("contract_id", "trader_id", "side", "quantity")
+_COMMANDS: dict[
+    tuple[str, str | None],
+    tuple[type[JournaledCommand], tuple[str, ...]],
+] = {
+    (CommandKind.CANCEL, None): (CancelOrder, ("contract_id", "order_id")),
+    (CommandKind.PLACE, OrderType.LIMIT): (PlaceLimitOrder, (*_PLACE_FIELDS, "price")),
+    (CommandKind.PLACE, OrderType.MARKET): (PlaceMarketOrder, _PLACE_FIELDS),
+}
+
+
+def _cycle(row: RowMapping) -> Cycle[JournaledCommand]:
+    """A journal row back as the cycle it stored, its command validated again."""
+    command, names = _COMMANDS[row["kind"], row["type"]]
+    return Cycle(
+        command=command(**{name: row[name] for name in names}),
+        sequence=row["sequence"],
+        at=row["at"],
+        engine_version=row["engine_version"],
+    )
+
+
+class CommandReader:
+    """Reads the command journal; the writer appends to it, in each cycle.
+
+    Journal rows are never deleted, softly or otherwise, so this reads them as they are
+    rather than through `GenericReader`, which skips soft-deleted rows.
+    """
+
+    def __init__(self, db: AsyncSessionStream):
+        self.db = db
+
+    async def last_cycles(self) -> LastCycles:
+        """How far each contract's journal reached: its highest sequence, latest time.
+
+        Every stored order was journaled with its command, filled and cancelled ones
+        too, and so was every cancel, so the next cycle numbered after the highest
+        sequence repeats no id.
+        """
+        statement = select(
+            CommandRow.contract_id,
+            func.max(CommandRow.sequence),
+            func.max(CommandRow.at),
+        ).group_by(CommandRow.contract_id)
+        async with self.db() as session:
+            rows = (await session.execute(statement)).all()
+        return {
+            ContractId(contract): LastCycle(sequence, at)
+            for contract, sequence, at in rows
+        }
+
+    async def gaps(self) -> dict[ContractId, int]:
+        """Each contract whose journal skips sequences, with how many it skips.
+
+        A cycle's command commits with its outcome, a refused command takes no number
+        and a failed cycle's number is given again, so a contract's journal runs 1 to
+        its highest sequence: a skipped number is a lost command.
+        """
+        missing = func.max(CommandRow.sequence) - func.count()
+        statement = (
+            select(CommandRow.contract_id, missing)
+            .group_by(CommandRow.contract_id)
+            .having(missing > 0)
+        )
+        async with self.db() as session:
+            rows = (await session.execute(statement)).all()
+        return {ContractId(contract): skipped for contract, skipped in rows}
+
+    async def stream_cycles(
+        self,
+        contract: ContractId,
+    ) -> AsyncIterator[Cycle[JournaledCommand]]:
+        """A contract's journaled cycles in sequence, the order they ran in."""
+        statement = (
+            select(CommandRow.__table__)
+            .where(CommandRow.contract_id == contract)
+            .order_by(CommandRow.sequence)
+            # Batch size only bounds memory
+            .execution_options(yield_per=COMMANDS_BATCH)  # pragma: no mutate
+        )
+        async with self.db() as session:
+            result = await session.stream(statement)
+            async for batch in result.mappings().partitions():
+                for row in batch:
+                    yield _cycle(row)
 
 
 class TradeReader(GenericReader[TradeRow, tuple[str, int, int]]):

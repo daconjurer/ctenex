@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal, NewType, final
+from typing import Literal, NamedTuple, NewType, final
 from uuid import UUID
 
 from pydantic import ConfigDict, Field
@@ -27,8 +27,19 @@ ContractId = NewType("ContractId", str)
 # no order (cancels) take numbers too, so ids have gaps.
 type OrderId = int
 
-# Each contract's highest stored order id, so its next cycle is numbered after it
-type LastSequences = dict[ContractId, OrderId]
+
+class LastCycle(NamedTuple):
+    """How far a contract's journal reached, so its next cycle comes after it.
+
+    The highest sequence and the latest time journaled for the contract.
+    """
+
+    sequence: int
+    at: datetime
+
+
+# How far each contract's journal reached, for the contracts that journaled any
+type LastCycles = dict[ContractId, LastCycle]
 
 # A price or quantity has at most 5 digits, 2 of them decimals, and the journal's
 # columns are sized to match: anything larger cannot be stored
